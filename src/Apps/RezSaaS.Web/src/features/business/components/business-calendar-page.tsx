@@ -31,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Sheet,
   SheetContent,
@@ -47,6 +48,8 @@ import {
   getBranchTimeParts,
   parseBranchDateTimeLocalValue
 } from "@/shared/lib/date-time";
+import { EmptyState } from "@/shared/ui/empty-state";
+import { StatusBadge } from "@/shared/ui/status-badge";
 
 /**
  * /panel/takvim -- kesinlesmis randevularin GUN takvimi.
@@ -72,41 +75,20 @@ type BusinessCalendarPageProps = {
   tenant: BusinessTenantContext | null;
 };
 
-type StatusPresentation = {
-  label: string;
-  badge: "default" | "secondary" | "destructive" | "outline";
-  accent: string;
+/**
+ * Statu -> sol kenar vurgusu. RENK TEK SINYAL DEGILDIR: rozet metni (StatusBadge)
+ * her zaman durum adini yazar; kenar cizgisi yalnizca ikincil bir ipucudur.
+ */
+const statusAccent: Record<string, string> = {
+  Confirmed: "border-l-primary",
+  Completed: "border-l-muted-foreground",
+  Cancelled: "border-l-destructive",
+  NoShow: "border-l-destructive",
+  Rebooked: "border-l-muted-foreground"
 };
 
-/** Statu -> gorunum. Renk TEK sinyal degildir; rozet METNI her zaman yazilir. */
-const statusPresentation: Record<string, StatusPresentation> = {
-  Confirmed: { label: "Onaylı", badge: "default", accent: "border-l-primary" },
-  Completed: {
-    label: "Tamamlandı",
-    badge: "secondary",
-    accent: "border-l-muted-foreground"
-  },
-  Cancelled: {
-    label: "İptal edildi",
-    badge: "destructive",
-    accent: "border-l-destructive"
-  },
-  NoShow: { label: "Gelmedi", badge: "destructive", accent: "border-l-destructive" },
-  Rebooked: {
-    label: "Yeniden planlandı",
-    badge: "outline",
-    accent: "border-l-muted-foreground"
-  }
-};
-
-function presentationFor(status: string): StatusPresentation {
-  return (
-    statusPresentation[status] ?? {
-      label: status,
-      badge: "outline",
-      accent: "border-l-border"
-    }
-  );
+function accentFor(status: string): string {
+  return statusAccent[status] ?? "border-l-border";
 }
 
 export function BusinessCalendarPage({
@@ -235,55 +217,51 @@ export function BusinessCalendarPage({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CalendarDays aria-hidden className="size-4" />
-            Gün takvimi
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            {formatBranchDateLabel(selectedDateUtc, branchTimeZoneId)}
-          </h1>
-          <p className="text-sm text-muted-foreground">
+      <PageHeader
+        eyebrow="Gün takvimi"
+        title={formatBranchDateLabel(selectedDateUtc, branchTimeZoneId)}
+        description={
+          <>
             Randevular{" "}
             <strong className="font-medium text-foreground">şube saatine</strong> (
             {branchTimeZoneId}) göre gösterilir — cihazının saatine çevrilmez.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            aria-label="Önceki gün"
-            className="min-h-11"
-            onClick={() => shiftDay(-1)}
-            variant="outline"
-          >
-            <ChevronLeft aria-hidden className="size-4" />
-            Önceki gün
-          </Button>
-          <Button
-            className="min-h-11"
-            onClick={() => setSelectedDateUtc(new Date().toISOString())}
-            variant="secondary"
-          >
-            Bugün
-          </Button>
-          <Button
-            aria-label="Sonraki gün"
-            className="min-h-11"
-            onClick={() => shiftDay(1)}
-            variant="outline"
-          >
-            Sonraki gün
-            <ChevronRight aria-hidden className="size-4" />
-          </Button>
-        </div>
-      </header>
+          </>
+        }
+        actions={
+          <>
+            <Button
+              aria-label="Önceki gün"
+              className="min-h-11"
+              onClick={() => shiftDay(-1)}
+              variant="outline"
+            >
+              <ChevronLeft aria-hidden className="size-4" />
+              Önceki gün
+            </Button>
+            <Button
+              className="min-h-11"
+              onClick={() => setSelectedDateUtc(new Date().toISOString())}
+              variant="secondary"
+            >
+              Bugün
+            </Button>
+            <Button
+              aria-label="Sonraki gün"
+              className="min-h-11"
+              onClick={() => shiftDay(1)}
+              variant="outline"
+            >
+              Sonraki gün
+              <ChevronRight aria-hidden className="size-4" />
+            </Button>
+          </>
+        }
+      />
 
       {loadError ? (
-        <Card>
+        <Card className="border-destructive/40">
           <CardHeader>
-            <CardTitle className="text-base">{loadError}</CardTitle>
+            <CardTitle className="text-base text-foreground">{loadError}</CardTitle>
           </CardHeader>
           <CardContent>
             <Button
@@ -307,13 +285,12 @@ export function BusinessCalendarPage({
 
       {isEmpty ? (
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Bu günde kesinleşmiş randevu yok
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Başka bir güne geçmek için önceki/sonraki gün düğmelerini kullan.
+          <CardContent className="px-0">
+            <EmptyState
+              description="Başka bir güne geçmek için önceki veya sonraki gün düğmelerini kullan."
+              icon={<CalendarDays aria-hidden className="size-6" />}
+              title="Bu günde kesinleşmiş randevu yok"
+            />
           </CardContent>
         </Card>
       ) : null}
@@ -328,8 +305,8 @@ export function BusinessCalendarPage({
                   className="flex w-72 shrink-0 flex-col gap-3"
                   key={column.key}
                 >
-                  <div className="flex items-center justify-between gap-2 border-b pb-2">
-                    <h2 className="truncate text-sm font-semibold">
+                  <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                    <h2 className="truncate text-sm font-semibold text-foreground">
                       {column.name}
                     </h2>
                     <Badge variant="outline">{column.appointments.length}</Badge>
@@ -406,7 +383,7 @@ function AppointmentBlock({
   onOpen: () => void;
   showStaff?: boolean;
 }) {
-  const presentation = presentationFor(getAppointmentStatus(appointment));
+  const status = getAppointmentStatus(appointment);
   const start = appointment.startUtc
     ? formatBranchTimeLabel(appointment.startUtc, branchTimeZoneId)
     : "--:--";
@@ -416,17 +393,19 @@ function AppointmentBlock({
 
   return (
     <button
-      className={`flex min-h-11 w-full flex-col gap-1 rounded-xl border border-l-4 bg-card p-3 text-left transition hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${presentation.accent}`}
+      className={`flex min-h-11 w-full flex-col gap-1.5 rounded-xl border border-l-4 border-border bg-card p-3 text-left shadow-xs transition hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${accentFor(status)}`}
       onClick={onOpen}
       type="button"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold tabular-nums">
+        <span className="text-sm font-semibold tabular-nums text-foreground">
           {start} – {end}
         </span>
-        <Badge variant={presentation.badge}>{presentation.label}</Badge>
+        <StatusBadge status={status} />
       </div>
-      <span className="truncate text-sm">{getServiceSummary(appointment)}</span>
+      <span className="truncate text-sm text-foreground">
+        {getServiceSummary(appointment)}
+      </span>
       <span className="text-xs text-muted-foreground">
         {getDurationMinutes(appointment)} dk
         {showStaff
@@ -459,7 +438,7 @@ function AppointmentDetail({
     kind: AppointmentOperationKind
   ) => void;
 }) {
-  const presentation = presentationFor(getAppointmentStatus(appointment));
+  const status = getAppointmentStatus(appointment);
   const actions = describeAppointmentActions(appointment, isSubmitting);
   const title = getServiceSummary(appointment);
   const description = formatWindow(appointment);
@@ -467,7 +446,7 @@ function AppointmentDetail({
   const body = (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={presentation.badge}>{presentation.label}</Badge>
+        <StatusBadge status={status} />
         <span className="text-sm text-muted-foreground">
           {getDurationMinutes(appointment)} dk
         </span>
@@ -476,12 +455,16 @@ function AppointmentDetail({
       <dl className="grid gap-3 text-sm">
         <div>
           <dt className="text-muted-foreground">Personel</dt>
-          <dd>{appointment.staffMemberDisplayName ?? "Personel atanmamış"}</dd>
+          <dd className="text-foreground">
+            {appointment.staffMemberDisplayName ?? "Personel atanmamış"}
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Müşteri</dt>
           {/* Musteri backend'de ZATEN maskeli doner; "tam bilgiyi goster" ucu YOKTUR. */}
-          <dd>{appointment.customer?.maskedPhone ?? "Telefon yok"}</dd>
+          <dd className="text-foreground">
+            {appointment.customer?.maskedPhone ?? "Telefon yok"}
+          </dd>
           <dd className="text-muted-foreground">
             {appointment.customer?.maskedEmail ?? "E-posta yok"}
           </dd>
@@ -489,7 +472,7 @@ function AppointmentDetail({
         {appointment.businessNote ? (
           <div>
             <dt className="text-muted-foreground">İşletme notu</dt>
-            <dd className="rounded-md bg-muted px-3 py-2">
+            <dd className="rounded-md bg-muted px-3 py-2 text-foreground">
               {appointment.businessNote}
             </dd>
           </div>

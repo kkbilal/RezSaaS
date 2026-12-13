@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -14,8 +14,9 @@ import {
   DialogFormPanel,
   DialogOverlay
 } from "@/shared/ui/dialog";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { EmptyState } from "@/shared/ui/empty-state";
 import { StatusBadge } from "@/shared/ui/status-badge";
+import { PageHeader } from "@/components/ui/page-header";
 
 type PlatformUserAbuseOverviewPageProps = {
   overview: PlatformUserAbuseOverview;
@@ -37,168 +38,195 @@ export function PlatformUserAbuseOverviewPage({
   const activeSanctions = overview.sanctions.filter((s) => s.isActive);
 
   return (
-    <div className="space-y-6">
-      <div className="mx-auto max-w-5xl space-y-8">
-        <section className="fade-up rounded-[2.5rem] border border-[var(--rs-border)] bg-[var(--rs-glass)] p-6 shadow-[var(--rs-shadow-card)] backdrop-blur-xl sm:p-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <p className="w-fit rounded-full bg-[var(--rs-accent-soft)] px-4 py-2 text-sm font-medium text-[var(--rs-accent-strong)]">
-                Kullanıcı incelemesi
-              </p>
-              <h1 className="mt-4 text-4xl font-semibold tracking-[-0.06em] text-[var(--rs-ink)]">
-                {shortGuid(overview.userAccountId)}
-              </h1>
-              {overview.risk ? (
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <StatusBadge
-                    status={overview.risk.level ?? "Unknown"}
-                  />
-                  <span className="text-sm text-[var(--rs-muted)]">
-                    {overview.risk.activeStrikeCount ?? 0} aktif strike
+    <div className="mx-auto w-full max-w-5xl space-y-6">
+      <PageHeader
+        eyebrow="Platform · Kullanıcı incelemesi"
+        title={shortGuid(overview.userAccountId)}
+        description="Kullanıcı abuse özeti, strike ve yaptırım geçmişi ile operatör aksiyonları."
+        actions={
+          <Button onClick={() => setShowSanctionApply(true)} variant="danger">
+            Yaptırım uygula
+          </Button>
+        }
+      />
+
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
+          <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
+            Risk seviyesi
+          </p>
+          <div className="mt-3">
+            {overview.risk ? (
+              <StatusBadge status={overview.risk.level ?? "Unknown"} />
+            ) : (
+              <span className="text-sm text-muted-foreground">Bilgi yok</span>
+            )}
+          </div>
+        </div>
+
+        <StatTile
+          label="Aktif strike"
+          value={overview.risk?.activeStrikeCount ?? activeStrikes.length}
+          hint={`${overview.strikes.length} toplam kayıt`}
+        />
+        <StatTile
+          label="Aktif yaptırım"
+          value={activeSanctions.length}
+          hint={`${overview.sanctions.length} toplam kayıt`}
+        />
+        <StatTile
+          label="Abuse raporu"
+          value={overview.reports.length}
+          hint={`${overview.events.length} event kaydı`}
+        />
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-foreground">
+              Strike kayıtları
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {activeStrikes.length > 0
+                ? `${activeStrikes.length} aktif strike`
+                : "Aktif strike yok"}
+            </p>
+          </div>
+          <div className="mt-5 space-y-3">
+            {overview.strikes.length === 0 ? (
+              <EmptyState
+                className="py-8"
+                title="Strike kaydı yok"
+                description="Bu kullanıcı için henüz strike verilmemiş."
+              />
+            ) : (
+              overview.strikes.map((strike) => (
+                <StrikeCard
+                  key={strike.strikeId}
+                  onRevoke={() =>
+                    setRevokeTarget({ kind: "strike", strike })
+                  }
+                  strike={strike}
+                />
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-foreground">
+              Yaptırım kayıtları
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {activeSanctions.length > 0
+                ? `${activeSanctions.length} aktif yaptırım`
+                : "Aktif yaptırım yok"}
+            </p>
+          </div>
+          <div className="mt-5 space-y-3">
+            {overview.sanctions.length === 0 ? (
+              <EmptyState
+                className="py-8"
+                title="Yaptırım kaydı yok"
+                description="Bu kullanıcı için henüz yaptırım uygulanmamış."
+              />
+            ) : (
+              overview.sanctions.map((sanction) => (
+                <SanctionCard
+                  key={sanction.sanctionId}
+                  onRevoke={() =>
+                    setRevokeTarget({
+                      kind: "sanction",
+                      sanction
+                    })
+                  }
+                  sanction={sanction}
+                />
+              ))
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold text-foreground">
+            Abuse raporları
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {overview.reports.length} kayıt
+          </p>
+        </div>
+        <div className="mt-5 space-y-3">
+          {overview.reports.length === 0 ? (
+            <EmptyState
+              className="py-8"
+              title="Rapor kaydı yok"
+              description="Bu kullanıcı için gönderilmiş abuse raporu bulunmuyor."
+            />
+          ) : (
+            overview.reports.map((report) => (
+              <div
+                className="rounded-lg border border-border bg-background p-4 text-sm transition-colors hover:bg-muted/50"
+                key={report.reportId}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StatusBadge status={report.status ?? "PendingReview"} />
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {shortGuid(report.reportId)}
                   </span>
                 </div>
-              ) : null}
-            </div>
-            <Button onClick={() => setShowSanctionApply(true)} variant="danger">
-              Yaptırım uygula
-            </Button>
-          </div>
-        </section>
-
-        <section className="grid gap-6 lg:grid-cols-2">
-          <Card className="p-5">
-            <CardHeader>
-              <CardTitle>Strike kayıtları</CardTitle>
-              <CardDescription>
-                {activeStrikes.length > 0
-                  ? `${activeStrikes.length} aktif strike`
-                  : "Aktif strike yok"}
-              </CardDescription>
-            </CardHeader>
-            <div className="mt-5 space-y-3">
-              {overview.strikes.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-[var(--rs-border)] bg-[var(--rs-glass)] p-4 text-sm text-[var(--rs-muted)]">
-                  Strike kaydı yok.
+                <p className="mt-3 font-medium text-foreground">
+                  {report.reasonCode ?? "Bilgi yok"}
                 </p>
-              ) : (
-                overview.strikes.map((strike) => (
-                  <StrikeCard
-                    key={strike.strikeId}
-                    onRevoke={() =>
-                      setRevokeTarget({ kind: "strike", strike })
-                    }
-                    strike={strike}
-                  />
-                ))
-              )}
-            </div>
-          </Card>
-
-          <Card className="p-5">
-            <CardHeader>
-              <CardTitle>Yaptırım kayıtları</CardTitle>
-              <CardDescription>
-                {activeSanctions.length > 0
-                  ? `${activeSanctions.length} aktif yaptırım`
-                  : "Aktif yaptırım yok"}
-              </CardDescription>
-            </CardHeader>
-            <div className="mt-5 space-y-3">
-              {overview.sanctions.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-[var(--rs-border)] bg-[var(--rs-glass)] p-4 text-sm text-[var(--rs-muted)]">
-                  Yaptırım kaydı yok.
+                <p className="mt-2 leading-6 text-muted-foreground">
+                  {report.note || "Not girilmemiş."}
                 </p>
-              ) : (
-                overview.sanctions.map((sanction) => (
-                  <SanctionCard
-                    key={sanction.sanctionId}
-                    onRevoke={() =>
-                      setRevokeTarget({
-                        kind: "sanction",
-                        sanction
-                      })
-                    }
-                    sanction={sanction}
-                  />
-                ))
-              )}
-            </div>
-          </Card>
-        </section>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
 
-        <Card className="p-5">
-          <CardHeader>
-            <CardTitle>Abuse raporları</CardTitle>
-            <CardDescription>
-              {overview.reports.length} kayıt
-            </CardDescription>
-          </CardHeader>
-          <div className="mt-5 space-y-3">
-            {overview.reports.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-[var(--rs-border)] bg-[var(--rs-glass)] p-4 text-sm text-[var(--rs-muted)]">
-                Rapor kaydı yok.
-              </p>
-            ) : (
-              overview.reports.map((report) => (
-                <div
-                  className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 text-sm"
-                  key={report.reportId}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <StatusBadge
-                      status={report.status ?? "PendingReview"}
-                    />
-                    <span className="font-mono text-xs text-[var(--rs-muted)]">
-                      {shortGuid(report.reportId)}
-                    </span>
-                  </div>
-                  <p className="mt-3 font-medium text-[var(--rs-ink)]">
-                    {report.reasonCode ?? "Bilgi yok"}
-                  </p>
-                  <p className="mt-2 leading-6 text-[var(--rs-muted)]">
-                    {report.note || "Not girilmemiş."}
-                  </p>
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold text-foreground">
+            Abuse event geçmişi
+          </h2>
+          <p className="text-sm text-muted-foreground">Son 10 kayıt</p>
+        </div>
+        <div className="mt-5 space-y-3">
+          {overview.events.length === 0 ? (
+            <EmptyState
+              className="py-8"
+              title="Event kaydı yok"
+              description="Bu kullanıcı için abuse event geçmişi bulunmuyor."
+            />
+          ) : (
+            overview.events.slice(0, 10).map((event) => (
+              <div
+                className="rounded-lg border border-border bg-background p-4 text-sm transition-colors hover:bg-muted/50"
+                key={event.eventId}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StatusBadge status={event.severity ?? "Unknown"} />
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {shortGuid(event.eventId)}
+                  </span>
                 </div>
-              ))
-            )}
-          </div>
-        </Card>
-
-        <Card className="p-5">
-          <CardHeader>
-            <CardTitle>Abuse event geçmişi</CardTitle>
-          </CardHeader>
-          <div className="mt-5 space-y-3">
-            {overview.events.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-[var(--rs-border)] bg-[var(--rs-glass)] p-4 text-sm text-[var(--rs-muted)]">
-                Event kaydı yok.
-              </p>
-            ) : (
-              overview.events.slice(0, 10).map((event) => (
-                <div
-                  className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 text-sm"
-                  key={event.eventId}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <StatusBadge
-                      status={event.severity ?? "Unknown"}
-                    />
-                    <span className="font-mono text-xs text-[var(--rs-muted)]">
-                      {shortGuid(event.eventId)}
-                    </span>
-                  </div>
-                  <p className="mt-3 font-medium text-[var(--rs-ink)]">
-                    {event.eventType ?? "Event"}
-                  </p>
-                  <p className="mt-1 text-xs text-[var(--rs-muted)]">
-                    {formatUtcDateTime(event.occurredAtUtc)}
-                  </p>
-                </div>
-              ))
-            )}
-          </div>
-        </Card>
-      </div>
+                <p className="mt-3 font-medium text-foreground">
+                  {event.eventType ?? "Event"}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {formatUtcDateTime(event.occurredAtUtc)}
+                </p>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
 
       {showSanctionApply ? (
         <PlatformSanctionApplyDialog
@@ -226,6 +254,30 @@ export function PlatformUserAbuseOverviewPage({
   );
 }
 
+function StatTile({
+  hint,
+  label,
+  value
+}: {
+  hint?: string;
+  label: string;
+  value: number;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-5 sm:p-6">
+      <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
+        {label}
+      </p>
+      <p className="mt-2 font-serif text-3xl font-normal tracking-tight text-foreground">
+        {value}
+      </p>
+      {hint ? (
+        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
 function StrikeCard({
   onRevoke,
   strike
@@ -234,19 +286,17 @@ function StrikeCard({
   strike: PlatformUserStrike;
 }) {
   return (
-    <div className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 text-sm">
+    <div className="rounded-lg border border-border bg-background p-4 text-sm transition-colors hover:bg-muted/50">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <StatusBadge
-          status={strike.isActive ? "Active" : "Revoked"}
-        />
-        <span className="font-mono text-xs text-[var(--rs-muted)]">
+        <StatusBadge status={strike.isActive ? "Active" : "Revoked"} />
+        <span className="font-mono text-xs text-muted-foreground">
           {shortGuid(strike.strikeId)}
         </span>
       </div>
-      <p className="mt-3 font-medium text-[var(--rs-ink)]">
+      <p className="mt-3 font-medium text-foreground">
         {strike.reasonCode ?? "Bilgi yok"}
       </p>
-      <div className="mt-2 grid gap-1 text-xs text-[var(--rs-muted)]">
+      <div className="mt-2 grid gap-1 text-xs text-muted-foreground">
         <span>Oluşturma: {formatUtcDateTime(strike.issuedAtUtc)}</span>
         <span>Bitiş: {formatUtcDateTime(strike.expiresAtUtc)}</span>
         {strike.revokedAtUtc ? (
@@ -257,11 +307,7 @@ function StrikeCard({
         ) : null}
       </div>
       {strike.isActive ? (
-        <Button
-          className="mt-3"
-          onClick={onRevoke}
-          variant="ghost"
-        >
+        <Button className="mt-3" onClick={onRevoke} variant="ghost" size="sm">
           Geri al
         </Button>
       ) : null}
@@ -277,19 +323,15 @@ function SanctionCard({
   sanction: PlatformUserSanction;
 }) {
   return (
-    <div className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 text-sm">
+    <div className="rounded-lg border border-border bg-background p-4 text-sm transition-colors hover:bg-muted/50">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <StatusBadge
-          status={sanction.type ?? "Unknown"}
-        />
-        <StatusBadge
-          status={sanction.isActive ? "Active" : "Revoked"}
-        />
+        <StatusBadge status={sanction.type ?? "Unknown"} />
+        <StatusBadge status={sanction.isActive ? "Active" : "Revoked"} />
       </div>
-      <p className="mt-3 font-medium text-[var(--rs-ink)]">
+      <p className="mt-3 font-medium text-foreground">
         {sanction.reason ?? "Bilgi yok"}
       </p>
-      <div className="mt-2 grid gap-1 text-xs text-[var(--rs-muted)]">
+      <div className="mt-2 grid gap-1 text-xs text-muted-foreground">
         <span>Başlangıç: {formatUtcDateTime(sanction.startsAtUtc)}</span>
         {sanction.endsAtUtc ? (
           <span>Bitiş: {formatUtcDateTime(sanction.endsAtUtc)}</span>
@@ -302,11 +344,7 @@ function SanctionCard({
         ) : null}
       </div>
       {sanction.isActive ? (
-        <Button
-          className="mt-3"
-          onClick={onRevoke}
-          variant="ghost"
-        >
+        <Button className="mt-3" onClick={onRevoke} variant="ghost" size="sm">
           Geri al
         </Button>
       ) : null}
@@ -375,26 +413,32 @@ function PlatformStrikeRevokeDialog({
   return (
     <DialogOverlay onEscapeKeyDown={onDismiss}>
       <DialogFormPanel onSubmit={(event) => void handleRevoke(event)}>
-        <div className="space-y-4">
-          <h2 className="text-3xl font-semibold tracking-[-0.06em] text-[var(--rs-ink)]">
+        <div className="space-y-2">
+          <h2 className="text-lg font-semibold text-foreground">
             Strike geri al
           </h2>
-          <p className="text-sm leading-7 text-[var(--rs-muted)]">
+          <p className="text-sm leading-6 text-muted-foreground">
             Strike: {shortGuid(strike.strikeId)} · {strike.reasonCode}
           </p>
         </div>
         <div className="mt-6 grid gap-4">
-          <label className="grid gap-2 text-sm font-medium text-[var(--rs-ink)]">
-            Geri alma nedeni
+          <div className="grid gap-2">
+            <label
+              htmlFor="strike-revoke-reason"
+              className="text-sm font-medium text-foreground"
+            >
+              Geri alma nedeni
+            </label>
             <textarea
-              className="min-h-32 rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3 text-sm leading-6 text-[var(--rs-ink)] outline-none transition focus:border-[var(--rs-accent)] focus:ring-4 focus:ring-[rgba(99_102_241_/_0.18)]"
+              id="strike-revoke-reason"
+              className="min-h-32 rounded-lg border border-border bg-background px-4 py-3 text-sm leading-6 text-foreground outline-none transition focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
               maxLength={300}
               onChange={(event) => setReason(event.target.value)}
               placeholder="Geri alma gerekçesini yaz."
               required
               value={reason}
             />
-          </label>
+          </div>
         </div>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Button disabled={isSubmitting} onClick={onDismiss} type="button" variant="secondary">
@@ -406,7 +450,7 @@ function PlatformStrikeRevokeDialog({
         </div>
       </DialogFormPanel>
       {toast ? (
-        <div className="fixed bottom-5 left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-5 py-3 text-sm text-[var(--rs-ink)] shadow-[var(--rs-shadow-card)]">
+        <div className="fixed bottom-5 left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 rounded-full border border-border bg-card px-5 py-3 text-sm text-foreground shadow-sm">
           {toast}
         </div>
       ) : null}
@@ -475,26 +519,32 @@ function PlatformSanctionRevokeDialog({
   return (
     <DialogOverlay onEscapeKeyDown={onDismiss}>
       <DialogFormPanel onSubmit={(event) => void handleRevoke(event)}>
-        <div className="space-y-4">
-          <h2 className="text-3xl font-semibold tracking-[-0.06em] text-[var(--rs-ink)]">
+        <div className="space-y-2">
+          <h2 className="text-lg font-semibold text-foreground">
             Yaptırım geri al
           </h2>
-          <p className="text-sm leading-7 text-[var(--rs-muted)]">
+          <p className="text-sm leading-6 text-muted-foreground">
             {sanction.type}: {sanction.reason}
           </p>
         </div>
         <div className="mt-6 grid gap-4">
-          <label className="grid gap-2 text-sm font-medium text-[var(--rs-ink)]">
-            Geri alma nedeni
+          <div className="grid gap-2">
+            <label
+              htmlFor="sanction-revoke-reason"
+              className="text-sm font-medium text-foreground"
+            >
+              Geri alma nedeni
+            </label>
             <textarea
-              className="min-h-32 rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3 text-sm leading-6 text-[var(--rs-ink)] outline-none transition focus:border-[var(--rs-accent)] focus:ring-4 focus:ring-[rgba(99_102_241_/_0.18)]"
+              id="sanction-revoke-reason"
+              className="min-h-32 rounded-lg border border-border bg-background px-4 py-3 text-sm leading-6 text-foreground outline-none transition focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
               maxLength={300}
               onChange={(event) => setReason(event.target.value)}
               placeholder="Geri alma gerekçesini yaz."
               required
               value={reason}
             />
-          </label>
+          </div>
         </div>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Button disabled={isSubmitting} onClick={onDismiss} type="button" variant="secondary">
@@ -506,7 +556,7 @@ function PlatformSanctionRevokeDialog({
         </div>
       </DialogFormPanel>
       {toast ? (
-        <div className="fixed bottom-5 left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-5 py-3 text-sm text-[var(--rs-ink)] shadow-[var(--rs-shadow-card)]">
+        <div className="fixed bottom-5 left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 rounded-full border border-border bg-card px-5 py-3 text-sm text-foreground shadow-sm">
           {toast}
         </div>
       ) : null}

@@ -44,6 +44,7 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog";
+import { PageHeader } from "@/components/ui/page-header";
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
@@ -62,6 +63,7 @@ import {
   type IdempotencyKeyCache
 } from "@/shared/lib/idempotency";
 import { cn } from "@/shared/lib/cn";
+import { EmptyState } from "@/shared/ui/empty-state";
 
 type CustomerAppointmentsPageProps = {
   items: CustomerAppointmentHistoryItem[];
@@ -177,15 +179,16 @@ export function CustomerAppointmentsPage({
 
   return (
     <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Randevularım
-        </h1>
-        <p className="text-sm text-muted-foreground sm:text-base">
-          Aldığınız randevular ve onay bekleyen istekleriniz burada. Saatler
-          salonun bulunduğu saat dilimine göre gösterilir.
-        </p>
-      </header>
+      <PageHeader
+        actions={
+          <Button asChild className="min-h-11">
+            <Link href={routes.public.discover}>Salonları keşfet</Link>
+          </Button>
+        }
+        description="Aldığınız randevular ve onay bekleyen istekleriniz burada. Saatler salonun bulunduğu saat dilimine göre gösterilir."
+        eyebrow="Hesabım"
+        title="Randevularım"
+      />
 
       <Tabs
         onValueChange={(value) => setTab(value as AppointmentTab)}
@@ -252,7 +255,7 @@ export function CustomerAppointmentsPage({
         >
           <SheetContent className="max-h-[90vh] overflow-y-auto" side="bottom">
             <SheetHeader>
-              <SheetTitle>
+              <SheetTitle className="font-serif text-xl font-normal tracking-tight">
                 {detailItem ? getServiceSummary(detailItem) : "Randevu"}
               </SheetTitle>
               <SheetDescription>
@@ -275,7 +278,7 @@ export function CustomerAppointmentsPage({
         >
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>
+              <DialogTitle className="font-serif text-xl font-normal tracking-tight">
                 {detailItem ? getServiceSummary(detailItem) : "Randevu"}
               </DialogTitle>
               <DialogDescription>
@@ -387,29 +390,31 @@ function AppointmentCard({
     : null;
 
   return (
-    <Card className="gap-0 p-4">
+    <Card className="gap-0 rounded-xl border-border bg-card p-5 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge presentation={presentation} />
-        <span className="text-sm font-medium">
+        <span className="text-sm font-medium text-muted-foreground">
           {item.businessDisplayName ?? item.businessSlug ?? "Salon"}
         </span>
       </div>
 
-      <h2 className="mt-3 text-lg font-semibold tracking-tight">
+      <h2 className="mt-3 text-lg font-semibold tracking-tight text-foreground">
         {getServiceSummary(item)}
       </h2>
 
-      <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-        <CalendarDays aria-hidden className="size-4" />
-        {formatWhen(item)}
-      </p>
+      <dl className="mt-2 space-y-1">
+        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <CalendarDays aria-hidden className="size-4 shrink-0" />
+          <dd>{formatWhen(item)}</dd>
+        </div>
 
-      {item.branchDisplayName ? (
-        <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-          <MapPin aria-hidden className="size-4" />
-          {item.branchDisplayName}
-        </p>
-      ) : null}
+        {item.branchDisplayName ? (
+          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <MapPin aria-hidden className="size-4 shrink-0" />
+            <dd>{item.branchDisplayName}</dd>
+          </div>
+        ) : null}
+      </dl>
 
       {ttl ? (
         // TTL bir TOOLTIP degil, GORUNUR bir satir: dokunmatikte tooltip yoktur.
@@ -545,7 +550,7 @@ function DetailBody({
         <>
           <Separator />
           <div>
-            <p className="mb-2 text-sm font-medium">Hizmetler</p>
+            <p className="mb-2 text-sm font-medium text-foreground">Hizmetler</p>
             <ul className="space-y-1.5">
               {lines.map((line, index) => (
                 <li
@@ -599,7 +604,7 @@ function DetailRow({
         {icon}
         {label}
       </dt>
-      <dd className="text-right font-medium">{value}</dd>
+      <dd className="text-right font-medium text-foreground">{value}</dd>
     </div>
   );
 }
@@ -612,12 +617,17 @@ function EmptyTab({
   title: string;
 }) {
   return (
-    <Card className="items-center gap-2 border-dashed p-10 text-center">
-      <p className="font-medium">{title}</p>
-      <p className="text-sm text-muted-foreground">{description}</p>
-      <Button asChild className="mt-4 min-h-11">
-        <Link href={routes.public.discover}>Salonları keşfet</Link>
-      </Button>
-    </Card>
+    <div className="rounded-xl border border-dashed border-border bg-card">
+      <EmptyState
+        action={
+          <Button asChild className="min-h-11">
+            <Link href={routes.public.discover}>Salonları keşfet</Link>
+          </Button>
+        }
+        description={description}
+        icon={<CalendarDays aria-hidden className="size-6" />}
+        title={title}
+      />
+    </div>
   );
 }

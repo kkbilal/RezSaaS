@@ -4,7 +4,7 @@ import { PlatformAbusePage } from "@/features/platform/components/platform-abuse
 import { PlatformShell } from "@/features/platform/components/platform-shell";
 import { PlatformStepUpGate } from "@/features/platform/components/platform-step-up-gate";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
-import { requireSession } from "@/features/session/lib/guards";
+import { requirePlatformSession } from "@/features/session/lib/guards";
 import { routes } from "@/shared/config/routes";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PlatformAbuseRoute() {
-  const sessionState = await requireSession(routes.platform.abuse);
+  const sessionState = await requirePlatformSession(routes.platform.abuse);
 
   if (sessionState.kind === "unavailable") {
     return (

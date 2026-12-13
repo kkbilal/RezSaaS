@@ -7,7 +7,7 @@ import { PlatformAppealsPage } from "@/features/platform/components/platform-app
 import { PlatformShell } from "@/features/platform/components/platform-shell";
 import { PlatformStepUpGate } from "@/features/platform/components/platform-step-up-gate";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
-import { requireSession } from "@/features/session/lib/guards";
+import { requirePlatformSession } from "@/features/session/lib/guards";
 import { routes } from "@/shared/config/routes";
 
 type PlatformAppealsRouteProps = {
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 export default async function PlatformAppealsRoute({
   searchParams
 }: PlatformAppealsRouteProps) {
-  const sessionState = await requireSession(routes.platform.appeals);
+  const sessionState = await requirePlatformSession(routes.platform.appeals);
 
   if (sessionState.kind === "unavailable") {
     return (

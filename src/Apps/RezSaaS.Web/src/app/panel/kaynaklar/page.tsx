@@ -10,7 +10,7 @@ import {
 } from "@/features/business/lib/business-tenant-selection";
 import { buildPanelTenants } from "@/features/business/lib/panel-tenants";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
-import { requireSession } from "@/features/session/lib/guards";
+import { requireBusinessSession } from "@/features/session/lib/guards";
 import { routes, withReturnTo } from "@/shared/config/routes";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ type Props = {
 };
 
 export default async function BusinessResourcesRoute({ searchParams }: Props) {
-  const sessionState = await requireSession(routes.business.resources);
+  const sessionState = await requireBusinessSession(routes.business.resources);
 
   if (sessionState.kind === "unavailable") {
     return (

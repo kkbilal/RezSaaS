@@ -77,6 +77,7 @@ import {
   FormMessage
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Sheet,
   SheetContent,
@@ -94,6 +95,7 @@ import {
 } from "@/components/ui/table";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { cn } from "@/shared/lib/cn";
+import { EmptyState } from "@/shared/ui/empty-state";
 
 /**
  * HIZMETLER VE FIYATLAR -- IKI SEVIYELI KATALOG.
@@ -542,142 +544,137 @@ export function BusinessServicesPage({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Hizmetler ve fiyatlar
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Her hizmetin bir veya daha fazla seçeneği olur. Süre ve fiyat
-            seçenekte tanımlanır — örneğin &quot;Saç kesimi&quot; hizmetinin
-            &quot;Kısa saç&quot; ve &quot;Uzun saç&quot; seçenekleri.
-          </p>
-        </div>
-        <Button
-          className="min-h-11 shrink-0"
-          onClick={() => setServiceDialog({ mode: "create" })}
-        >
-          <Plus aria-hidden className="size-4" />
-          Hizmet ekle
-        </Button>
-      </header>
+      <PageHeader
+        eyebrow="İşletme paneli"
+        title="Hizmetler ve fiyatlar"
+        description="Her hizmetin bir veya daha fazla seçeneği olur. Süre ve fiyat seçenekte tanımlanır — örneğin “Saç kesimi” hizmetinin “Kısa saç” ve “Uzun saç” seçenekleri."
+        actions={
+          <Button
+            className="min-h-11 shrink-0"
+            onClick={() => setServiceDialog({ mode: "create" })}
+          >
+            <Plus aria-hidden className="size-4" />
+            Hizmet ekle
+          </Button>
+        }
+      />
 
       {services.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
-            <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-              <Scissors aria-hidden className="size-6 text-muted-foreground" />
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-lg font-semibold">Henüz hizmet yok</h2>
-              <p className="text-sm text-muted-foreground">
-                İlk hizmetini ekle, sonra süresini ve fiyatını seçenek olarak tanımla.
-              </p>
-            </div>
-            <Button
-              className="min-h-11"
-              onClick={() => setServiceDialog({ mode: "create" })}
-            >
-              <Plus aria-hidden className="size-4" />
-              Hizmet ekle
-            </Button>
+        <Card className="rounded-xl border-border">
+          <CardContent className="p-5 sm:p-6">
+            <EmptyState
+              icon={<Scissors aria-hidden className="size-6" />}
+              title="Henüz hizmet yok"
+              description="İlk hizmetini ekle, sonra süresini ve fiyatını seçenek olarak tanımla."
+              action={
+                <Button
+                  className="min-h-11"
+                  onClick={() => setServiceDialog({ mode: "create" })}
+                >
+                  <Plus aria-hidden className="size-4" />
+                  Hizmet ekle
+                </Button>
+              }
+            />
           </CardContent>
         </Card>
       ) : (
         <>
           {/* MASAUSTU / TABLET: tablo */}
-          <Card className="hidden overflow-hidden py-0 md:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12" />
-                  <TableHead>Hizmet</TableHead>
-                  <TableHead>Kategori</TableHead>
-                  <TableHead>Seçenek</TableHead>
-                  <TableHead>Fiyat aralığı</TableHead>
-                  <TableHead>Durum</TableHead>
-                  <TableHead className="w-12 text-right">
-                    <span className="sr-only">İşlemler</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {services.map((service) => {
-                  const isOpen = expanded.has(service.id);
+          <Card className="hidden overflow-hidden rounded-xl border-border py-0 md:block">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-12" />
+                    <TableHead>Hizmet</TableHead>
+                    <TableHead>Kategori</TableHead>
+                    <TableHead>Seçenek</TableHead>
+                    <TableHead>Fiyat aralığı</TableHead>
+                    <TableHead>Durum</TableHead>
+                    <TableHead className="w-12 text-right">
+                      <span className="sr-only">İşlemler</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {services.map((service) => {
+                    const isOpen = expanded.has(service.id);
 
-                  return (
-                    <Fragment key={service.id}>
-                      <TableRow>
-                        <TableCell>
-                          <Button
-                            aria-controls={`secenekler-${service.id}`}
-                            aria-expanded={isOpen}
-                            className="size-11"
-                            onClick={() => toggle(service.id)}
-                            size="icon"
-                            variant="ghost"
-                          >
-                            <ChevronDown
-                              aria-hidden
-                              className={cn(
-                                "size-4 transition-transform",
-                                isOpen && "rotate-180"
-                              )}
-                            />
-                            <span className="sr-only">
-                              {isOpen
-                                ? `${service.name} seçeneklerini kapat`
-                                : `${service.name} seçeneklerini aç`}
-                            </span>
-                          </Button>
-                        </TableCell>
-                        <TableCell className="font-medium">{service.name}</TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {service.categoryKey}
-                        </TableCell>
-                        <TableCell>
-                          <VariantCountLabel service={service} />
-                        </TableCell>
-                        <TableCell>
-                          <PriceSummary service={service} />
-                        </TableCell>
-                        <TableCell>
-                          <StatusBadge status={service.status} />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <ServiceActions
-                            onArchive={() => setArchiveTarget(service)}
-                            onEdit={() => setServiceDialog({ mode: "edit", service })}
-                          />
-                        </TableCell>
-                      </TableRow>
-
-                      {isOpen ? (
-                        <TableRow className="hover:bg-transparent">
-                          <TableCell className="bg-muted/40 p-0" colSpan={7}>
-                            <div className="p-4" id={`secenekler-${service.id}`}>
-                              <VariantPanel
-                                onAdd={() =>
-                                  setVariantDialog({ service, variant: null })
-                                }
-                                onDelete={(variant) =>
-                                  setVariantDeleteTarget({ service, variant })
-                                }
-                                onEdit={(variant) =>
-                                  setVariantDialog({ service, variant })
-                                }
-                                resourceTypes={resourceTypes}
-                                service={service}
+                    return (
+                      <Fragment key={service.id}>
+                        <TableRow className="hover:bg-muted/50">
+                          <TableCell>
+                            <Button
+                              aria-controls={`secenekler-${service.id}`}
+                              aria-expanded={isOpen}
+                              className="size-11"
+                              onClick={() => toggle(service.id)}
+                              size="icon"
+                              variant="ghost"
+                            >
+                              <ChevronDown
+                                aria-hidden
+                                className={cn(
+                                  "size-4 transition-transform",
+                                  isOpen && "rotate-180"
+                                )}
                               />
-                            </div>
+                              <span className="sr-only">
+                                {isOpen
+                                  ? `${service.name} seçeneklerini kapat`
+                                  : `${service.name} seçeneklerini aç`}
+                              </span>
+                            </Button>
+                          </TableCell>
+                          <TableCell className="font-medium">{service.name}</TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {service.categoryKey}
+                          </TableCell>
+                          <TableCell>
+                            <VariantCountLabel service={service} />
+                          </TableCell>
+                          <TableCell>
+                            <PriceSummary service={service} />
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge status={service.status} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <ServiceActions
+                              onArchive={() => setArchiveTarget(service)}
+                              onEdit={() => setServiceDialog({ mode: "edit", service })}
+                            />
                           </TableCell>
                         </TableRow>
-                      ) : null}
-                    </Fragment>
-                  );
-                })}
-              </TableBody>
-            </Table>
+
+                        {isOpen ? (
+                          <TableRow className="hover:bg-transparent">
+                            <TableCell className="bg-muted/40 p-0" colSpan={7}>
+                              <div className="p-4" id={`secenekler-${service.id}`}>
+                                <VariantPanel
+                                  onAdd={() =>
+                                    setVariantDialog({ service, variant: null })
+                                  }
+                                  onDelete={(variant) =>
+                                    setVariantDeleteTarget({ service, variant })
+                                  }
+                                  onEdit={(variant) =>
+                                    setVariantDialog({ service, variant })
+                                  }
+                                  resourceTypes={resourceTypes}
+                                  service={service}
+                                />
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ) : null}
+                      </Fragment>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           </Card>
 
           {/* <768px: tablo yerine KART listesi */}
@@ -686,7 +683,7 @@ export function BusinessServicesPage({
               const isOpen = expanded.has(service.id);
 
               return (
-                <Card key={service.id}>
+                <Card key={service.id} className="rounded-xl border-border">
                   <CardContent className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <button
@@ -724,7 +721,7 @@ export function BusinessServicesPage({
 
                     {isOpen ? (
                       <div
-                        className="border-t pt-3"
+                        className="border-t border-border pt-3"
                         id={`secenekler-mobil-${service.id}`}
                       >
                         <VariantPanel
@@ -1013,7 +1010,7 @@ function VariantPanel({
       </div>
 
       {service.variants.length === 0 ? (
-        <p className="rounded-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-md border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">
           Bu hizmetin henüz seçeneği yok, bu yüzden <strong>fiyatı da yok</strong>.
           Süre ve fiyat tanımlamak için bir seçenek ekle.
         </p>
@@ -1021,7 +1018,7 @@ function VariantPanel({
         <ul className="space-y-2">
           {service.variants.map((variant) => (
             <li
-              className="flex flex-col gap-3 rounded-md border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+              className="flex min-h-11 flex-col gap-3 rounded-md border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
               key={variant.id}
             >
               <div className="min-w-0">

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PlatformShell } from "@/features/platform/components/platform-shell";
 import { PlatformStepUpGate } from "@/features/platform/components/platform-step-up-gate";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
-import { requireSession } from "@/features/session/lib/guards";
+import { requirePlatformSession } from "@/features/session/lib/guards";
 import { routes } from "@/shared/config/routes";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { EmptyState } from "@/shared/ui/empty-state";
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PlatformNewTenantRoute() {
-  const sessionState = await requireSession(routes.platform.newTenant);
+  const sessionState = await requirePlatformSession(routes.platform.newTenant);
 
   if (sessionState.kind === "unavailable") {
     return (

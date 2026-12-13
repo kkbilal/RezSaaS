@@ -25,6 +25,7 @@ import {
   CardHeader,
   CardTitle
 } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { routes, withTenant } from "@/shared/config/routes";
 
 type BusinessSettingsPageProps = {
@@ -46,13 +47,11 @@ export function BusinessSettingsPage({ overview }: BusinessSettingsPageProps) {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight">İşletme ayarları</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Salonunun public profilinde görünen bilgileri ve iptal politikasını buradan
-          yönet. Şube, personel ve hizmet düzenlemeleri kendi panellerinden yapılır.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="İşletme paneli"
+        title="İşletme ayarları"
+        description="Salonunun public profilinde görünen bilgileri ve iptal politikasını buradan yönet. Şube, personel ve hizmet düzenlemeleri kendi panellerinden yapılır."
+      />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
         <div className="space-y-6 xl:order-1">
@@ -99,17 +98,19 @@ function ContextCard({ overview }: { overview: BusinessSettingsOverview }) {
           Bu bilgiler hesabının işletme üyeliğinden üretilir; buradan değiştirilemez.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3">
-        <InfoRow
-          label="İşletme"
-          value={tenant.tenantDisplayName ?? tenant.tenantSlug ?? "İşletme"}
-        />
-        <InfoRow label="Rol" value={getRoleLabel(tenant.role)} />
-        <InfoRow
-          label="Kapsam"
-          value={tenant.isTenantWide ? "Tüm işletme" : "Şube kapsamı"}
-        />
-        <div>
+      <CardContent className="space-y-4">
+        <dl className="space-y-3">
+          <InfoRow
+            label="İşletme"
+            value={tenant.tenantDisplayName ?? tenant.tenantSlug ?? "İşletme"}
+          />
+          <InfoRow label="Rol" value={getRoleLabel(tenant.role)} />
+          <InfoRow
+            label="Kapsam"
+            value={tenant.isTenantWide ? "Tüm işletme" : "Şube kapsamı"}
+          />
+        </dl>
+        <div className="border-t border-border pt-4">
           <p className="mb-2 text-xs font-medium text-muted-foreground">Yetkiler</p>
           <div className="flex flex-wrap gap-1.5">
             {capabilities.length === 0 ? (
@@ -131,8 +132,10 @@ function ContextCard({ overview }: { overview: BusinessSettingsOverview }) {
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="shrink-0 text-sm text-muted-foreground">{label}</span>
-      <span className="min-w-0 break-words text-right text-sm font-medium">{value}</span>
+      <dt className="shrink-0 text-sm text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words text-right text-sm font-medium text-foreground">
+        {value}
+      </dd>
     </div>
   );
 }
@@ -191,23 +194,33 @@ function QuickLinksCard({
         <CardTitle>Yönetim kapıları</CardTitle>
         <CardDescription>Diğer yönetim ekranlarına hızlı geçiş.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-1">
-        {links.map((link) => (
-          <Link
-            className="-mx-2 flex min-h-11 items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent"
-            href={link.href}
-            key={link.label}
-          >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted">
-              <link.icon aria-hidden className="size-4 text-muted-foreground" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium">{link.label}</span>
-              <span className="block text-xs text-muted-foreground">{link.count}</span>
-            </span>
-            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          </Link>
-        ))}
+      <CardContent>
+        <ul className="-mx-2 space-y-0.5">
+          {links.map((link) => (
+            <li key={link.label}>
+              <Link
+                className="flex min-h-11 items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                href={link.href}
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+                  <link.icon aria-hidden className="size-4 text-muted-foreground" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-foreground">
+                    {link.label}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {link.count}
+                  </span>
+                </span>
+                <ChevronRight
+                  aria-hidden
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </CardContent>
     </Card>
   );
@@ -229,7 +242,7 @@ function ProfileSettingsClosedCard({
         <CardDescription>{state.reason}</CardDescription>
       </CardHeader>
       <CardContent>
-        <p className="flex items-start gap-2 rounded-md border bg-muted/40 p-4 text-sm text-muted-foreground">
+        <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
           <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
           Yetki ve işletme kapsamı doğrulanmadan ayar formu açılmaz. Gerekli yetki
           tanımlandığında bu form otomatik olarak kullanılabilir hâle gelir.

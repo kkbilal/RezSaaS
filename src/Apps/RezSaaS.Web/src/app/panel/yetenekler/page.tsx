@@ -6,7 +6,7 @@ import {
 } from "@/features/business/lib/business-tenant-selection";
 import { getBusinessContext } from "@/features/business/api/get-business-context";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
-import { requireSession } from "@/features/session/lib/guards";
+import { requireBusinessSession } from "@/features/session/lib/guards";
 import { routes, withReturnTo } from "@/shared/config/routes";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { EmptyState } from "@/shared/ui/empty-state";
@@ -25,7 +25,7 @@ type Props = {
 };
 
 export default async function BusinessSkillsRoute({ searchParams }: Props) {
-  const sessionState = await requireSession(routes.business.skills);
+  const sessionState = await requireBusinessSession(routes.business.skills);
 
   if (sessionState.kind === "unavailable") {
     return (

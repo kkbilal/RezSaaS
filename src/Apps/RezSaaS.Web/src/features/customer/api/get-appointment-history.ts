@@ -26,7 +26,9 @@ export async function getCustomerAppointmentHistory(
       {
         params: {
           query: {
-            take
+            // Randevularim sayfasi client-side sekmeli (gecmis/gelecek) CALISMA KUMESI;
+            // buyuk sayfa cekilir (backend offset-paged, working-set korunur).
+            pageSize: take
           }
         }
       }

@@ -10,7 +10,7 @@ import {
 } from "@/features/business/lib/business-tenant-selection";
 import { buildPanelTenants } from "@/features/business/lib/panel-tenants";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
-import { requireSession } from "@/features/session/lib/guards";
+import { requireBusinessSession } from "@/features/session/lib/guards";
 import { routes, withReturnTo } from "@/shared/config/routes";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,7 @@ type BusinessSettingsRouteProps = {
 export default async function BusinessSettingsRoute({
   searchParams
 }: BusinessSettingsRouteProps) {
-  const sessionState = await requireSession(routes.business.settings);
+  const sessionState = await requireBusinessSession(routes.business.settings);
 
   if (sessionState.kind === "unavailable") {
     return (

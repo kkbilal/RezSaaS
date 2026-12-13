@@ -3,7 +3,7 @@ import { CustomerAbusePage } from "@/features/customer/components/customer-abuse
 import { CustomerShell } from "@/features/customer/components/customer-shell";
 import { getCustomerAbuseOverview } from "@/features/customer/api/get-abuse-overview";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
-import { requireSession } from "@/features/session/lib/guards";
+import { requireCustomerSession } from "@/features/session/lib/guards";
 import { routes } from "@/shared/config/routes";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CustomerAppealsRoute() {
-  const sessionState = await requireSession(routes.customer.appeals);
+  const sessionState = await requireCustomerSession(routes.customer.appeals);
 
   if (sessionState.kind === "unavailable") {
     return (

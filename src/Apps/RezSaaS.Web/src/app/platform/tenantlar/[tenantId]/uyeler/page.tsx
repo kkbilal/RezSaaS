@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PlatformShell } from "@/features/platform/components/platform-shell";
 import { PlatformStepUpGate } from "@/features/platform/components/platform-step-up-gate";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
-import { requireSession } from "@/features/session/lib/guards";
+import { requirePlatformSession } from "@/features/session/lib/guards";
 import { routes } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
@@ -25,7 +25,7 @@ export default async function PlatformTenantMembershipRoute({
   params
 }: TenantMembershipRouteProps) {
   const { tenantId } = await params;
-  const sessionState = await requireSession(routes.platform.tenantMembers(tenantId));
+  const sessionState = await requirePlatformSession(routes.platform.tenantMembers(tenantId));
 
   if (sessionState.kind === "unavailable") {
     return (

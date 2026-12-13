@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { CustomerShell } from "@/features/customer/components/customer-shell";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
-import { requireSession } from "@/features/session/lib/guards";
+import { requireCustomerSession } from "@/features/session/lib/guards";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Card,
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 // Bu yuzden burada form YOK -- olmayan bir uca baglanan input, kullaniciyi kandiran
 // bir dugmedir. Sadece dogrulanmis oturumdan okunan bilgiler gosterilir.
 export default async function CustomerProfileRoute() {
-  const sessionState = await requireSession(routes.customer.profile);
+  const sessionState = await requireCustomerSession(routes.customer.profile);
 
   if (sessionState.kind === "unavailable") {
     return (

@@ -29,7 +29,11 @@ export function getPrimaryBusinessTenant(
 
 export async function getBusinessAppointmentInbox(
   tenant: BusinessTenantContext,
-  take: number = 50
+  // Talep kutusu client tarafinda filtreleyip (sekmeler/arama) iyimser guncelleme yapan bir
+  // CALISMA KUMESI'dir -- basit paginated liste degil. Bu yuzden buyuk bir sayfa (50) cekilir
+  // ve UI istemcide filtreler. Backend artik offset-paged (page/pageSize) -> ileride gercek
+  // sayfa gezinme gerekirse totalCount/page/pageSize kullanilabilir.
+  pageSize: number = 50
 ): Promise<BusinessAppointmentInboxState> {
   if (!tenant.tenantId) {
     return {
@@ -47,7 +51,7 @@ export async function getBusinessAppointmentInbox(
     ).GET("/api/business/appointment-requests", {
       params: {
         query: {
-          take
+          pageSize
         }
       }
     });

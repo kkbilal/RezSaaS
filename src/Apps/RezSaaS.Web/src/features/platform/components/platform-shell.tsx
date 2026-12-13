@@ -51,13 +51,13 @@ export function PlatformShell({
   return (
     <div className="studio-grid min-h-screen">
       <div className="mx-auto flex w-full max-w-7xl gap-0 lg:gap-6 lg:px-6 lg:py-6">
-        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-[var(--rs-border)] bg-[var(--rs-surface)]/80 backdrop-blur-xl lg:flex">
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-border bg-sidebar lg:flex">
           <div className="flex items-center gap-2 px-4 py-5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--rs-danger)] text-xs font-bold text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--rs-danger)] font-serif text-sm text-white">
               P
             </span>
             <div>
-              <p className="text-sm font-semibold tracking-[-0.04em] text-[var(--rs-ink)]">
+              <p className="font-serif text-base tracking-tight text-[var(--rs-ink)]">
                 RezSaaS
               </p>
               <p className="text-[0.6rem] uppercase tracking-[0.16em] text-[var(--rs-muted)]">

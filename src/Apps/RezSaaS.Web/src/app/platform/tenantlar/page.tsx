@@ -7,7 +7,7 @@ import { PlatformShell } from "@/features/platform/components/platform-shell";
 import { PlatformStepUpGate } from "@/features/platform/components/platform-step-up-gate";
 import { PlatformTenantsPage } from "@/features/platform/components/platform-tenants-page";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
-import { requireSession } from "@/features/session/lib/guards";
+import { requirePlatformSession } from "@/features/session/lib/guards";
 import { routes } from "@/shared/config/routes";
 
 type PlatformTenantsRouteProps = {
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 export default async function PlatformTenantsRoute({
   searchParams
 }: PlatformTenantsRouteProps) {
-  const sessionState = await requireSession(routes.platform.tenants);
+  const sessionState = await requirePlatformSession(routes.platform.tenants);
 
   if (sessionState.kind === "unavailable") {
     return (
@@ -96,10 +96,13 @@ export default async function PlatformTenantsRoute({
 function normalizeTenantFilters(
   params: Record<string, string | string[] | undefined>
 ): PlatformTenantFilters {
+  const rawPage = Number.parseInt(first(params.page) ?? "", 10);
+
   return {
     search: first(params.search),
     status: first(params.status),
-    tenantId: first(params.tenantId)
+    tenantId: first(params.tenantId),
+    page: Number.isFinite(rawPage) && rawPage > 1 ? rawPage : undefined
   };
 }
 

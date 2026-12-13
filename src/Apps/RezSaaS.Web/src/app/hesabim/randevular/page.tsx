@@ -3,7 +3,7 @@ import { getCustomerAppointmentHistory } from "@/features/customer/api/get-appoi
 import { CustomerAppointmentsPage } from "@/features/customer/components/customer-appointments-page";
 import { CustomerShell } from "@/features/customer/components/customer-shell";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
-import { requireSession } from "@/features/session/lib/guards";
+import { requireCustomerSession } from "@/features/session/lib/guards";
 import { routes } from "@/shared/config/routes";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 // TEK cagri (appointment-history) hem talepleri hem randevulari doner; ayrim client'ta
 // "Yaklasan | Gecmis" olarak yapilir -- ItemType bir sekme degil, bir rozettir.
 export default async function CustomerAppointmentsRoute() {
-  const sessionState = await requireSession(routes.customer.appointments);
+  const sessionState = await requireCustomerSession(routes.customer.appointments);
 
   if (sessionState.kind === "unavailable") {
     return (

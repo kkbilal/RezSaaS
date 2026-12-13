@@ -43,7 +43,7 @@ export async function getPlatformAbuseOverview(): Promise<PlatformAbuseOverviewS
         client.GET("/api/admin/abuse/events", {
           params: {
             query: {
-              take: 20
+              pageSize: 20
             }
           }
         }),
@@ -51,7 +51,7 @@ export async function getPlatformAbuseOverview(): Promise<PlatformAbuseOverviewS
           params: {
             query: {
               status: "PendingReview",
-              take: 20
+              pageSize: 20
             }
           }
         }),
@@ -59,14 +59,14 @@ export async function getPlatformAbuseOverview(): Promise<PlatformAbuseOverviewS
           params: {
             query: {
               status: "PendingReview",
-              take: 20
+              pageSize: 20
             }
           }
         }),
         client.GET("/api/admin/abuse/closure-cases", {
           params: {
             query: {
-              take: 20
+              pageSize: 20
             }
           }
         }),

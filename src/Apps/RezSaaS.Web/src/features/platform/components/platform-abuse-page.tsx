@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -14,8 +14,9 @@ import {
   PlatformReportConfirmDialog,
   PlatformReportDismissDialog
 } from "@/features/platform/components/platform-report-review-dialog";
+import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/shared/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { EmptyState } from "@/shared/ui/empty-state";
 import { StatusBadge } from "@/shared/ui/status-badge";
 
 type PlatformAbusePageProps = {
@@ -36,59 +37,46 @@ export function PlatformAbusePage({
     (reconciliation?.executionStalledClosureCount ?? 0);
 
   return (
-    <div className="space-y-6">
-      <div className="mx-auto max-w-7xl space-y-8">
-        <section className="fade-up rounded-[2.5rem] border border-[var(--rs-border)] bg-[var(--rs-glass)] p-6 shadow-[var(--rs-shadow-card)] backdrop-blur-xl sm:p-8">
-          <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-4xl space-y-5">
-              <p className="w-fit rounded-full bg-[var(--rs-accent-soft)] px-4 py-2 text-sm font-medium text-[var(--rs-accent-strong)]">
-                Platform Control-plane
-              </p>
-              <h1 className="text-5xl font-semibold tracking-[-0.07em] text-[var(--rs-ink)] sm:text-7xl">
-                Abuse ve itiraz sinyallerini step-up kapısı arkasında izle.
-              </h1>
-              <p className="max-w-2xl text-lg leading-8 text-[var(--rs-muted-strong)]">
-                Abuse raporları onaylanabilir veya reddedilebilir. Strike, sanction
-                ve closure review mutasyonları kullanıcı detay sayfasında açılır.
-              </p>
-            </div>
+    <div className="mx-auto max-w-7xl space-y-8">
+      <PageHeader
+        eyebrow="Platform control-plane"
+        title="Abuse ve itiraz sinyalleri"
+        description="Abuse raporları onaylanabilir veya reddedilebilir. Strike, sanction ve closure review mutasyonları kullanıcı detay sayfasında açılır."
+      />
 
-            <div className="grid min-w-80 grid-cols-2 gap-3">
-              <MetricCard label="Bekleyen rapor" value={overview.reports.length} />
-              <MetricCard label="Bekleyen itiraz" value={overview.appeals.length} />
-              <MetricCard label="Closure case" value={overview.closureCases.length} />
-              <MetricCard label="Operasyon sinyali" value={criticalCount} />
-            </div>
-          </div>
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <MetricCard label="Bekleyen rapor" value={overview.reports.length} />
+        <MetricCard label="Bekleyen itiraz" value={overview.appeals.length} />
+        <MetricCard label="Closure case" value={overview.closureCases.length} />
+        <MetricCard label="Operasyon sinyali" value={criticalCount} />
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
+        <section className="space-y-6">
+          <PlatformSection
+            description="İşletme abuse bildirimleri tek başına yaptırım üretmez; PlatformAdmin incelemesi bekler."
+            title="Bekleyen işletme abuse raporları"
+          >
+            <ReportList
+              onConfirm={(reportId) => setConfirmReportId(reportId)}
+              onDismiss={(reportId) => setDismissReportId(reportId)}
+              reports={overview.reports}
+            />
+          </PlatformSection>
+
+          <PlatformSection
+            description="Customer appeal kayıtları müşteri-safe response yüzeyinden bağımsız, platform inceleme kuyruğudur."
+            title="Bekleyen müşteri itirazları"
+          >
+            <AppealList appeals={overview.appeals} />
+          </PlatformSection>
         </section>
 
-        <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
-          <section className="space-y-6">
-            <PlatformSection
-              description="İşletme abuse bildirimleri tek başına yaptırım üretmez; PlatformAdmin incelemesi bekler."
-              title="Bekleyen işletme abuse raporları"
-            >
-              <ReportList
-                onConfirm={(reportId) => setConfirmReportId(reportId)}
-                onDismiss={(reportId) => setDismissReportId(reportId)}
-                reports={overview.reports}
-              />
-            </PlatformSection>
-
-            <PlatformSection
-              description="Customer appeal kayıtları müşteri-safe response yüzeyinden bağımsız, platform inceleme kuyruğudur."
-              title="Bekleyen müşteri itirazları"
-            >
-              <AppealList appeals={overview.appeals} />
-            </PlatformSection>
-          </section>
-
-          <aside className="space-y-6">
-            <ReconciliationCard reconciliation={reconciliation} />
-            <ClosureCaseCard closureCases={overview.closureCases} />
-            <EventCard events={overview.events} />
-          </aside>
-        </div>
+        <aside className="space-y-6">
+          <ReconciliationCard reconciliation={reconciliation} />
+          <ClosureCaseCard closureCases={overview.closureCases} />
+          <EventCard events={overview.events} />
+        </aside>
       </div>
 
       {confirmReportId ? (
@@ -110,11 +98,13 @@ export function PlatformAbusePage({
 
 function MetricCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-[1.5rem] bg-[var(--rs-accent)] p-4 text-white shadow-[var(--rs-shadow-card)]">
-      <p className="text-[0.65rem] uppercase tracking-[0.18em] text-white/50">
+    <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+      <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-5 text-4xl font-semibold tracking-[-0.07em]">{value}</p>
+      <p className="mt-3 font-serif text-3xl font-normal tracking-tight text-foreground">
+        {value}
+      </p>
     </div>
   );
 }
@@ -129,13 +119,13 @@ function PlatformSection({
   title: string;
 }) {
   return (
-    <Card className="p-5">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+      <div className="space-y-1">
+        <h2 className="text-base font-semibold text-foreground">{title}</h2>
+        <p className="text-sm leading-6 text-muted-foreground">{description}</p>
+      </div>
       <div className="mt-5">{children}</div>
-    </Card>
+    </section>
   );
 }
 
@@ -156,48 +146,50 @@ function ReportList({
     <div className="grid gap-3">
       {reports.map((report) => (
         <article
-          className="rounded-[1.5rem] border border-[var(--rs-border)] bg-[var(--rs-glass)] p-4"
+          className="rounded-xl border border-border bg-background p-4 sm:p-5"
           key={report.reportId}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <StatusBadge status={report.status ?? "PendingReview"} />
-            <span className="font-mono text-xs text-[var(--rs-muted)]">
+            <span className="font-mono text-xs text-muted-foreground">
               {shortGuid(report.reportId)}
             </span>
           </div>
-          <h2 className="mt-4 text-xl font-semibold tracking-[-0.04em] text-[var(--rs-ink)]">
+          <h3 className="mt-4 text-base font-semibold text-foreground">
             {report.reasonCode ?? "Reason yok"}
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--rs-muted)]">
+          </h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {report.note || "Operasyon notu girilmemiş."}
           </p>
-          <div className="mt-4 grid gap-2 text-xs text-[var(--rs-muted)] sm:grid-cols-3">
+          <div className="mt-4 grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
             <span>Tenant: {shortGuid(report.tenantId)}</span>
             <span>Talep: {shortGuid(report.appointmentRequestId)}</span>
             <span>Oluşturma: {formatUtcDateTime(report.createdAtUtc)}</span>
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <span className="text-xs text-[var(--rs-muted)]">
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-4">
+            <span className="text-xs text-muted-foreground">
               Kullanıcı:{" "}
               <Link
-                className="font-mono underline underline-offset-2 hover:text-[var(--rs-ink)]"
+                className="font-mono underline underline-offset-2 hover:text-foreground"
                 href={`/platform/abuse/kullanici/${report.reportedUserAccountId}`}
               >
                 {shortGuid(report.reportedUserAccountId)}
               </Link>
             </span>
-            <Button
-              onClick={() => onConfirm(report.reportId!)}
-              variant="danger"
-            >
-              Strike oluştur
-            </Button>
-            <Button
-              onClick={() => onDismiss(report.reportId!)}
-              variant="secondary"
-            >
-              Reddet
-            </Button>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Button
+                onClick={() => onConfirm(report.reportId!)}
+                variant="danger"
+              >
+                Strike oluştur
+              </Button>
+              <Button
+                onClick={() => onDismiss(report.reportId!)}
+                variant="secondary"
+              >
+                Reddet
+              </Button>
+            </div>
           </div>
         </article>
       ))}
@@ -214,25 +206,25 @@ function AppealList({ appeals }: { appeals: PlatformAbuseAppeal[] }) {
     <div className="grid gap-3">
       {appeals.map((appeal) => (
         <article
-          className="rounded-[1.5rem] border border-[var(--rs-border)] bg-[var(--rs-glass)] p-4"
+          className="rounded-xl border border-border bg-background p-4 sm:p-5"
           key={appeal.appealId}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <StatusBadge status={appeal.status ?? "PendingReview"} />
-            <span className="font-mono text-xs text-[var(--rs-muted)]">
+            <span className="font-mono text-xs text-muted-foreground">
               {shortGuid(appeal.appealId)}
             </span>
           </div>
-          <h2 className="mt-4 text-xl font-semibold tracking-[-0.04em] text-[var(--rs-ink)]">
+          <h3 className="mt-4 text-base font-semibold text-foreground">
             {getTargetTypeCopy(appeal.targetType)} · {shortGuid(appeal.targetId)}
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-[var(--rs-muted)]">
+          </h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {appeal.statement || "Açıklama yok."}
           </p>
-          <p className="mt-4 text-xs text-[var(--rs-muted)]">
+          <p className="mt-4 text-xs text-muted-foreground">
             Kullanıcı:{" "}
             <Link
-              className="font-mono underline underline-offset-2 hover:text-[var(--rs-ink)]"
+              className="font-mono underline underline-offset-2 hover:text-foreground"
               href={`/platform/abuse/kullanici/${appeal.userAccountId}`}
             >
               {shortGuid(appeal.userAccountId)}
@@ -252,12 +244,14 @@ function ReconciliationCard({
 }) {
   if (!reconciliation) {
     return (
-      <Card className="p-6">
-        <CardTitle>Operasyon sağlığı</CardTitle>
-        <CardDescription className="mt-2">
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+        <h2 className="text-base font-semibold text-foreground">
+          Operasyon sağlığı
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
           Reconciliation snapshot alınamadı.
-        </CardDescription>
-      </Card>
+        </p>
+      </section>
     );
   }
 
@@ -270,26 +264,28 @@ function ReconciliationCard({
   ] as const;
 
   return (
-    <Card className="p-6">
-      <CardHeader>
-        <CardTitle>Operasyon sağlığı</CardTitle>
-        <CardDescription>
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+      <div className="space-y-1">
+        <h2 className="text-base font-semibold text-foreground">
+          Operasyon sağlığı
+        </h2>
+        <p className="text-sm leading-6 text-muted-foreground">
           Snapshot: {formatUtcDateTime(reconciliation.evaluatedAtUtc)}
-        </CardDescription>
-      </CardHeader>
+        </p>
+      </div>
       <div className="mt-5 space-y-3">
         <StatusBadge status={reconciliation.status ?? "Unknown"} />
         {signals.map(([label, value]) => (
           <div
-            className="flex items-center justify-between rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3 text-sm"
+            className="flex min-h-11 items-center justify-between rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-sm"
             key={label}
           >
-            <span className="text-[var(--rs-muted)]">{label}</span>
-            <span className="font-semibold text-[var(--rs-ink)]">{value}</span>
+            <span className="text-muted-foreground">{label}</span>
+            <span className="font-semibold text-foreground">{value}</span>
           </div>
         ))}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -299,64 +295,70 @@ function ClosureCaseCard({
   closureCases: PlatformClosureCase[];
 }) {
   return (
-    <Card className="p-6">
-      <CardTitle>Closure cases</CardTitle>
-      <CardDescription className="mt-2">
-        Execute/review aksiyonları bu ilk dilimde kapalıdır.
-      </CardDescription>
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+      <div className="space-y-1">
+        <h2 className="text-base font-semibold text-foreground">Closure cases</h2>
+        <p className="text-sm leading-6 text-muted-foreground">
+          Execute/review aksiyonları bu ilk dilimde kapalıdır.
+        </p>
+      </div>
       <div className="mt-5 space-y-3">
         {closureCases.length === 0 ? (
           <EmptyState title="Closure case kaydı yok." />
         ) : (
           closureCases.map((closureCase) => (
             <div
-              className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 text-sm"
+              className="rounded-lg border border-border bg-muted/40 p-4 text-sm"
               key={closureCase.closureCaseId}
             >
               <StatusBadge status={closureCase.status ?? "Unknown"} />
-              <p className="mt-3 font-medium text-[var(--rs-ink)]">
+              <p className="mt-3 font-medium text-foreground">
                 {shortGuid(closureCase.closureCaseId)}
               </p>
-              <p className="mt-2 line-clamp-3 text-[var(--rs-muted)]">
+              <p className="mt-2 line-clamp-3 text-muted-foreground">
                 {closureCase.internalReason || "Internal reason yok."}
               </p>
             </div>
           ))
         )}
       </div>
-    </Card>
+    </section>
   );
 }
 
 function EventCard({ events }: { events: PlatformAbuseEvent[] }) {
   return (
-    <Card className="p-6">
-      <CardTitle>Son abuse eventleri</CardTitle>
-      <CardDescription className="mt-2">
-        Raw details JSON bu overview ekranında gösterilmez.
-      </CardDescription>
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+      <div className="space-y-1">
+        <h2 className="text-base font-semibold text-foreground">
+          Son abuse eventleri
+        </h2>
+        <p className="text-sm leading-6 text-muted-foreground">
+          Raw details JSON bu overview ekranında gösterilmez.
+        </p>
+      </div>
       <div className="mt-5 space-y-3">
         {events.length === 0 ? (
           <EmptyState title="Abuse event kaydı yok." />
         ) : (
           events.slice(0, 8).map((event) => (
             <div
-              className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 text-sm"
+              className="rounded-lg border border-border bg-muted/40 p-4 text-sm"
               key={event.eventId}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <StatusBadge status={event.severity ?? "Unknown"} />
-                <span className="font-mono text-xs text-[var(--rs-muted)]">
+                <span className="font-mono text-xs text-muted-foreground">
                   {shortGuid(event.eventId)}
                 </span>
               </div>
-              <p className="mt-3 font-medium text-[var(--rs-ink)]">
+              <p className="mt-3 font-medium text-foreground">
                 {event.eventType ?? "Event"}
               </p>
-              <p className="mt-1 text-xs text-[var(--rs-muted)]">
+              <p className="mt-1 text-xs text-muted-foreground">
                 User:{" "}
                 <Link
-                  className="font-mono underline underline-offset-2 hover:text-[var(--rs-ink)]"
+                  className="font-mono underline underline-offset-2 hover:text-foreground"
                   href={`/platform/abuse/kullanici/${event.userAccountId}`}
                 >
                   {shortGuid(event.userAccountId)}
@@ -367,15 +369,7 @@ function EventCard({ events }: { events: PlatformAbuseEvent[] }) {
           ))
         )}
       </div>
-    </Card>
-  );
-}
-
-function EmptyState({ title }: { title: string }) {
-  return (
-    <p className="rounded-2xl border border-dashed border-[var(--rs-border)] bg-[var(--rs-glass)] p-4 text-sm text-[var(--rs-muted)]">
-      {title}
-    </p>
+    </section>
   );
 }
 

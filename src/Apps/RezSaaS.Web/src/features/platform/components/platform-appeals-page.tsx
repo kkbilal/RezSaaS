@@ -1,7 +1,7 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import type {
   PlatformAppeal,
   PlatformAppealsFilters,
@@ -18,9 +18,20 @@ import {
   PlatformClosureRejectDialog,
   PlatformClosureExecuteDialog
 } from "@/features/platform/components/platform-closure-review-dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
 import { routes } from "@/shared/config/routes";
-import { Button } from "@/shared/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { EmptyState } from "@/shared/ui/empty-state";
 import { StatusBadge } from "@/shared/ui/status-badge";
 
 type PlatformAppealsPageProps = {
@@ -64,75 +75,59 @@ export function PlatformAppealsPage({
 
   return (
     <div className="space-y-6">
-      <div className="mx-auto max-w-7xl space-y-8">
-        <section className="fade-up rounded-[2.5rem] border border-[var(--rs-border)] bg-[var(--rs-glass)] p-6 shadow-[var(--rs-shadow-card)] backdrop-blur-xl sm:p-8">
-          <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-4xl space-y-5">
-              <p className="w-fit rounded-full bg-[var(--rs-accent-soft)] px-4 py-2 text-sm font-medium text-[var(--rs-accent-strong)]">
-                Platform appeal desk
-              </p>
-              <h1 className="text-5xl font-semibold tracking-[-0.07em] text-[var(--rs-ink)] sm:text-7xl">
-                İtiraz ve kalıcı kapatma vakalarını karar açmadan incele.
-              </h1>
-              <p className="max-w-2xl text-lg leading-8 text-[var(--rs-muted-strong)]">
-                İtiraz kabul/red, closure proposal, onay (ikinci admin), red ve
-                execute mutasyonları açıldı. Reason zorunludur; InternalReason
-                yalnız platform yüzeyinde görünür.
-              </p>
-            </div>
+      <PageHeader
+        eyebrow="Platform · Güven ve güvenlik"
+        title="İtiraz ve kapatma kuyruğu"
+        description="İtiraz kabul/red, closure proposal, ikinci admin onayı, red ve execute mutasyonları buradan yürütülür. Reason zorunludur; internal reason yalnız platform yüzeyinde görünür."
+      />
 
-            <div className="grid min-w-80 grid-cols-2 gap-3">
-              <MetricCard label="İtiraz" value={overview.appeals.length} />
-              <MetricCard label="Bekleyen" value={pendingAppealCount} />
-              <MetricCard label="Closure" value={overview.closureCases.length} />
-              <MetricCard label="Aktif vaka" value={activeClosureCount} />
-            </div>
-          </div>
-        </section>
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <MetricCard label="İtiraz" value={overview.appeals.length} />
+        <MetricCard label="Bekleyen" value={pendingAppealCount} />
+        <MetricCard label="Closure" value={overview.closureCases.length} />
+        <MetricCard label="Aktif vaka" value={activeClosureCount} />
+      </section>
 
-        <div className="grid gap-6 xl:grid-cols-[24rem_1fr]">
-          <aside className="space-y-6">
-            <AppealFilters filters={overview.filters} />
-            <SafetyCard />
-          </aside>
+      <div className="grid gap-6 xl:grid-cols-[20rem_1fr]">
+        <aside className="space-y-6">
+          <AppealFilters filters={overview.filters} />
+          <SafetyCard />
+        </aside>
 
-          <section className="space-y-6">
-            {overview.detailNotice ? (
-              <Card className="border-[var(--rs-warning-border)] bg-[var(--rs-warning-soft)] p-5 shadow-none">
-                <CardTitle>Detay uyarısı</CardTitle>
-                <CardDescription className="mt-2">
-                  {overview.detailNotice}
-                </CardDescription>
-              </Card>
-            ) : null}
+        <section className="space-y-6">
+          {overview.detailNotice ? (
+            <Alert className="border-[var(--rs-warning-border)] bg-[var(--rs-warning-soft)]">
+              <AlertTitle>Detay uyarısı</AlertTitle>
+              <AlertDescription>{overview.detailNotice}</AlertDescription>
+            </Alert>
+          ) : null}
 
-            <div className="grid gap-6 xl:grid-cols-2">
-              <AppealList
-                appeals={overview.appeals}
-                filters={overview.filters}
-                selectedAppealId={overview.selectedAppeal?.appealId}
-              />
-              <ClosureCaseList
-                closureCases={overview.closureCases}
-                filters={overview.filters}
-                selectedClosureCaseId={
-                  overview.selectedClosureCase?.closureCaseId
-                }
-              />
-            </div>
-
-            <DetailGrid
-              appeal={overview.selectedAppeal}
-              closureCase={overview.selectedClosureCase}
-              onAcceptAppeal={(appealId) => setAcceptAppealId(appealId)}
-              onRejectAppeal={(appealId) => setRejectAppealId(appealId)}
-              onProposeClosure={(userAccountId) => setProposeClosureForUser(userAccountId)}
-              onApproveClosure={(cc) => setApproveClosureCase(cc)}
-              onRejectClosure={(cc) => setRejectClosureCase(cc)}
-              onExecuteClosure={(cc) => setExecuteClosureCase(cc)}
+          <div className="grid gap-6 xl:grid-cols-2">
+            <AppealList
+              appeals={overview.appeals}
+              filters={overview.filters}
+              selectedAppealId={overview.selectedAppeal?.appealId}
             />
-          </section>
-        </div>
+            <ClosureCaseList
+              closureCases={overview.closureCases}
+              filters={overview.filters}
+              selectedClosureCaseId={
+                overview.selectedClosureCase?.closureCaseId
+              }
+            />
+          </div>
+
+          <DetailGrid
+            appeal={overview.selectedAppeal}
+            closureCase={overview.selectedClosureCase}
+            onAcceptAppeal={(appealId) => setAcceptAppealId(appealId)}
+            onRejectAppeal={(appealId) => setRejectAppealId(appealId)}
+            onProposeClosure={(userAccountId) => setProposeClosureForUser(userAccountId)}
+            onApproveClosure={(cc) => setApproveClosureCase(cc)}
+            onRejectClosure={(cc) => setRejectClosureCase(cc)}
+            onExecuteClosure={(cc) => setExecuteClosureCase(cc)}
+          />
+        </section>
       </div>
 
       {acceptAppealId ? (
@@ -182,65 +177,70 @@ export function PlatformAppealsPage({
 
 function MetricCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-[1.5rem] bg-[var(--rs-accent)] p-4 text-white shadow-[var(--rs-shadow-card)]">
-      <p className="text-[0.65rem] uppercase tracking-[0.18em] text-white/50">
+    <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+      <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-5 text-4xl font-semibold tracking-[-0.07em]">{value}</p>
+      <p className="mt-3 font-serif text-3xl font-normal tracking-tight text-foreground">
+        {value}
+      </p>
     </div>
   );
 }
 
 function AppealFilters({ filters }: { filters: PlatformAppealsFilters }) {
   return (
-    <Card className="p-6">
-      <CardHeader>
+    <Card className="gap-5 py-5">
+      <CardHeader className="px-5">
         <CardTitle>İnceleme filtresi</CardTitle>
         <CardDescription>
           Backend `userAccountId`, `status` ve `take` sözleşmeleriyle çalışır.
         </CardDescription>
       </CardHeader>
 
-      <form action={routes.platform.appeals} className="mt-6 space-y-4">
-        {filters.appealStatus ? (
-          <input name="appealStatus" type="hidden" value={filters.appealStatus} />
-        ) : null}
-        {filters.closureStatus ? (
-          <input
-            name="closureStatus"
-            type="hidden"
-            value={filters.closureStatus}
-          />
-        ) : null}
-        <label className="grid gap-2 text-sm font-medium text-[var(--rs-ink)]">
-          Kullanıcı hesabı
-          <input
-            className="min-h-11 rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-5 font-mono text-sm text-[var(--rs-ink)] shadow-[var(--rs-shadow-soft)] outline-none transition focus:border-[var(--rs-accent)] focus:ring-4 focus:ring-[rgba(99_102_241_/_0.18)]"
-            defaultValue={filters.userAccountId ?? ""}
-            name="userAccountId"
-            placeholder="UserAccountId"
-            type="search"
-          />
-        </label>
-        <Button className="w-full" type="submit">
-          Filtrele
-        </Button>
-      </form>
+      <CardContent className="space-y-6 px-5">
+        <form action={routes.platform.appeals} className="space-y-4">
+          {filters.appealStatus ? (
+            <input name="appealStatus" type="hidden" value={filters.appealStatus} />
+          ) : null}
+          {filters.closureStatus ? (
+            <input
+              name="closureStatus"
+              type="hidden"
+              value={filters.closureStatus}
+            />
+          ) : null}
+          <div className="space-y-2">
+            <Label htmlFor="userAccountId">Kullanıcı hesabı</Label>
+            <Input
+              className="h-11 font-mono"
+              defaultValue={filters.userAccountId ?? ""}
+              id="userAccountId"
+              name="userAccountId"
+              placeholder="UserAccountId"
+              type="search"
+            />
+          </div>
+          <Button className="w-full" type="submit">
+            Filtrele
+          </Button>
+        </form>
 
-      <FilterGroup
-        activeValue={filters.appealStatus}
-        filters={filters}
-        items={appealStatusFilters}
-        kind="appealStatus"
-        label="İtiraz durumu"
-      />
-      <FilterGroup
-        activeValue={filters.closureStatus}
-        filters={filters}
-        items={closureStatusFilters}
-        kind="closureStatus"
-        label="Closure durumu"
-      />
+        <FilterGroup
+          activeValue={filters.appealStatus}
+          filters={filters}
+          items={appealStatusFilters}
+          kind="appealStatus"
+          label="İtiraz durumu"
+        />
+        <FilterGroup
+          activeValue={filters.closureStatus}
+          filters={filters}
+          items={closureStatusFilters}
+          kind="closureStatus"
+          label="Closure durumu"
+        />
+      </CardContent>
     </Card>
   );
 }
@@ -259,29 +259,34 @@ function FilterGroup({
   label: string;
 }) {
   return (
-    <div className="mt-6 space-y-3">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--rs-muted)]">
+    <div className="space-y-3">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </p>
       <div className="flex flex-wrap gap-2">
-        {items.map((item) => (
-          <Link
-            className={
-              activeValue === item.value || (!activeValue && !item.value)
-                ? "rounded-full bg-[var(--rs-accent)] px-4 py-2 text-xs font-medium text-white"
-                : "rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-2 text-xs font-medium text-[var(--rs-muted)] transition hover:border-[var(--rs-border-strong)] hover:text-[var(--rs-ink)]"
-            }
-            href={buildAppealsHref({
-              ...filters,
-              appealId: undefined,
-              closureCaseId: undefined,
-              [kind]: item.value
-            })}
-            key={item.label}
-          >
-            {item.label}
-          </Link>
-        ))}
+        {items.map((item) => {
+          const active =
+            activeValue === item.value || (!activeValue && !item.value);
+
+          return (
+            <Link
+              className={
+                active
+                  ? "rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
+                  : "rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted/50 hover:text-foreground"
+              }
+              href={buildAppealsHref({
+                ...filters,
+                appealId: undefined,
+                closureCaseId: undefined,
+                [kind]: item.value
+              })}
+              key={item.label}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
       </div>
     </div>
   );
@@ -289,26 +294,26 @@ function FilterGroup({
 
 function SafetyCard() {
   return (
-    <Card className="p-6">
-      <CardHeader>
+    <Card className="gap-5 py-5">
+      <CardHeader className="px-5">
         <CardTitle>Karar kapısı</CardTitle>
         <CardDescription>
           Bu ekran platform-global çalışır ve tenant header göndermez.
         </CardDescription>
       </CardHeader>
 
-      <div className="mt-6 space-y-3 text-sm leading-6">
+      <CardContent className="space-y-3 px-5">
         <RuleLine text="Accept/reject, closure approve/reject ve execute mutationları açıldı." />
         <RuleLine text="Closure proposal için iki farklı step-up admin, teslim edilmiş notice ve itiraz penceresi gerekir." />
         <RuleLine text="Internal reason yalnız platform yüzeyinde görünür; müşteri yüzeyine CustomerNotice gider." />
-      </div>
+      </CardContent>
     </Card>
   );
 }
 
 function RuleLine({ text }: { text: string }) {
   return (
-    <p className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-glass)] p-4 text-[var(--rs-muted)]">
+    <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm leading-6 text-muted-foreground">
       {text}
     </p>
   );
@@ -324,57 +329,59 @@ function AppealList({
   selectedAppealId?: string;
 }) {
   return (
-    <Card className="p-5">
-      <CardHeader>
+    <Card className="gap-5 py-5">
+      <CardHeader className="px-5">
         <CardTitle>İtiraz kuyruğu</CardTitle>
         <CardDescription>
           Müşteri beyanı ve review sonucu aynı kayıt üzerinde izlenir.
         </CardDescription>
       </CardHeader>
-      <div className="mt-5 grid gap-3">
+      <CardContent className="px-5">
         {appeals.length === 0 ? (
           <EmptyState title="Bu filtreyle itiraz bulunamadı." />
         ) : (
-          appeals.map((appeal) => (
-            <Link
-              className={
-                selectedAppealId === appeal.appealId
-                  ? "rounded-[1.5rem] border border-[var(--rs-border-strong)] bg-[var(--rs-surface)] p-4 shadow-[var(--rs-shadow-card)]"
-                  : "rounded-[1.5rem] border border-[var(--rs-border)] bg-[var(--rs-glass)] p-4 shadow-[var(--rs-shadow-soft)] transition hover:-translate-y-0.5 hover:border-[var(--rs-border-strong)]"
-              }
-              href={buildAppealsHref({
-                ...filters,
-                appealId: appeal.appealId,
-                closureCaseId: undefined
-              })}
-              key={appeal.appealId}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <StatusBadge status={appeal.status ?? "Unknown"} />
-                <span className="font-mono text-xs text-[var(--rs-muted)]">
-                  {shortGuid(appeal.appealId)}
-                </span>
-              </div>
-              <h2 className="mt-4 text-lg font-semibold tracking-[-0.04em] text-[var(--rs-ink)]">
-                {getTargetTypeCopy(appeal.targetType)} ·{" "}
-                {shortGuid(appeal.targetId)}
-              </h2>
-              <p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--rs-muted)]">
-                {appeal.statement || "Müşteri beyanı yok."}
-              </p>
-              <p className="mt-3 text-xs text-[var(--rs-muted)]">
-                Kullanıcı:{" "}
-                <Link
-                  className="font-mono underline underline-offset-2 hover:text-[var(--rs-ink)]"
-                  href={`/platform/abuse/kullanici/${appeal.userAccountId}`}
-                >
-                  {shortGuid(appeal.userAccountId)}
-                </Link>
-              </p>
-            </Link>
-          ))
+          <div className="grid gap-3">
+            {appeals.map((appeal) => (
+              <Link
+                className={
+                  selectedAppealId === appeal.appealId
+                    ? "rounded-xl border border-primary bg-muted/40 p-4 shadow-xs"
+                    : "rounded-xl border border-border bg-card p-4 transition hover:bg-muted/50"
+                }
+                href={buildAppealsHref({
+                  ...filters,
+                  appealId: appeal.appealId,
+                  closureCaseId: undefined
+                })}
+                key={appeal.appealId}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <StatusBadge status={appeal.status ?? "Unknown"} />
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {shortGuid(appeal.appealId)}
+                  </span>
+                </div>
+                <h3 className="mt-4 text-base font-semibold tracking-tight text-foreground">
+                  {getTargetTypeCopy(appeal.targetType)} ·{" "}
+                  {shortGuid(appeal.targetId)}
+                </h3>
+                <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
+                  {appeal.statement || "Müşteri beyanı yok."}
+                </p>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Kullanıcı:{" "}
+                  <Link
+                    className="font-mono underline underline-offset-2 hover:text-foreground"
+                    href={`/platform/abuse/kullanici/${appeal.userAccountId}`}
+                  >
+                    {shortGuid(appeal.userAccountId)}
+                  </Link>
+                </p>
+              </Link>
+            ))}
+          </div>
         )}
-      </div>
+      </CardContent>
     </Card>
   );
 }
@@ -389,53 +396,55 @@ function ClosureCaseList({
   selectedClosureCaseId?: string;
 }) {
   return (
-    <Card className="p-5">
-      <CardHeader>
+    <Card className="gap-5 py-5">
+      <CardHeader className="px-5">
         <CardTitle>Closure cases</CardTitle>
         <CardDescription>
           Kalıcı hesap kapatma saga durumları ve mutasyonları.
         </CardDescription>
       </CardHeader>
-      <div className="mt-5 grid gap-3">
+      <CardContent className="px-5">
         {closureCases.length === 0 ? (
           <EmptyState title="Bu filtreyle closure case bulunamadı." />
         ) : (
-          closureCases.map((closureCase) => (
-            <Link
-              className={
-                selectedClosureCaseId === closureCase.closureCaseId
-                  ? "rounded-[1.5rem] border border-[var(--rs-border-strong)] bg-[var(--rs-surface)] p-4 shadow-[var(--rs-shadow-card)]"
-                  : "rounded-[1.5rem] border border-[var(--rs-border)] bg-[var(--rs-glass)] p-4 shadow-[var(--rs-shadow-soft)] transition hover:-translate-y-0.5 hover:border-[var(--rs-border-strong)]"
-              }
-              href={buildAppealsHref({
-                ...filters,
-                appealId: undefined,
-                closureCaseId: closureCase.closureCaseId
-              })}
-              key={closureCase.closureCaseId}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <StatusBadge status={closureCase.status ?? "Unknown"} />
-                <span className="font-mono text-xs text-[var(--rs-muted)]">
-                  {shortGuid(closureCase.closureCaseId)}
-                </span>
-              </div>
-              <h2 className="mt-4 text-lg font-semibold tracking-[-0.04em] text-[var(--rs-ink)]">
-                Kullanıcı ·{" "}
-                <Link
-                  className="underline underline-offset-2 hover:text-[var(--rs-ink-soft)]"
-                  href={`/platform/abuse/kullanici/${closureCase.userAccountId}`}
-                >
-                  {shortGuid(closureCase.userAccountId)}
-                </Link>
-              </h2>
-              <p className="mt-2 line-clamp-2 text-sm leading-6 text-[var(--rs-muted)]">
-                {closureCase.internalReason || "Internal reason yok."}
-              </p>
-            </Link>
-          ))
+          <div className="grid gap-3">
+            {closureCases.map((closureCase) => (
+              <Link
+                className={
+                  selectedClosureCaseId === closureCase.closureCaseId
+                    ? "rounded-xl border border-primary bg-muted/40 p-4 shadow-xs"
+                    : "rounded-xl border border-border bg-card p-4 transition hover:bg-muted/50"
+                }
+                href={buildAppealsHref({
+                  ...filters,
+                  appealId: undefined,
+                  closureCaseId: closureCase.closureCaseId
+                })}
+                key={closureCase.closureCaseId}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <StatusBadge status={closureCase.status ?? "Unknown"} />
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {shortGuid(closureCase.closureCaseId)}
+                  </span>
+                </div>
+                <h3 className="mt-4 text-base font-semibold tracking-tight text-foreground">
+                  Kullanıcı ·{" "}
+                  <Link
+                    className="font-mono underline underline-offset-2 hover:text-muted-foreground"
+                    href={`/platform/abuse/kullanici/${closureCase.userAccountId}`}
+                  >
+                    {shortGuid(closureCase.userAccountId)}
+                  </Link>
+                </h3>
+                <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
+                  {closureCase.internalReason || "Internal reason yok."}
+                </p>
+              </Link>
+            ))}
+          </div>
         )}
-      </div>
+      </CardContent>
     </Card>
   );
 }
@@ -461,12 +470,13 @@ function DetailGrid({
 }) {
   if (!appeal && !closureCase) {
     return (
-      <Card className="border-dashed bg-[var(--rs-glass)] p-10 text-center shadow-none">
-        <CardTitle>Detay seçilmedi</CardTitle>
-        <CardDescription className="mx-auto mt-2 max-w-lg">
-          Liste üzerinden bir itiraz veya closure case seçildiğinde karar
-          bağlamı burada açılır.
-        </CardDescription>
+      <Card className="border-dashed">
+        <CardContent>
+          <EmptyState
+            title="Detay seçilmedi"
+            description="Liste üzerinden bir itiraz veya closure case seçildiğinde karar bağlamı burada açılır."
+          />
+        </CardContent>
       </Card>
     );
   }
@@ -508,12 +518,12 @@ function AppealDetailCard({
   const isPending = appeal.status === "PendingReview";
 
   return (
-    <Card className="p-5">
-      <CardHeader>
+    <Card className="gap-5 py-5">
+      <CardHeader className="px-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="space-y-1.5">
             <CardTitle>İtiraz detayı</CardTitle>
-            <CardDescription className="mt-2">
+            <CardDescription>
               {getTargetTypeCopy(appeal.targetType)} ·{" "}
               {shortGuid(appeal.targetId)}
             </CardDescription>
@@ -522,34 +532,34 @@ function AppealDetailCard({
         </div>
       </CardHeader>
 
-      <div className="mt-6 grid gap-3 md:grid-cols-2">
-        <InfoBox label="Appeal" value={shortGuid(appeal.appealId)} />
-        <InfoBox label="User" value={shortGuid(appeal.userAccountId)} />
-        <InfoBox label="Created" value={formatUtcDateTime(appeal.createdAtUtc)} />
-        <InfoBox
-          label="Reviewed"
-          value={formatUtcDateTime(appeal.reviewedAtUtc)}
-        />
-      </div>
-
-      <TextBlock label="Müşteri beyanı" value={appeal.statement} />
-      <TextBlock label="Review reason" value={appeal.reviewReason} />
-
-      {isPending ? (
-        <div className="mt-5 flex flex-wrap gap-3">
-          <Button onClick={onAccept} variant="primary">
-            İtirazı kabul et
-          </Button>
-          <Button onClick={onReject} variant="secondary">
-            İtirazı reddet
-          </Button>
+      <CardContent className="space-y-5 px-5">
+        <div className="grid gap-3 md:grid-cols-2">
+          <InfoBox label="Appeal" value={shortGuid(appeal.appealId)} />
+          <InfoBox label="User" value={shortGuid(appeal.userAccountId)} />
+          <InfoBox label="Created" value={formatUtcDateTime(appeal.createdAtUtc)} />
+          <InfoBox
+            label="Reviewed"
+            value={formatUtcDateTime(appeal.reviewedAtUtc)}
+          />
         </div>
-      ) : (
-        <p className="mt-5 rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface-muted)] p-4 text-sm leading-6 text-[var(--rs-muted)]">
-          Kabul edilen itiraz strike/sanction revoke eder veya closure case&apos;i
-          `CancelledByAppeal` durumuna taşır.
-        </p>
-      )}
+
+        <TextBlock label="Müşteri beyanı" value={appeal.statement} />
+        <TextBlock label="Review reason" value={appeal.reviewReason} />
+
+        {isPending ? (
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={onAccept}>İtirazı kabul et</Button>
+            <Button onClick={onReject} variant="outline">
+              İtirazı reddet
+            </Button>
+          </div>
+        ) : (
+          <p className="rounded-lg border border-border bg-muted/40 p-4 text-sm leading-6 text-muted-foreground">
+            Kabul edilen itiraz strike/sanction revoke eder veya closure
+            case&apos;i `CancelledByAppeal` durumuna taşır.
+          </p>
+        )}
+      </CardContent>
     </Card>
   );
 }
@@ -573,12 +583,12 @@ function ClosureDetailCard({
   const canExecute = status === "Approved";
 
   return (
-    <Card className="p-5">
-      <CardHeader>
+    <Card className="gap-5 py-5">
+      <CardHeader className="px-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="space-y-1.5">
             <CardTitle>Closure case detayı</CardTitle>
-            <CardDescription className="mt-2">
+            <CardDescription>
               Kullanıcı · {shortGuid(closureCase.userAccountId)}
             </CardDescription>
           </div>
@@ -586,72 +596,76 @@ function ClosureDetailCard({
         </div>
       </CardHeader>
 
-      <div className="mt-6 grid gap-3 md:grid-cols-2">
-        <InfoBox
-          label="Closure"
-          value={shortGuid(closureCase.closureCaseId)}
-        />
-        <InfoBox
-          label="Proposed by"
-          value={shortGuid(closureCase.proposedByUserAccountId)}
-        />
-        <InfoBox
-          label="Notice delivered"
-          value={formatUtcDateTime(closureCase.customerNoticeDeliveredAtUtc)}
-        />
-        <InfoBox
-          label="Execution eligible"
-          value={formatUtcDateTime(closureCase.eligibleForExecutionAtUtc)}
-        />
-        <InfoBox
-          label="Decided"
-          value={formatUtcDateTime(closureCase.decidedAtUtc)}
-        />
-        <InfoBox
-          label="Executed"
-          value={formatUtcDateTime(closureCase.executedAtUtc)}
-        />
-      </div>
+      <CardContent className="space-y-5 px-5">
+        <div className="grid gap-3 md:grid-cols-2">
+          <InfoBox
+            label="Closure"
+            value={shortGuid(closureCase.closureCaseId)}
+          />
+          <InfoBox
+            label="Proposed by"
+            value={shortGuid(closureCase.proposedByUserAccountId)}
+          />
+          <InfoBox
+            label="Notice delivered"
+            value={formatUtcDateTime(closureCase.customerNoticeDeliveredAtUtc)}
+          />
+          <InfoBox
+            label="Execution eligible"
+            value={formatUtcDateTime(closureCase.eligibleForExecutionAtUtc)}
+          />
+          <InfoBox
+            label="Decided"
+            value={formatUtcDateTime(closureCase.decidedAtUtc)}
+          />
+          <InfoBox
+            label="Executed"
+            value={formatUtcDateTime(closureCase.executedAtUtc)}
+          />
+        </div>
 
-      <TextBlock label="Internal reason" value={closureCase.internalReason} />
-      <TextBlock label="Customer notice" value={closureCase.customerNotice} />
-      <TextBlock label="Decision reason" value={closureCase.decisionReason} />
+        <TextBlock label="Internal reason" value={closureCase.internalReason} />
+        <TextBlock label="Customer notice" value={closureCase.customerNotice} />
+        <TextBlock label="Decision reason" value={closureCase.decisionReason} />
 
-      <div className="mt-5 flex flex-wrap gap-3">
-        {canApprove ? (
-          <Button onClick={onApprove} variant="danger">
-            Closure onayla
+        <div className="flex flex-wrap gap-3">
+          {canApprove ? (
+            <Button onClick={onApprove} variant="destructive">
+              Closure onayla
+            </Button>
+          ) : null}
+          {canReject ? (
+            <Button onClick={onReject} variant="outline">
+              Closure reddet
+            </Button>
+          ) : null}
+          {canExecute ? (
+            <Button onClick={onExecute} variant="destructive">
+              Execution başlat
+            </Button>
+          ) : null}
+          <Button onClick={onProposeClosure} variant="outline">
+            Yeni closure öner
           </Button>
-        ) : null}
-        {canReject ? (
-          <Button onClick={onReject} variant="secondary">
-            Closure reddet
-          </Button>
-        ) : null}
-        {canExecute ? (
-          <Button onClick={onExecute} variant="danger">
-            Execution başlat
-          </Button>
-        ) : null}
-        <Button onClick={onProposeClosure} variant="secondary">
-          Yeni closure öner
-        </Button>
-      </div>
+        </div>
 
-      <p className="mt-5 rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface-muted)] p-4 text-sm leading-6 text-[var(--rs-muted)]">
-        Execute için `Approved` vaka, teslim edilmiş notice, dolmuş itiraz
-        penceresi, açık itiraz olmaması ve execution anında tekrar hesaplanan
-        High risk gerekir.
-      </p>
+        <p className="rounded-lg border border-border bg-muted/40 p-4 text-sm leading-6 text-muted-foreground">
+          Execute için `Approved` vaka, teslim edilmiş notice, dolmuş itiraz
+          penceresi, açık itiraz olmaması ve execution anında tekrar hesaplanan
+          High risk gerekir.
+        </p>
+      </CardContent>
     </Card>
   );
 }
 
 function InfoBox({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4">
-      <p className="text-xs text-[var(--rs-muted)]">{label}</p>
-      <p className="mt-2 break-all font-medium text-[var(--rs-ink)]">{value}</p>
+    <div className="rounded-lg border border-border bg-muted/40 p-4">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-2 break-all font-mono text-sm font-medium text-foreground">
+        {value}
+      </p>
     </div>
   );
 }
@@ -664,22 +678,14 @@ function TextBlock({
   value?: string | null;
 }) {
   return (
-    <div className="mt-5 rounded-[1.5rem] border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--rs-muted)]">
+    <div className="rounded-lg border border-border bg-muted/40 p-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[var(--rs-muted-strong)]">
+      <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground">
         {value || "Kayıt yok."}
       </p>
     </div>
-  );
-}
-
-function EmptyState({ title }: { title: string }) {
-  return (
-    <p className="rounded-2xl border border-dashed border-[var(--rs-border)] bg-[var(--rs-glass)] p-4 text-sm text-[var(--rs-muted)]">
-      {title}
-    </p>
   );
 }
 

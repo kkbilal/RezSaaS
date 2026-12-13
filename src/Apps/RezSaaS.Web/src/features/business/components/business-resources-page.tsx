@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  CircleCheck,
+  CircleSlash,
   MoreHorizontal,
   Pencil,
   PowerOff,
@@ -56,6 +58,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
   SelectContent,
@@ -81,6 +84,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
+import { EmptyState } from "@/shared/ui/empty-state";
 
 /**
  * KAYNAKLAR + EKIPMAN TURLERI (Serit E) -- TEK sayfa, IKI sekme (docs/29).
@@ -135,15 +139,19 @@ export function BusinessResourcesPage({
   }, [loadTypes]);
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Koltuklar ve ekipman</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Salonundaki koltuk, oda ve cihazları yönet. Önce bir <strong>ekipman türü</strong>{" "}
-          tanımlarsın (ör. &quot;Koltuk&quot;, &quot;Oda&quot;), sonra her şubede o türden
-          somut kaynaklar (ör. &quot;1 numaralı koltuk&quot;) eklersin.
-        </p>
-      </header>
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="İşletme paneli"
+        title="Koltuklar ve ekipman"
+        description={
+          <>
+            Salonundaki koltuk, oda ve cihazları yönet. Önce bir{" "}
+            <strong className="font-medium text-foreground">ekipman türü</strong>{" "}
+            tanımlarsın (ör. &quot;Koltuk&quot;, &quot;Oda&quot;), sonra her şubede o
+            türden somut kaynaklar (ör. &quot;1 numaralı koltuk&quot;) eklersin.
+          </>
+        }
+      />
 
       <Tabs defaultValue="kaynaklar">
         <TabsList>
@@ -370,6 +378,7 @@ function ResourcesTab({
 
   return (
     <div className="space-y-6">
+      {/* FILTRE / AKSIYON SERIDI -- sube secici solda, birincil aksiyon sagda. */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         {/* SUBE SECICI -- birden fazla sube varsa. Tek subede otomatik secili. */}
         {branches.length > 1 ? (
@@ -411,9 +420,11 @@ function ResourcesTab({
 
       {/* Tur yoksa kaynak eklenemez -> GORUNUR yonlendirme (Tuzak: resourceTypeId zorunlu). */}
       {typesStatus === "ready" && !hasTypes ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-            <Tags aria-hidden className="size-6 text-muted-foreground" />
+        <Card className="border-dashed py-0">
+          <CardContent className="flex flex-col items-center gap-3 px-6 py-8 text-center sm:flex-row sm:text-left">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted">
+              <Tags aria-hidden className="size-5 text-muted-foreground" />
+            </span>
             <p className="max-w-md text-sm text-muted-foreground">
               Henüz ekipman türü yok. Kaynak eklemeden önce &quot;Ekipman türleri&quot;
               sekmesinden en az bir tür (ör. &quot;Koltuk&quot;) tanımla.
@@ -481,10 +492,13 @@ function ResourceList({
 }) {
   if (!selectedBranchId) {
     return (
-      <Card>
-        <CardContent className="py-14 text-center text-sm text-muted-foreground">
-          Kaynaklarını görmek için yukarıdan bir şube seç.
-        </CardContent>
+      <Card className="py-0">
+        <EmptyState
+          className="py-14"
+          icon={<Sofa aria-hidden className="size-6" />}
+          title="Bir şube seç"
+          description="Kaynaklarını görmek için yukarıdan bir şube seç."
+        />
       </Card>
     );
   }
@@ -501,31 +515,26 @@ function ResourceList({
 
   if (status === "error") {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-2 py-14 text-center">
-          <TriangleAlert aria-hidden className="size-6 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
-            Kaynaklar yüklenemedi. Sayfayı yenileyip tekrar dene.
-          </p>
-        </CardContent>
+      <Card className="py-0">
+        <EmptyState
+          className="py-14"
+          icon={<TriangleAlert aria-hidden className="size-6" />}
+          title="Kaynaklar yüklenemedi"
+          description="Sayfayı yenileyip tekrar dene."
+        />
       </Card>
     );
   }
 
   if (resources.length === 0) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
-          <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-            <Sofa aria-hidden className="size-6 text-muted-foreground" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-lg font-semibold">Bu şubede henüz kaynak yok</h2>
-            <p className="text-sm text-muted-foreground">
-              İlk koltuğunu, odanı veya cihazını ekle.
-            </p>
-          </div>
-        </CardContent>
+      <Card className="py-0">
+        <EmptyState
+          className="py-14"
+          icon={<Sofa aria-hidden className="size-6" />}
+          title="Bu şubede henüz kaynak yok"
+          description="İlk koltuğunu, odanı veya cihazını ekle."
+        />
       </Card>
     );
   }
@@ -534,46 +543,48 @@ function ResourceList({
     <>
       {/* MASAUSTU / TABLET: tablo */}
       <Card className="hidden overflow-hidden py-0 md:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Kaynak</TableHead>
-              <TableHead>Tür</TableHead>
-              <TableHead>Durum</TableHead>
-              <TableHead className="w-12 text-right">
-                <span className="sr-only">İşlemler</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {resources.map((resource) => (
-              <TableRow key={resource.id}>
-                <TableCell className="font-medium">{resource.displayName}</TableCell>
-                <TableCell className="text-muted-foreground">
-                  {typeName(resource.resourceTypeId)}
-                </TableCell>
-                <TableCell>
-                  <ResourceStatusBadge status={resource.status} />
-                </TableCell>
-                <TableCell className="text-right">
-                  <ResourceActions
-                    onBlock={() => onBlock(resource)}
-                    onRename={() => onRename(resource)}
-                    status={resource.status}
-                  />
-                </TableCell>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Kaynak</TableHead>
+                <TableHead>Tür</TableHead>
+                <TableHead>Durum</TableHead>
+                <TableHead className="w-12 text-right">
+                  <span className="sr-only">İşlemler</span>
+                </TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {resources.map((resource) => (
+                <TableRow className="hover:bg-muted/50" key={resource.id}>
+                  <TableCell className="font-medium">{resource.displayName}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {typeName(resource.resourceTypeId)}
+                  </TableCell>
+                  <TableCell>
+                    <ResourceStatusBadge status={resource.status} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <ResourceActions
+                      onBlock={() => onBlock(resource)}
+                      onRename={() => onRename(resource)}
+                      status={resource.status}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </Card>
 
       {/* <768px: tablo yerine KART listesi */}
       <div className="space-y-3 md:hidden">
         {resources.map((resource) => (
-          <Card key={resource.id}>
+          <Card className="py-0" key={resource.id}>
             <CardContent className="flex items-start justify-between gap-2 p-4">
-              <div className="min-w-0 space-y-1">
+              <div className="min-w-0 space-y-1.5">
                 <p className="font-medium">{resource.displayName}</p>
                 <p className="text-sm text-muted-foreground">
                   {typeName(resource.resourceTypeId)}
@@ -595,8 +606,14 @@ function ResourceList({
 
 function ResourceStatusBadge({ status }: { status: string | null | undefined }) {
   const view = describeResourceStatus(status);
+  const active = view.tone === "active";
   return (
-    <Badge variant={view.tone === "active" ? "secondary" : "outline"}>
+    <Badge className="gap-1.5" variant={active ? "secondary" : "outline"}>
+      {active ? (
+        <CircleCheck aria-hidden className="size-3.5" />
+      ) : (
+        <CircleSlash aria-hidden className="size-3.5" />
+      )}
       {view.label}
     </Badge>
   );
@@ -866,7 +883,8 @@ function ResourceTypesTab({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      {/* AKSIYON SERIDI -- aciklama solda, birincil aksiyon sagda. */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <p className="max-w-xl text-sm text-muted-foreground">
           Kaynaklarını sınıflandıran türler. Örnek: &quot;Koltuk&quot;, &quot;Oda&quot;,
           &quot;Cihaz&quot;.
@@ -888,62 +906,59 @@ function ResourceTypesTab({
           ))}
         </div>
       ) : status === "error" ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-2 py-14 text-center">
-            <TriangleAlert aria-hidden className="size-6 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">
-              Ekipman türleri yüklenemedi. Sayfayı yenileyip tekrar dene.
-            </p>
-          </CardContent>
+        <Card className="py-0">
+          <EmptyState
+            className="py-14"
+            icon={<TriangleAlert aria-hidden className="size-6" />}
+            title="Ekipman türleri yüklenemedi"
+            description="Sayfayı yenileyip tekrar dene."
+          />
         </Card>
       ) : resourceTypes.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
-            <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-              <Tags aria-hidden className="size-6 text-muted-foreground" />
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-lg font-semibold">Henüz ekipman türü yok</h2>
-              <p className="text-sm text-muted-foreground">
-                İlk türünü ekle (ör. &quot;Koltuk&quot;); sonra kaynak ekleyebilirsin.
-              </p>
-            </div>
-          </CardContent>
+        <Card className="py-0">
+          <EmptyState
+            className="py-14"
+            icon={<Tags aria-hidden className="size-6" />}
+            title="Henüz ekipman türü yok"
+            description="İlk türünü ekle (ör. &quot;Koltuk&quot;); sonra kaynak ekleyebilirsin."
+          />
         </Card>
       ) : (
         <Card className="overflow-hidden py-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Tür</TableHead>
-                <TableHead>Anahtar</TableHead>
-                <TableHead className="w-12 text-right">
-                  <span className="sr-only">İşlemler</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {resourceTypes.map((type) => (
-                <TableRow key={type.id}>
-                  <TableCell className="font-medium">{type.displayName}</TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">
-                    {type.key}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      className="min-h-11 text-destructive hover:text-destructive"
-                      onClick={() => setDeleteTarget(type)}
-                      size="sm"
-                      variant="ghost"
-                    >
-                      <Trash2 aria-hidden className="size-4" />
-                      Sil
-                    </Button>
-                  </TableCell>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Tür</TableHead>
+                  <TableHead>Anahtar</TableHead>
+                  <TableHead className="w-12 text-right">
+                    <span className="sr-only">İşlemler</span>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {resourceTypes.map((type) => (
+                  <TableRow className="hover:bg-muted/50" key={type.id}>
+                    <TableCell className="font-medium">{type.displayName}</TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {type.key}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        className="min-h-11 text-destructive hover:text-destructive"
+                        onClick={() => setDeleteTarget(type)}
+                        size="sm"
+                        variant="ghost"
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                        Sil
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </Card>
       )}
 
@@ -1094,19 +1109,13 @@ function ResourceTypeForm({
 
 function NoBranch() {
   return (
-    <Card>
-      <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
-        <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-          <Sofa aria-hidden className="size-6 text-muted-foreground" />
-        </div>
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Önce bir şube ekle</h2>
-          <p className="mx-auto max-w-sm text-sm text-muted-foreground">
-            Kaynaklar her zaman bir şubeye bağlıdır. Kaynak eklemeden önce en az bir
-            şube tanımlaman gerekiyor.
-          </p>
-        </div>
-      </CardContent>
+    <Card className="py-0">
+      <EmptyState
+        className="py-14"
+        icon={<Sofa aria-hidden className="size-6" />}
+        title="Önce bir şube ekle"
+        description="Kaynaklar her zaman bir şubeye bağlıdır. Kaynak eklemeden önce en az bir şube tanımlaman gerekiyor."
+      />
     </Card>
   );
 }

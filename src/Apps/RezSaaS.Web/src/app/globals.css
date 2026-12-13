@@ -70,6 +70,7 @@
 
   --font-sans: var(--rs-font-sans);
   --font-display: var(--rs-font-display);
+  --font-serif: var(--rs-font-serif);
   --font-mono: var(--rs-font-mono);
 
   --radius-sm: calc(var(--rs-radius) - 4px);
@@ -173,6 +174,8 @@
   /* next/font degiskenleri (layout.tsx'te self-host edilir) */
   --rs-font-sans: var(--rs-font-sans-src), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --rs-font-display: var(--rs-font-display-src), var(--rs-font-sans-src), sans-serif;
+  /* Editorial Lux: Fraunces serif SADECE ana sayfa (koz) basliklari icin (font-serif utility). */
+  --rs-font-serif: var(--rs-font-serif-src), ui-serif, Georgia, "Times New Roman", serif;
   --rs-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
@@ -368,10 +371,16 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--rs-font-display);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+/* @layer base: baslik varsayilanlari Tailwind utility'lerinin (font-serif, font-*)
+   ALTINDA kalir -> urun sayfalarindaki `font-serif` marka ipligi basliklarda kazanir.
+   (Eskiden bu blok unlayered idi ve utility'leri yeniyordu; homepage bunu .lux-serif
+   ile asiyordu. Artik serif app genelinde kullanildigindan dogru cascade sart.) */
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--rs-font-display);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
 }
 
 ::selection {
@@ -491,3 +500,180 @@ h1, h2, h3, h4, h5, h6 {
 
   shadcn'i tekrar `add` edersen bu blogu yeniden ekleyebilir -- yine sil.
 */
+
+/* =========================================================================
+   ANA SAYFA (koz) — Editorial Lux v2 + GSAP ScrollTrigger + Lenis katmani
+   ---------------------------------------------------------------------------
+   TEK KURAL: JS veya motion yoksa icerik TAM gorunur ve normal akista okunur.
+   `.home-anim` sinifi SADECE JS + (prefers-reduced-motion degil) oldugunda,
+   client component'in layout-effect'inde imperatif olarak eklenir. Asagidaki
+   gizli baslangic ve pinned/sticky durumlar YALNIZCA o sinif varken devreye
+   girer -> no-JS ve reduced-motion ziyaretcisi statik, erisilebilir bir sayfa gorur.
+   (docs/29 "gradient/blur'dan kacin" kurali PANEL icin gecerli; ana sayfa koz.)
+   ========================================================================= */
+
+/* Editorial serif basliklar.
+   DIKKAT: yukaridaki `h1..h6 { font-family: var(--rs-font-display) }` base kurali
+   @layer DISINDA (unlayered). Tailwind v4'te unlayered kurallar @layer utilities'i
+   YENER -> `font-serif`/`font-light` utility'leri baslikta kaybederdi. Cozum: ayni
+   katmanda (unlayered) ama daha yuksek OZGULLUKTE bu siniflar -> element kuralini yener.
+   Global base'e dokunmadan yalniz ana sayfa basliklarini etkiler. */
+.lux-serif { font-family: var(--rs-font-serif); }
+.lux-w-light { font-weight: 300; }
+.lux-w-normal { font-weight: 400; }
+
+/* --- Editorial zemin: kagit + murekkep -------------------------------------
+   Ana sayfa govdenin steril beyazindan ayrisir: hafif sicak kagit tonu.
+   Cift tema korunur; dark'ta kagit = koyu zemin, murekkep = acik. */
+.home-lux {
+  --lux-paper: #f7f4ee;
+  --lux-paper-strong: #f1ede4;
+  --lux-ink: #191714;
+  --lux-hairline: rgba(25, 23, 20, 0.16);
+  background: var(--lux-paper);
+  color: var(--lux-ink);
+}
+:root[data-theme="dark"] .home-lux {
+  --lux-paper: #12100d;
+  --lux-paper-strong: #191612;
+  --lux-ink: #f0ece3;
+  --lux-hairline: rgba(240, 236, 227, 0.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .home-lux {
+    --lux-paper: #12100d;
+    --lux-paper-strong: #191612;
+    --lux-ink: #f0ece3;
+    --lux-hairline: rgba(240, 236, 227, 0.18);
+  }
+}
+
+/* Film greni: data-URI feTurbulence -> harici istek yok, steril duzlugu kirar. */
+.home-grain::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Ince cetvel cizgileri (gazete grid'i) */
+.lux-hairline { border-color: var(--lux-hairline); }
+/* Klavye focus'unda alt-cizgi input'lari GORUNUR olmali. .lux-hairline @layer disi
+   (unlayered) oldugundan Tailwind'in focus-visible:border-current utility'sini
+   YENIYORDU -> focus gostergesi kayboluyordu (WCAG 2.4.7). Ayni katmanda daha yuksek
+   ozgullukteki bu kural focus'ta kenari tam murekkebe cevirir. */
+.lux-hairline:focus-visible { border-color: currentColor; }
+
+/* Ikincil metin: murekkebin soluk tonu (tema ile birlikte doner).
+   %58 acik temada 4.26:1 = WCAG AA (4.5:1) KALIYORDU; 11-16px metinlerde kullaniliyor.
+   %64 -> light 5.17:1, dark 7.01:1 (iki tema da AA gecer), 'soluk murekkep' hissi korunur. */
+.lux-muted { color: color-mix(in srgb, var(--lux-ink) 64%, transparent); }
+
+/* Kontur (outline) dev tipografi -- sahne arkasi hayalet rakamlar/kelimeler. */
+.lux-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--lux-hairline);
+}
+
+/* Masthead harf maskeleri: kelime bolunmez, harfler maske icinden dogar. */
+.lux-char-mask { display: inline-block; overflow: hidden; vertical-align: bottom; }
+/* NOT: will-change buraya KALICI yazilmaz -> masthead'in ~19 harfi sayfa omru boyunca
+   ayri GPU layer'i tutardi (dusuk RAM'li mobilde layer belleği sisimi). GSAP tween
+   sirasinda force3D:"auto" ile gecici promotion zaten yapiyor; animasyon bitince birakir. */
+.lux-char { display: inline-block; }
+.lux-word { display: inline-block; }
+
+/* --- Lenis (smooth scroll) resmi minimal CSS'i ----------------------------- */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+/* --- Acilis (preloader): SADECE .home-anim varken var olur ------------------
+   No-JS/reduced-motion ziyaretcisi bu katmani HIC gormez (display:none). */
+.home-loader { display: none; }
+.home-anim .home-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: var(--lux-paper);
+}
+
+/* --- Gizli baslangic durumlari (yalniz .home-anim) -------------------------- */
+.home-anim [data-hero-reveal],
+.home-anim [data-reveal] {
+  opacity: 0;
+}
+
+/* Cetvel cizgisi cizimi: soldan saga acilir. */
+[data-line-draw] { transform-origin: left center; }
+.home-anim [data-line-draw] { transform: scaleX(0); }
+
+/* Kaydirdikca murekkeplenen manifesto kelimeleri. */
+.home-anim .lux-word { opacity: 0.14; }
+
+/* --- "Nasil calisir" sinematik sahne ----------------------------------------
+   Varsayilan (JS yok): normal akis, uc adim alt alta, hepsi gorunur.
+   .home-anim: uzun izleme alani + sticky ic panel + ust uste (grid) gecis. */
+.home-steps-track { position: relative; }
+.home-anim .home-steps-track { height: 300vh; }
+
+.home-anim .home-steps-sticky {
+  position: sticky;
+  top: 0;
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* grid-area 1/1: tum paneller ayni hucrede ust uste -> kapsayici EN UZUN panele
+   gore boyutlanir (absolute + min-height tahmini gerekmez). */
+.home-anim .home-step-stage { display: grid; }
+.home-anim .home-step-panel {
+  grid-area: 1 / 1;
+  opacity: 0;
+}
+.home-anim .home-step-panel[data-step="0"] { opacity: 1; }
+
+/* Hayalet sahne rakamlari (01/02/03): overlay YALNIZ .home-anim varken var olur.
+   No-JS/reduced-motion'da uc rakam ust uste binip adim metinlerine tasiyordu -> statik
+   sayfada tamamen gizli (salt dekor, aria-hidden; bilgi kaybi yok). */
+.home-ghost-stage { display: none; }
+.home-anim .home-ghost-stage { display: grid; }
+.home-anim .home-step-ghost {
+  grid-area: 1 / 1;
+  opacity: 0;
+}
+.home-anim .home-step-ghost[data-step="0"] { opacity: 1; }
+
+.home-step-fill { transform-origin: left center; }
+.home-anim .home-step-fill { transform: scaleX(0); }
+
+/* Surekli akan haber seridi (ticker): iki kopya, kesintisiz dongu. */
+.home-marquee-track { display: flex; width: max-content; }
+
+/* Guvenlik agi: JS varken bile reduced-motion ise (client guard'i kacarsa)
+   tum gizli/pinned durumlari geri al. */
+@media (prefers-reduced-motion: reduce) {
+  .home-anim [data-hero-reveal],
+  .home-anim [data-reveal],
+  .home-anim .home-step-panel,
+  .home-anim .lux-word {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .home-anim [data-line-draw] { transform: none !important; }
+  .home-anim .home-loader { display: none !important; }
+  /* Hayalet rakam overlay'i reduced-motion'da tamamen gizli (statik metin ust uste binmesin) */
+  .home-anim .home-ghost-stage { display: none !important; }
+  .home-anim .home-steps-track { height: auto; }
+  .home-anim .home-steps-sticky { position: relative; min-height: 0; overflow: visible; }
+  .home-anim .home-step-stage { display: block; }
+  .home-anim .home-step-panel { grid-area: auto; }
+}

@@ -15,21 +15,15 @@ import {
   getDurationMinutes,
   getServiceSummary
 } from "@/features/business/lib/appointment-format";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Table,
   TableBody,
@@ -40,6 +34,8 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
+import { EmptyState } from "@/shared/ui/empty-state";
+import { StatusBadge } from "@/shared/ui/status-badge";
 
 /**
  * /panel/randevular -- kesinlesmis randevularin LISTE gorunumu.
@@ -88,18 +84,6 @@ const statusTabs: ReadonlyArray<StatusTabDefinition> = [
     value: "kapanan"
   }
 ];
-
-/** Statu rozeti: renk TEK sinyal degildir, Turkce metin her zaman yazilir. */
-const statusBadges: Record<
-  string,
-  { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
-> = {
-  Cancelled: { label: "İptal edildi", variant: "destructive" },
-  Completed: { label: "Tamamlandı", variant: "secondary" },
-  Confirmed: { label: "Onaylı", variant: "default" },
-  NoShow: { label: "Gelmedi", variant: "destructive" },
-  Rebooked: { label: "Yeniden planlandı", variant: "outline" }
-};
 
 type BusinessAppointmentListPageProps = {
   appointments: ReadonlyArray<BusinessAppointment>;
@@ -176,102 +160,111 @@ function BusinessAppointmentListPageInner({
 
   return (
     <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Randevular
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Kesinleşmiş randevuların listesi. Saatler her randevunun kendi{" "}
-          <strong className="font-medium text-foreground">şube saatine</strong> göre
-          yazılır — cihazının saatine çevrilmez.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="İşletme paneli"
+        title="Randevular"
+        description={
+          <>
+            Kesinleşmiş randevuların listesi. Saatler her randevunun kendi{" "}
+            <strong className="font-medium text-foreground">şube saatine</strong>{" "}
+            göre yazılır — cihazının saatine çevrilmez.
+          </>
+        }
+      />
 
-      <Tabs onValueChange={changeTab} value={activeTab}>
-        <TabsList className="h-auto w-full flex-wrap justify-start sm:w-fit">
-          {statusTabs.map((candidate) => (
-            <TabsTrigger
-              // min-h-11 = 44px dokunma hedefi (birincil cihaz: resepsiyon tableti).
-              className="min-h-11 flex-1 px-4 sm:flex-none"
-              key={candidate.value}
-              value={candidate.value}
-            >
-              {candidate.label} ({countByTab[candidate.value]})
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      {/* Durum filtresi: liste ustunde tutarli serit. Sekme URL'de tutulur. */}
+      <div className="space-y-3">
+        <Tabs onValueChange={changeTab} value={activeTab}>
+          <TabsList className="h-auto w-full flex-wrap justify-start sm:w-fit">
+            {statusTabs.map((candidate) => (
+              <TabsTrigger
+                // min-h-11 = 44px dokunma hedefi (birincil cihaz: resepsiyon tableti).
+                className="min-h-11 flex-1 px-4 sm:flex-none"
+                key={candidate.value}
+                value={candidate.value}
+              >
+                {candidate.label} ({countByTab[candidate.value]})
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
-      <p className="text-sm text-muted-foreground">{tab.description}</p>
+        <p className="text-sm text-muted-foreground">{tab.description}</p>
+      </div>
 
       {visibleRows.length === 0 ? (
         <Card>
-          <CardHeader>
-            <CardTitle>Bu sekmede randevu yok</CardTitle>
-            <CardDescription>
-              Başka bir durum sekmesine geçerek diğer randevuları görebilirsin.
-            </CardDescription>
-          </CardHeader>
+          <CardContent>
+            <EmptyState
+              title="Bu sekmede randevu yok"
+              description="Başka bir durum sekmesine geçerek diğer randevuları görebilirsin."
+            />
+          </CardContent>
         </Card>
       ) : (
         <>
           {/* Masaustu/tablet: tablo. Mobilde tabloyu yatay kaydirtmak yerine karta duseriz. */}
-          <Card className="hidden py-0 md:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Tarih ve saat</TableHead>
-                  <TableHead>Müşteri</TableHead>
-                  <TableHead>Hizmet</TableHead>
-                  <TableHead>Personel</TableHead>
-                  <TableHead>Durum</TableHead>
-                  <TableHead className="text-right">İşlem</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visibleRows.map((appointment, index) => (
-                  <TableRow key={rowKey(appointment, index)}>
-                    <TableCell className="align-top">
-                      <AppointmentWhen appointment={appointment} />
-                    </TableCell>
-                    <TableCell className="align-top">
-                      <AppointmentCustomer appointment={appointment} />
-                    </TableCell>
-                    <TableCell className="align-top">
-                      <AppointmentService appointment={appointment} />
-                    </TableCell>
-                    <TableCell className="align-top text-sm">
-                      {appointment.staffMemberDisplayName ?? "Personel atanmamış"}
-                    </TableCell>
-                    <TableCell className="align-top">
-                      <AppointmentStatusBadge appointment={appointment} />
-                    </TableCell>
-                    <TableCell className="align-top text-right">
-                      <AppointmentActions
-                        appointment={appointment}
-                        isSubmitting={
-                          ops.actingAppointmentId === appointment.appointmentId
-                        }
-                        onSelect={ops.openOperation}
-                      />
-                    </TableCell>
+          <Card className="hidden gap-0 overflow-hidden py-0 md:block">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Tarih ve saat</TableHead>
+                    <TableHead>Müşteri</TableHead>
+                    <TableHead>Hizmet</TableHead>
+                    <TableHead>Personel</TableHead>
+                    <TableHead>Durum</TableHead>
+                    <TableHead className="text-right">İşlem</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {visibleRows.map((appointment, index) => (
+                    <TableRow
+                      className="hover:bg-muted/50"
+                      key={rowKey(appointment, index)}
+                    >
+                      <TableCell className="align-top">
+                        <AppointmentWhen appointment={appointment} />
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <AppointmentCustomer appointment={appointment} />
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <AppointmentService appointment={appointment} />
+                      </TableCell>
+                      <TableCell className="align-top text-sm">
+                        {appointment.staffMemberDisplayName ?? "Personel atanmamış"}
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <AppointmentStatusBadge appointment={appointment} />
+                      </TableCell>
+                      <TableCell className="align-top text-right">
+                        <AppointmentActions
+                          appointment={appointment}
+                          isSubmitting={
+                            ops.actingAppointmentId === appointment.appointmentId
+                          }
+                          onSelect={ops.openOperation}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           </Card>
 
           {/* <768px: kart listesi. */}
           <div className="grid gap-3 md:hidden">
             {visibleRows.map((appointment, index) => (
-              <Card key={rowKey(appointment, index)}>
-                <CardHeader>
+              <Card className="gap-0 py-0" key={rowKey(appointment, index)}>
+                <CardHeader className="border-b border-border p-5">
                   <div className="flex items-start justify-between gap-3">
                     <AppointmentWhen appointment={appointment} />
                     <AppointmentStatusBadge appointment={appointment} />
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent className="space-y-3 p-5">
                   <AppointmentService appointment={appointment} />
                   <div className="text-sm">
                     <p className="text-muted-foreground">Personel</p>
@@ -411,12 +404,10 @@ function AppointmentStatusBadge({
   appointment: BusinessAppointment;
 }) {
   const status = getAppointmentStatus(appointment);
-  const badge = statusBadges[status];
 
-  // Bilinmeyen statu de METIN olarak yazilir; sessizce bos rozet cizilmez.
-  return (
-    <Badge variant={badge?.variant ?? "outline"}>{badge?.label ?? status}</Badge>
-  );
+  // StatusBadge renk + Turkce metin birlikte verir; renk tek sinyal degildir.
+  // Bilinmeyen statu de metin olarak yazilir (statusCopy fallback), sessizce bos rozet cizilmez.
+  return <StatusBadge status={status} />;
 }
 
 /** Bilinmeyen/eksik ?durum= degeri sessizce "Yaklasan" sekmesine duser. */

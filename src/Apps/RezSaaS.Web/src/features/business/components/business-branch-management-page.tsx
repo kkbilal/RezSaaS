@@ -35,7 +35,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -51,6 +50,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
   SelectContent,
@@ -66,6 +66,7 @@ import {
   SheetTitle
 } from "@/components/ui/sheet";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
+import { EmptyState } from "@/shared/ui/empty-state";
 
 /**
  * SUBE YONETIMI (Serit E) -- her sey subenin altinda (Tuzak 1). Sube; zaman dilimi,
@@ -260,42 +261,32 @@ export function BusinessBranchManagementPage({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Şubeler</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            İşletmenin şubelerini yönet. Her şubenin kendi zaman dilimi, çalışma saatleri
-            ve personeli olur; randevu saatleri şubenin zaman dilimine göre hesaplanır.
-          </p>
-        </div>
-        <Button
-          className="min-h-11 shrink-0"
-          onClick={() => setDialog({ mode: "create" })}
-        >
-          <Plus aria-hidden className="size-4" />
-          Şube ekle
-        </Button>
-      </header>
+      <PageHeader
+        eyebrow="İşletme paneli"
+        title="Şubeler"
+        description="İşletmenin şubelerini yönet. Her şubenin kendi zaman dilimi, çalışma saatleri ve personeli olur; randevu saatleri şubenin zaman dilimine göre hesaplanır."
+        actions={
+          <Button className="min-h-11" onClick={() => setDialog({ mode: "create" })}>
+            <Plus aria-hidden className="size-4" />
+            Şube ekle
+          </Button>
+        }
+      />
 
       {branches.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
-            <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-              <Building2 aria-hidden className="size-6 text-muted-foreground" />
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-lg font-semibold">Henüz şube yok</h2>
-              <p className="mx-auto max-w-sm text-sm text-muted-foreground">
-                İlk şubeni ekle; personel, çalışma saatleri ve randevular bu şubenin
-                altında yönetilir.
-              </p>
-            </div>
-            <Button className="min-h-11" onClick={() => setDialog({ mode: "create" })}>
-              <Plus aria-hidden className="size-4" />
-              Şube ekle
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="rounded-xl border border-border bg-card">
+          <EmptyState
+            action={
+              <Button className="min-h-11" onClick={() => setDialog({ mode: "create" })}>
+                <Plus aria-hidden className="size-4" />
+                Şube ekle
+              </Button>
+            }
+            description="İlk şubeni ekle; personel, çalışma saatleri ve randevular bu şubenin altında yönetilir."
+            icon={<Building2 aria-hidden className="size-6" />}
+            title="Henüz şube yok"
+          />
+        </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {branches.map((branch) => (
@@ -366,63 +357,73 @@ function BranchCard({
     .join(", ");
 
   return (
-    <Card>
-      <CardContent className="space-y-4 p-5">
-        <div className="flex items-start justify-between gap-3">
+    <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
+            <Building2 aria-hidden className="size-5 text-muted-foreground" />
+          </div>
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold">{branch.displayName}</h2>
+            <h2 className="truncate text-lg font-semibold text-foreground">
+              {branch.displayName}
+            </h2>
             <p className="mt-1 font-mono text-xs text-muted-foreground">{branch.slug}</p>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button className="size-11 shrink-0" size="icon" variant="ghost">
-                <MoreHorizontal aria-hidden className="size-4" />
-                <span className="sr-only">Şube işlemleri</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem className="min-h-11" onSelect={onEdit}>
-                <Pencil aria-hidden className="size-4" />
-                Düzenle
-              </DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11" onSelect={onSlotSettings}>
-                <SlidersHorizontal aria-hidden className="size-4" />
-                Slot ayarları
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="min-h-11 text-destructive focus:text-destructive"
-                onSelect={onArchive}
-              >
-                <Trash2 aria-hidden className="size-4" />
-                Arşivle
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button className="size-11 shrink-0" size="icon" variant="ghost">
+              <MoreHorizontal aria-hidden className="size-4" />
+              <span className="sr-only">Şube işlemleri</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem className="min-h-11" onSelect={onEdit}>
+              <Pencil aria-hidden className="size-4" />
+              Düzenle
+            </DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onSelect={onSlotSettings}>
+              <SlidersHorizontal aria-hidden className="size-4" />
+              Slot ayarları
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="min-h-11 text-destructive focus:text-destructive"
+              onSelect={onArchive}
+            >
+              <Trash2 aria-hidden className="size-4" />
+              Arşivle
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge className="gap-1" variant="secondary">
-            <Clock aria-hidden className="size-3" />
-            {branch.timeZoneId ?? "Zaman dilimi yok"}
-          </Badge>
-          {branch.slotIntervalMinutes ? (
-            <Badge variant="outline">Aralık: {branch.slotIntervalMinutes} dk</Badge>
-          ) : null}
-          {branch.maxPublicSlots ? (
-            <Badge variant="outline">Maks. slot: {branch.maxPublicSlots}</Badge>
-          ) : null}
-        </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Badge className="gap-1" variant="secondary">
+          <Clock aria-hidden className="size-3" />
+          {branch.timeZoneId ?? "Zaman dilimi yok"}
+        </Badge>
+        {branch.slotIntervalMinutes ? (
+          <Badge variant="outline">Aralık: {branch.slotIntervalMinutes} dk</Badge>
+        ) : null}
+        {branch.maxPublicSlots ? (
+          <Badge variant="outline">Maks. slot: {branch.maxPublicSlots}</Badge>
+        ) : null}
+      </div>
 
+      <div className="mt-4 border-t border-border pt-4">
         {location ? (
           <p className="flex items-start gap-2 text-sm text-muted-foreground">
             <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span>{location}</span>
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">Konum bilgisi girilmemiş.</p>
+          <p className="flex items-start gap-2 text-sm text-muted-foreground">
+            <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span>Konum bilgisi girilmemiş.</span>
+          </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 

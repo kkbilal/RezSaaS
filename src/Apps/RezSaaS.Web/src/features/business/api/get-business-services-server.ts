@@ -45,7 +45,9 @@ export async function getBusinessServicesServer(
     const client = createServerApiClient(cookieHeader, tenantId);
 
     const [servicesResult, resourceTypesResult] = await Promise.all([
-      client.GET("/api/business/services"),
+      // Hizmet katalogu sayfasi client-side yonetilen bir CALISMA KUMESI; buyuk sayfa cekilir
+      // (backend offset-paged, working-set korunur; katalog nadiren 100'u asar).
+      client.GET("/api/business/services", { params: { query: { pageSize: 100 } } }),
       client.GET("/api/business/resource-types")
     ]);
 
@@ -53,7 +55,10 @@ export async function getBusinessServicesServer(
       return unavailable("Hizmetler şu anda alınamadı.");
     }
 
-    const services = mapDefined(servicesResult.data ?? [], toCatalogService);
+    const services = mapDefined(
+      servicesResult.data?.services ?? [],
+      toCatalogService
+    );
 
     // N+1 KACINILMAZ: varyantlari toplu donen bir uc YOK, yalnizca hizmet basina uc var.
     // Paralel cekiyoruz. Yan faydasi: tum varyantlar zaten bellekte oldugu icin ekranda

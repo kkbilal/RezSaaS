@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireSession } from "@/features/session/lib/guards";
+import { requirePlatformSession } from "@/features/session/lib/guards";
 import { routes } from "@/shared/config/routes";
 import { getPlatformUserAbuseOverview } from "@/features/platform/api/get-platform-user-abuse-overview";
 import { PlatformUserAbuseOverviewPage } from "@/features/platform/components/platform-user-abuse-overview-page";
@@ -15,7 +15,7 @@ type Params = Promise<{
 
 export default async function AbuseUserPage(props: { params: Params }) {
   const { userAccountId } = await props.params;
-  const sessionState = await requireSession(routes.platform.abuseUser(userAccountId));
+  const sessionState = await requirePlatformSession(routes.platform.abuseUser(userAccountId));
 
   if (sessionState.kind === "unavailable") {
     return (

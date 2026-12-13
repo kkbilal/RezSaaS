@@ -62,6 +62,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
   SelectContent,
@@ -92,6 +93,7 @@ import {
   formatBranchDateTime,
   parseBranchDateTimeLocalValue
 } from "@/shared/lib/date-time";
+import { EmptyState } from "@/shared/ui/empty-state";
 
 /**
  * EKIP YONETIMI (Serit D) -- personel = TAKVIM KAYNAGI, login'i olan kullanici DEGIL.
@@ -313,24 +315,19 @@ export function BusinessStaffPage({ branches, tenantId }: BusinessStaffPageProps
     return (
       <div className="space-y-6">
         <StaffHeader onAdd={() => undefined} addDisabled />
-        <Card>
-          <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
-            <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-              <Users aria-hidden className="size-6 text-muted-foreground" />
-            </div>
-            <div className="space-y-1">
-              <h2 className="text-lg font-semibold">Önce bir şube ekle</h2>
-              <p className="mx-auto max-w-sm text-sm text-muted-foreground">
-                Ekip her zaman bir şubeye bağlıdır. Personel eklemeden önce en az bir
-                şube tanımlaman gerekiyor.
-              </p>
-            </div>
-            <Button asChild className="min-h-11">
-              <Link href={withTenant(routes.business.branches, tenantId)}>
-                Şubelere git
-              </Link>
-            </Button>
-          </CardContent>
+        <Card className="py-0">
+          <EmptyState
+            icon={<Users aria-hidden className="size-6" />}
+            title="Önce bir şube ekle"
+            description="Ekip her zaman bir şubeye bağlıdır. Personel eklemeden önce en az bir şube tanımlaman gerekiyor."
+            action={
+              <Button asChild className="min-h-11">
+                <Link href={withTenant(routes.business.branches, tenantId)}>
+                  Şubelere git
+                </Link>
+              </Button>
+            }
+          />
         </Card>
       </div>
     );
@@ -362,7 +359,8 @@ export function BusinessStaffPage({ branches, tenantId }: BusinessStaffPageProps
         </div>
       ) : selectedBranch ? (
         <p className="text-sm text-muted-foreground">
-          Şube: <span className="font-medium text-foreground">{selectedBranch.displayName}</span>
+          Şube:{" "}
+          <span className="font-medium text-foreground">{selectedBranch.displayName}</span>
         </p>
       ) : null}
 
@@ -419,7 +417,7 @@ export function BusinessStaffPage({ branches, tenantId }: BusinessStaffPageProps
 }
 
 /* ---------------------------------------------------------------------------
-   BASLIK
+   BASLIK -- ORTAK PageHeader (marka ipligi: serif baslik)
    --------------------------------------------------------------------------- */
 
 function StaffHeader({
@@ -430,19 +428,17 @@ function StaffHeader({
   onAdd: () => void;
 }) {
   return (
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Ekip</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          Salonundaki personeli yönet. Her personel bir takvim kaynağıdır — randevular
-          onların adına alınır. İzin ve müsait olmadığı zamanları buradan girebilirsin.
-        </p>
-      </div>
-      <Button className="min-h-11 shrink-0" disabled={addDisabled} onClick={onAdd}>
-        <Plus aria-hidden className="size-4" />
-        Personel ekle
-      </Button>
-    </header>
+    <PageHeader
+      eyebrow="İşletme paneli"
+      title="Ekip"
+      description="Salonundaki personeli yönet. Her personel bir takvim kaynağıdır — randevular onların adına alınır. İzin ve müsait olmadığı zamanları buradan girebilirsin."
+      actions={
+        <Button className="min-h-11 shrink-0" disabled={addDisabled} onClick={onAdd}>
+          <Plus aria-hidden className="size-4" />
+          Personel ekle
+        </Button>
+      }
+    />
   );
 }
 
@@ -568,10 +564,12 @@ function StaffList({
 }) {
   if (!selectedBranchId) {
     return (
-      <Card>
-        <CardContent className="py-14 text-center text-sm text-muted-foreground">
-          Ekibini görmek için yukarıdan bir şube seç.
-        </CardContent>
+      <Card className="py-0">
+        <EmptyState
+          icon={<Users aria-hidden className="size-6" />}
+          title="Bir şube seç"
+          description="Ekibini görmek için yukarıdan bir şube seç."
+        />
       </Card>
     );
   }
@@ -588,35 +586,30 @@ function StaffList({
 
   if (status === "error") {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-2 py-14 text-center">
-          <TriangleAlert aria-hidden className="size-6 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
-            Ekip listesi yüklenemedi. Sayfayı yenileyip tekrar dene.
-          </p>
-        </CardContent>
+      <Card className="py-0">
+        <EmptyState
+          icon={<TriangleAlert aria-hidden className="size-6" />}
+          title="Ekip listesi yüklenemedi"
+          description="Sayfayı yenileyip tekrar dene."
+        />
       </Card>
     );
   }
 
   if (staff.length === 0) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
-          <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-            <Users aria-hidden className="size-6 text-muted-foreground" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-lg font-semibold">Bu şubede henüz personel yok</h2>
-            <p className="text-sm text-muted-foreground">
-              İlk personelini ekle; randevular onun takviminde görünsün.
-            </p>
-          </div>
-          <Button className="min-h-11" onClick={onAdd}>
-            <Plus aria-hidden className="size-4" />
-            Personel ekle
-          </Button>
-        </CardContent>
+      <Card className="py-0">
+        <EmptyState
+          icon={<Users aria-hidden className="size-6" />}
+          title="Bu şubede henüz personel yok"
+          description="İlk personelini ekle; randevular onun takviminde görünsün."
+          action={
+            <Button className="min-h-11" onClick={onAdd}>
+              <Plus aria-hidden className="size-4" />
+              Personel ekle
+            </Button>
+          }
+        />
       </Card>
     );
   }
@@ -625,79 +618,83 @@ function StaffList({
     <>
       {/* MASAUSTU / TABLET: tablo */}
       <Card className="hidden overflow-hidden py-0 md:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-12" />
-              <TableHead>Personel</TableHead>
-              <TableHead>Durum</TableHead>
-              <TableHead className="w-12 text-right">
-                <span className="sr-only">İşlemler</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {staff.map((entry) => {
-              const isOpen = expanded.has(entry.id ?? "");
-              const view = describeStaffStatus(entry.status);
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-12" />
+                <TableHead>Personel</TableHead>
+                <TableHead>Durum</TableHead>
+                <TableHead className="w-12 text-right">
+                  <span className="sr-only">İşlemler</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {staff.map((entry) => {
+                const isOpen = expanded.has(entry.id ?? "");
+                const view = describeStaffStatus(entry.status);
 
-              return (
-                <Fragment key={entry.id}>
-                  <TableRow>
-                    <TableCell>
-                      <Button
-                        aria-controls={`izin-${entry.id}`}
-                        aria-expanded={isOpen}
-                        className="size-11"
-                        onClick={() => onToggle(entry.id ?? "")}
-                        size="icon"
-                        variant="ghost"
-                      >
-                        <ChevronDown
-                          aria-hidden
-                          className={cn(
-                            "size-4 transition-transform",
-                            isOpen && "rotate-180"
-                          )}
-                        />
-                        <span className="sr-only">
-                          {isOpen
-                            ? `${entry.displayName} izinlerini kapat`
-                            : `${entry.displayName} izinlerini aç`}
-                        </span>
-                      </Button>
-                    </TableCell>
-                    <TableCell className="font-medium">{entry.displayName}</TableCell>
-                    <TableCell>
-                      <StaffStatusBadge status={entry.status} />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <StaffActions
-                        isArchived={view.isArchived}
-                        onArchive={() => onArchive(entry)}
-                        onEdit={() => onEdit(entry)}
-                      />
-                    </TableCell>
-                  </TableRow>
-
-                  {isOpen ? (
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell className="bg-muted/40 p-0" colSpan={4}>
-                        <div className="p-4" id={`izin-${entry.id}`}>
-                          <StaffLeavePanel
-                            branchTimeZoneId={branchTimeZoneId}
-                            staffMemberId={entry.id ?? ""}
-                            tenantId={tenantId}
+                return (
+                  <Fragment key={entry.id}>
+                    <TableRow className="hover:bg-muted/50">
+                      <TableCell>
+                        <Button
+                          aria-controls={`izin-${entry.id}`}
+                          aria-expanded={isOpen}
+                          className="size-11"
+                          onClick={() => onToggle(entry.id ?? "")}
+                          size="icon"
+                          variant="ghost"
+                        >
+                          <ChevronDown
+                            aria-hidden
+                            className={cn(
+                              "size-4 transition-transform",
+                              isOpen && "rotate-180"
+                            )}
                           />
-                        </div>
+                          <span className="sr-only">
+                            {isOpen
+                              ? `${entry.displayName} izinlerini kapat`
+                              : `${entry.displayName} izinlerini aç`}
+                          </span>
+                        </Button>
+                      </TableCell>
+                      <TableCell className="font-medium text-foreground">
+                        {entry.displayName}
+                      </TableCell>
+                      <TableCell>
+                        <StaffStatusBadge status={entry.status} />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <StaffActions
+                          isArchived={view.isArchived}
+                          onArchive={() => onArchive(entry)}
+                          onEdit={() => onEdit(entry)}
+                        />
                       </TableCell>
                     </TableRow>
-                  ) : null}
-                </Fragment>
-              );
-            })}
-          </TableBody>
-        </Table>
+
+                    {isOpen ? (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell className="bg-muted/40 p-0" colSpan={4}>
+                          <div className="p-4" id={`izin-${entry.id}`}>
+                            <StaffLeavePanel
+                              branchTimeZoneId={branchTimeZoneId}
+                              staffMemberId={entry.id ?? ""}
+                              tenantId={tenantId}
+                            />
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       </Card>
 
       {/* <768px: tablo yerine KART listesi */}
@@ -707,7 +704,7 @@ function StaffList({
           const view = describeStaffStatus(entry.status);
 
           return (
-            <Card key={entry.id}>
+            <Card key={entry.id} className="py-0">
               <CardContent className="space-y-3 p-4">
                 <div className="flex items-start justify-between gap-2">
                   <button
@@ -720,12 +717,14 @@ function StaffList({
                     <ChevronDown
                       aria-hidden
                       className={cn(
-                        "mt-0.5 size-4 shrink-0 transition-transform",
+                        "mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform",
                         isOpen && "rotate-180"
                       )}
                     />
                     <span className="min-w-0">
-                      <span className="block font-medium">{entry.displayName}</span>
+                      <span className="block font-medium text-foreground">
+                        {entry.displayName}
+                      </span>
                       <span className="mt-1 block">
                         <StaffStatusBadge status={entry.status} />
                       </span>
@@ -739,7 +738,7 @@ function StaffList({
                 </div>
 
                 {isOpen ? (
-                  <div className="border-t pt-3" id={`izin-mobil-${entry.id}`}>
+                  <div className="border-t border-border pt-3" id={`izin-mobil-${entry.id}`}>
                     <StaffLeavePanel
                       branchTimeZoneId={branchTimeZoneId}
                       staffMemberId={entry.id ?? ""}
@@ -988,8 +987,8 @@ function StaffLeavePanel({
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-2 text-sm font-medium">
-            <CalendarOff aria-hidden className="size-4" />
+          <h3 className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <CalendarOff aria-hidden className="size-4 text-muted-foreground" />
             İzin / müsait değil
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -1011,7 +1010,7 @@ function StaffLeavePanel({
 
       {showForm ? (
         <form
-          className="space-y-4 rounded-md border bg-background p-4"
+          className="space-y-4 rounded-xl border border-border bg-card p-4"
           onSubmit={submit}
         >
           <div className="grid gap-4 sm:grid-cols-2">
@@ -1072,8 +1071,8 @@ function StaffLeavePanel({
 
       {status === "loading" ? (
         <div className="space-y-2">
-          <Skeleton className="h-12 w-full rounded-md" />
-          <Skeleton className="h-12 w-full rounded-md" />
+          <Skeleton className="h-12 w-full rounded-lg" />
+          <Skeleton className="h-12 w-full rounded-lg" />
         </div>
       ) : status === "error" ? (
         <p className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
@@ -1081,18 +1080,18 @@ function StaffLeavePanel({
           İzinler yüklenemedi. Sayfayı yenileyip tekrar dene.
         </p>
       ) : items.length === 0 ? (
-        <p className="rounded-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">
           Bu personelin girilmiş bir izni yok.
         </p>
       ) : (
         <ul className="space-y-2">
           {items.map((item) => (
             <li
-              className="flex flex-col gap-3 rounded-md border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+              className="flex min-h-11 flex-col gap-3 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
               key={item.id}
             >
               <div className="min-w-0">
-                <p className="text-sm font-medium">
+                <p className="text-sm font-medium text-foreground">
                   {formatBranchDateTime(item.startUtc ?? "", branchTimeZoneId)}
                   {" – "}
                   {formatBranchDateTime(item.endUtc ?? "", branchTimeZoneId)}

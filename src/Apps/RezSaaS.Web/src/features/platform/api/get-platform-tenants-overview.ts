@@ -11,12 +11,18 @@ export type PlatformTenantFilters = {
   search?: string;
   status?: string;
   tenantId?: string;
+  page?: number;
 };
+
+const TENANTS_PAGE_SIZE = 20;
 
 export type PlatformTenantsOverview = {
   filters: PlatformTenantFilters;
   selectedTenant: PlatformTenantDetail | null;
   tenants: PlatformTenantListItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
 };
 
 export type PlatformTenantsOverviewState =
@@ -45,7 +51,8 @@ export async function getPlatformTenantsOverview(
         query: {
           search: normalizedFilters.search,
           status: normalizedFilters.status,
-          take: 50
+          page: normalizedFilters.page ?? 1,
+          pageSize: TENANTS_PAGE_SIZE
         }
       }
     });
@@ -81,6 +88,9 @@ export async function getPlatformTenantsOverview(
     }
 
     const tenants = tenantListResult.data?.tenants ?? [];
+    const totalCount = tenantListResult.data?.totalCount ?? tenants.length;
+    const page = tenantListResult.data?.page ?? 1;
+    const pageSize = tenantListResult.data?.pageSize ?? TENANTS_PAGE_SIZE;
     const selectedTenantId = normalizedFilters.tenantId;
     let selectedTenant: PlatformTenantDetail | null = null;
 
@@ -129,7 +139,10 @@ export async function getPlatformTenantsOverview(
       overview: {
         filters: normalizedFilters,
         selectedTenant,
-        tenants
+        tenants,
+        totalCount,
+        page,
+        pageSize
       }
     };
   } catch {
@@ -146,11 +159,16 @@ const guidPattern =
 
 function normalizeFilters(filters: PlatformTenantFilters): PlatformTenantFilters {
   const status = normalizeFilter(filters.status);
+  const page =
+    typeof filters.page === "number" && Number.isFinite(filters.page) && filters.page > 1
+      ? Math.floor(filters.page)
+      : undefined;
 
   return {
     search: normalizeFilter(filters.search),
     status: status && allowedTenantStatuses.has(status) ? status : undefined,
-    tenantId: normalizeGuidFilter(filters.tenantId)
+    tenantId: normalizeGuidFilter(filters.tenantId),
+    page
   };
 }
 

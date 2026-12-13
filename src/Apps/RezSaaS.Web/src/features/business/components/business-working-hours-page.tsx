@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
   SelectContent,
@@ -26,6 +27,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/shared/lib/cn";
+import { EmptyState } from "@/shared/ui/empty-state";
 
 /**
  * CALISMA SAATLERI (Serit E) -- SUBE seviyesinde, personel bazli DEGIL (Tuzak 5).
@@ -236,19 +238,30 @@ export function BusinessWorkingHoursPage({
     }
   }
 
+  const canSave = status === "ready";
+
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Çalışma saatleri</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Şubenin haftalık açık/kapalı saatlerini belirle. Randevu slotları bu saatlere
-          göre hesaplanır. Saatler şube geneline uygulanır — personel bazlı değildir.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="İşletme paneli"
+        title="Çalışma saatleri"
+        description="Şubenin haftalık açık/kapalı saatlerini belirle. Randevu slotları bu saatlere göre hesaplanır. Saatler şube geneline uygulanır — personel bazlı değildir."
+        actions={
+          canSave ? (
+            <Button
+              className="min-h-11"
+              disabled={saving || dirtyKeys.length === 0 || hasInvalid}
+              onClick={handleSave}
+            >
+              {saving ? "Kaydediliyor…" : "Değişiklikleri kaydet"}
+            </Button>
+          ) : undefined
+        }
+      />
 
-      {/* SUBE SECICI -- birden fazla sube varsa. Tek subede otomatik secili. */}
+      {/* SUBE SECICI seridi -- birden fazla sube varsa. Tek subede otomatik secili. */}
       {branches.length > 1 ? (
-        <div className="flex flex-col gap-2 sm:max-w-sm">
+        <div className="flex flex-col gap-1.5 sm:max-w-sm">
           <Label htmlFor="sube-secici">Şube</Label>
           <Select onValueChange={setSelectedBranchId} value={selectedBranchId}>
             <SelectTrigger className="min-h-11" id="sube-secici">
@@ -273,11 +286,23 @@ export function BusinessWorkingHoursPage({
       ) : null}
 
       {branches.length === 0 ? (
-        <NoBranch />
+        <Card className="rounded-xl border-border bg-card">
+          <CardContent className="p-5 sm:p-6">
+            <EmptyState
+              icon={<Clock aria-hidden className="size-6" />}
+              title="Önce bir şube ekle"
+              description="Çalışma saatleri her zaman bir şubeye bağlıdır. Saat girmeden önce en az bir şube tanımlaman gerekiyor."
+            />
+          </CardContent>
+        </Card>
       ) : !selectedBranchId ? (
-        <Card>
-          <CardContent className="py-14 text-center text-sm text-muted-foreground">
-            Saatleri görmek için yukarıdan bir şube seç.
+        <Card className="rounded-xl border-border bg-card">
+          <CardContent className="p-5 sm:p-6">
+            <EmptyState
+              icon={<Clock aria-hidden className="size-6" />}
+              title="Bir şube seç"
+              description="Haftalık saatleri görmek ve düzenlemek için yukarıdan bir şube seç."
+            />
           </CardContent>
         </Card>
       ) : status === "loading" || status === "idle" ? (
@@ -287,16 +312,17 @@ export function BusinessWorkingHoursPage({
           ))}
         </div>
       ) : status === "error" ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-2 py-14 text-center">
-            <TriangleAlert aria-hidden className="size-6 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">
-              Çalışma saatleri yüklenemedi. Sayfayı yenileyip tekrar dene.
-            </p>
+        <Card className="rounded-xl border-border bg-card">
+          <CardContent className="p-5 sm:p-6">
+            <EmptyState
+              icon={<TriangleAlert aria-hidden className="size-6" />}
+              title="Saatler yüklenemedi"
+              description="Çalışma saatleri getirilemedi. Sayfayı yenileyip tekrar dene."
+            />
           </CardContent>
         </Card>
       ) : (
-        <>
+        <div className="space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <Button
               className="min-h-11 sm:w-auto"
@@ -314,8 +340,8 @@ export function BusinessWorkingHoursPage({
             ) : null}
           </div>
 
-          <Card className="overflow-hidden">
-            <CardContent className="divide-y p-0">
+          <Card className="overflow-hidden rounded-xl border-border bg-card">
+            <CardContent className="divide-y divide-border p-0">
               {WEEK_DAYS.map((day) => (
                 <DayRow
                   day={draft[day.key]}
@@ -327,17 +353,7 @@ export function BusinessWorkingHoursPage({
               ))}
             </CardContent>
           </Card>
-
-          <div className="flex justify-end">
-            <Button
-              className="min-h-11"
-              disabled={saving || dirtyKeys.length === 0 || hasInvalid}
-              onClick={handleSave}
-            >
-              {saving ? "Kaydediliyor…" : "Değişiklikleri kaydet"}
-            </Button>
-          </div>
-        </>
+        </div>
       )}
     </div>
   );
@@ -361,9 +377,9 @@ function DayRow({
   const switchId = `acik-${label}`;
 
   return (
-    <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-4 p-4 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:px-6">
       <div className="flex items-center justify-between gap-3 sm:w-48 sm:shrink-0">
-        <span className="font-medium">{label}</span>
+        <span className="text-sm font-medium text-foreground">{label}</span>
         <label className="flex min-h-11 items-center gap-2" htmlFor={switchId}>
           <Switch
             checked={!day.isClosed}
@@ -420,28 +436,5 @@ function DayRow({
         </div>
       )}
     </div>
-  );
-}
-
-/* ---------------------------------------------------------------------------
-   SUBE YOK DURUMU
-   --------------------------------------------------------------------------- */
-
-function NoBranch() {
-  return (
-    <Card>
-      <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
-        <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-          <Clock aria-hidden className="size-6 text-muted-foreground" />
-        </div>
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Önce bir şube ekle</h2>
-          <p className="mx-auto max-w-sm text-sm text-muted-foreground">
-            Çalışma saatleri her zaman bir şubeye bağlıdır. Saat girmeden önce en az
-            bir şube tanımlaman gerekiyor.
-          </p>
-        </div>
-      </CardContent>
-    </Card>
   );
 }

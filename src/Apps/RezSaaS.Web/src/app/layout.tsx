@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Fraunces, Inter, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
@@ -22,6 +22,17 @@ const jakarta = Plus_Jakarta_Sans({
   variable: "--rs-font-display-src"
 });
 
+// Editorial Lux: Fraunces = optik boyutlu editorial serif. SADECE ana sayfa (koz)
+// basliklari icin (font-serif utility). Degisken font -> weight verilmez; italic
+// aksi editorial vurgu kelimeler icin yuklenir. next/font ile self-host (harici
+// Google Fonts @import'u YASAK -- render-blocking + KVKK; sozlesme testi de assert eder).
+const fraunces = Fraunces({
+  display: "swap",
+  style: ["normal", "italic"],
+  subsets: ["latin", "latin-ext"],
+  variable: "--rs-font-serif-src"
+});
+
 export const metadata: Metadata = {
   description:
     "RezSaaS; salon, spa, klinik ve stüdyo ekipleri için onaylı rezervasyon ve operasyon platformu.",
@@ -33,7 +44,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html className={`${inter.variable} ${jakarta.variable}`} lang="tr" suppressHydrationWarning>
+    <html
+      className={`${inter.variable} ${jakarta.variable} ${fraunces.variable}`}
+      data-scroll-behavior="smooth"
+      lang="tr"
+      suppressHydrationWarning
+    >
       <body>
         {children}
         <Toaster />

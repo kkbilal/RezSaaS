@@ -47,13 +47,10 @@ export function CustomerShell({
             className="flex items-center gap-2"
             href={routes.public.home}
           >
-            <span className="rs-gradient-bg flex h-8 w-8 items-center justify-center rounded-xl shadow-lg shadow-[rgba(99,102,241,0.3)]">
-              <span className="text-xs font-bold text-white">R</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary font-serif text-sm text-primary-foreground">
+              R
             </span>
-            <span
-              className="text-lg font-bold tracking-tight text-[var(--rs-ink)]"
-              style={{ fontFamily: "var(--rs-font-display)" }}
-            >
+            <span className="font-serif text-lg tracking-tight text-[var(--rs-ink)]">
               RezSaaS
             </span>
           </Link>

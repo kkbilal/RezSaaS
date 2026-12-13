@@ -86,7 +86,8 @@ function PanelShellInner({
       <div className="mx-auto flex w-full max-w-7xl gap-0 lg:gap-6 lg:px-6 lg:py-6">
         <aside
           className={cn(
-            "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--rs-border)] bg-[var(--rs-surface)]/80 backdrop-blur-xl transition-[width] duration-300 lg:flex",
+            // Rafine: cam/blur birakildi -> duz yuzey (docs/29). Marka ipligi serif wordmark.
+            "sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border bg-sidebar transition-[width] duration-300 lg:flex",
             collapsed ? "w-16" : "w-60"
           )}
         >
@@ -95,14 +96,11 @@ function PanelShellInner({
               href={routes.public.home}
               className="flex items-center gap-2"
             >
-              <span className="rs-gradient-bg flex h-8 w-8 items-center justify-center rounded-xl shadow-lg shadow-[rgba(99,102,241,0.3)]">
-                <span className="text-xs font-bold text-white">R</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary font-serif text-sm text-primary-foreground">
+                R
               </span>
               {!collapsed ? (
-                <span
-                  className="text-base font-bold tracking-tight text-[var(--rs-ink)]"
-                  style={{ fontFamily: "var(--rs-font-display)" }}
-                >
+                <span className="font-serif text-lg tracking-tight text-foreground">
                   RezSaaS
                 </span>
               ) : null}

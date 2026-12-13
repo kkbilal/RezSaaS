@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,8 +11,9 @@ import type {
 } from "@/features/customer/api/get-abuse-overview";
 import { apiClient } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
-import { Card, CardDescription, CardTitle } from "@/shared/ui/card";
+import { EmptyState } from "@/shared/ui/empty-state";
 import { StatusBadge } from "@/shared/ui/status-badge";
+import { PageHeader } from "@/components/ui/page-header";
 
 type AppealTargetType = "UserStrike" | "UserSanction" | "AccountClosureCase";
 
@@ -117,67 +118,56 @@ export function CustomerAbusePage({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="mx-auto max-w-7xl space-y-8">
-        <section className="fade-up rounded-[2.5rem] border border-[var(--rs-border)] bg-[var(--rs-glass)] p-6 shadow-[var(--rs-shadow-card)] backdrop-blur-xl sm:p-8">
-          <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-4xl space-y-5">
-              <h1 className="text-5xl font-semibold tracking-[-0.07em] text-[var(--rs-ink)] sm:text-7xl">
-                İtirazlarım ve güvenlik durumum.
-              </h1>
-              <p className="max-w-2xl text-lg leading-8 text-[var(--rs-muted-strong)]">
-                Yalnızca kendi uyarı, aktif yaptırım veya hesap kapatma
-                kayıtlarına itiraz açabilirsin. İç inceleme nedeni, admin kimliği
-                veya gizli abuse detayı bu müşteri yüzeyinde gösterilmez.
-              </p>
-            </div>
+    <div className="mx-auto w-full max-w-6xl space-y-8">
+      <PageHeader
+        eyebrow="Hesabım"
+        title="İtirazlar ve güvenlik durumu"
+        description="Yalnızca kendi uyarı, aktif yaptırım veya hesap kapatma kayıtlarına itiraz açabilirsin. İç inceleme nedeni, admin kimliği veya gizli abuse detayı bu yüzeyde gösterilmez."
+      />
 
-            <div className="grid min-w-72 grid-cols-3 gap-3">
-              <MetricCard label="Aktif yaptırım" value={activeSanctionCount} />
-              <MetricCard label="Aktif uyarı" value={activeStrikeCount} />
-              <MetricCard label="Açık itiraz" value={pendingAppealCount} />
-            </div>
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <MetricCard label="Aktif yaptırım" value={activeSanctionCount} />
+        <MetricCard label="Aktif uyarı" value={activeStrikeCount} />
+        <MetricCard label="Açık itiraz" value={pendingAppealCount} />
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+        <section className="space-y-4">
+          <div className="space-y-1.5">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              İtiraz açılabilir kayıtlar
+            </h2>
+            <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+              Uygunluk nihai olarak backend tarafından kontrol edilir; süre dolmuş
+              veya uygun olmayan hedefler güvenli hata döndürür.
+            </p>
           </div>
+
+          {targets.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border bg-card">
+              <EmptyState
+                title="Şu anda itiraz açılabilir kayıt yok"
+                description="Aktif yaptırım, geçerli uyarı veya uygun hesap kapatma vakası oluşursa burada görünür."
+              />
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              {targets.map((target) => (
+                <AppealTargetCard
+                  key={`${target.targetType}-${target.targetId}`}
+                  onAppeal={() => openAppeal(target)}
+                  target={target}
+                />
+              ))}
+            </div>
+          )}
         </section>
 
-        <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
-          <section className="space-y-6">
-            <Card className="p-5">
-              <CardTitle>İtiraz açılabilir kayıtlar</CardTitle>
-              <CardDescription>
-                Uygunluk nihai olarak backend tarafından kontrol edilir; süre
-                dolmuş veya uygun olmayan hedefler güvenli hata döndürür.
-              </CardDescription>
-            </Card>
-
-            {targets.length === 0 ? (
-              <Card className="border-dashed bg-[var(--rs-glass)] p-10 text-center shadow-none">
-                <CardTitle>Şu anda itiraz açılabilir kayıt yok</CardTitle>
-                <CardDescription className="mx-auto mt-2 max-w-lg">
-                  Aktif yaptırım, geçerli uyarı veya uygun hesap kapatma vakası
-                  oluşursa burada görünür.
-                </CardDescription>
-              </Card>
-            ) : (
-              <div className="grid gap-4">
-                {targets.map((target, index) => (
-                  <AppealTargetCard
-                    index={index}
-                    key={`${target.targetType}-${target.targetId}`}
-                    onAppeal={() => openAppeal(target)}
-                    target={target}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-
-          <aside className="space-y-6">
-            <SafeScopeCard />
-            <AppealHistoryCard appeals={appeals} />
-            <ClosureCasesCard closureCases={closureCases} />
-          </aside>
-        </div>
+        <aside className="space-y-6">
+          <SafeScopeCard />
+          <AppealHistoryCard appeals={appeals} />
+          <ClosureCasesCard closureCases={closureCases} />
+        </aside>
       </div>
 
       {draft ? (
@@ -200,7 +190,7 @@ export function CustomerAbusePage({
       ) : null}
 
       {toast ? (
-        <div className="fixed bottom-5 left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-5 py-3 text-sm text-[var(--rs-ink)] shadow-[var(--rs-shadow-card)]">
+        <div className="fixed bottom-5 left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 rounded-full border border-border bg-card px-5 py-3 text-sm text-foreground shadow-xs">
           {toast}
         </div>
       ) : null}
@@ -210,51 +200,49 @@ export function CustomerAbusePage({
 
 function MetricCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-[1.5rem] bg-[var(--rs-accent)] p-4 text-white shadow-[var(--rs-shadow-card)]">
-      <p className="text-[0.65rem] uppercase tracking-[0.18em] text-white/50">
+    <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
+      <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-5 text-4xl font-semibold tracking-[-0.07em]">{value}</p>
+      <p className="mt-3 font-serif text-4xl font-normal tracking-tight text-foreground">
+        {value}
+      </p>
     </div>
   );
 }
 
 function AppealTargetCard({
-  index,
   onAppeal,
   target
 }: {
-  index: number;
   onAppeal: () => void;
   target: AppealTarget;
 }) {
   return (
-    <article
-      className="fade-up rounded-[2rem] border border-[var(--rs-border)] bg-[var(--rs-glass)] p-5 shadow-[var(--rs-shadow-soft)] backdrop-blur-xl"
-      style={{ animationDelay: `${index * 45}ms` }}
-    >
+    <article className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
       <div className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-start">
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-full bg-[var(--rs-neutral-soft)] px-3 py-1 text-xs font-medium text-[var(--rs-muted)]">
+        <div className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
               {getTargetTypeCopy(target.targetType)}
             </span>
             {target.existingAppeal ? (
               <StatusBadge status={target.existingAppeal.status ?? "PendingReview"} />
             ) : null}
           </div>
-          <h2 className="text-2xl font-semibold tracking-[-0.05em] text-[var(--rs-ink)]">
+          <h3 className="text-lg font-semibold tracking-tight text-foreground">
             {target.title}
-          </h2>
-          <p className="text-sm leading-6 text-[var(--rs-muted)]">
+          </h3>
+          <p className="text-sm leading-6 text-muted-foreground">
             {target.description}
           </p>
-          <p className="font-mono text-xs text-[var(--rs-muted)]">
+          <p className="font-mono text-xs text-muted-foreground">
             Kayıt: {shortGuid(target.targetId)}
           </p>
         </div>
 
         <Button
+          className="min-h-11 lg:w-auto"
           disabled={Boolean(target.existingAppeal)}
           onClick={onAppeal}
           type="button"
@@ -269,58 +257,62 @@ function AppealTargetCard({
 
 function SafeScopeCard() {
   return (
-    <Card className="p-6">
-      <CardTitle>Güvenli kapsam</CardTitle>
-      <CardDescription className="mt-2">
-        Bu ekran yalnızca sana ait customer kayıtlarını gösterir. İşletme
-        yetkilisi veya platform iç notu burada paylaşılmaz.
-      </CardDescription>
-      <div className="mt-5 space-y-3 text-sm leading-6 text-[var(--rs-muted)]">
-        <p className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4">
+    <section className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+      <h2 className="text-base font-semibold tracking-tight text-foreground">
+        Güvenli kapsam
+      </h2>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">
+        Bu ekran yalnızca sana ait customer kayıtlarını gösterir. İşletme yetkilisi
+        veya platform iç notu burada paylaşılmaz.
+      </p>
+      <div className="mt-4 space-y-3">
+        <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm leading-6 text-muted-foreground">
           Açık itiraz limiti ve itiraz penceresi backend tarafından korunur.
         </p>
-        <p className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4">
+        <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm leading-6 text-muted-foreground">
           Kabul edilen itiraz ilgili strike, yaptırım veya closure case kaydını
           güvenli workflow içinde düzeltir.
         </p>
       </div>
-    </Card>
+    </section>
   );
 }
 
 function AppealHistoryCard({ appeals }: { appeals: CustomerAbuseAppeal[] }) {
   return (
-    <Card className="p-6">
-      <CardTitle>İtiraz geçmişi</CardTitle>
-      <CardDescription className="mt-2">
+    <section className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+      <h2 className="text-base font-semibold tracking-tight text-foreground">
+        İtiraz geçmişi
+      </h2>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">
         İnceleme sonucu varsa yalnızca güvenli durum bilgisi gösterilir.
-      </CardDescription>
+      </p>
 
-      <div className="mt-5 space-y-3">
+      <div className="mt-4 space-y-3">
         {appeals.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-[var(--rs-border)] bg-[var(--rs-glass)] p-4 text-sm text-[var(--rs-muted)]">
+          <p className="rounded-lg border border-dashed border-border bg-muted/40 p-3 text-sm text-muted-foreground">
             Henüz itiraz kaydı yok.
           </p>
         ) : (
           appeals.map((appeal) => (
             <div
-              className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 text-sm"
+              className="rounded-lg border border-border bg-background p-3 text-sm"
               key={appeal.appealId ?? `${appeal.targetType}-${appeal.targetId}`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <StatusBadge status={appeal.status ?? "PendingReview"} />
-                <span className="font-mono text-xs text-[var(--rs-muted)]">
+                <span className="font-mono text-xs text-muted-foreground">
                   {shortGuid(appeal.appealId)}
                 </span>
               </div>
-              <p className="mt-3 font-medium text-[var(--rs-ink)]">
+              <p className="mt-3 font-medium text-foreground">
                 {getTargetTypeCopy(appeal.targetType)}
               </p>
-              <p className="mt-1 text-xs text-[var(--rs-muted)]">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Oluşturma: {formatUtcDateTime(appeal.createdAtUtc)}
               </p>
               {appeal.reviewedAtUtc ? (
-                <p className="mt-1 text-xs text-[var(--rs-muted)]">
+                <p className="mt-1 text-xs text-muted-foreground">
                   İnceleme: {formatUtcDateTime(appeal.reviewedAtUtc)}
                 </p>
               ) : null}
@@ -328,7 +320,7 @@ function AppealHistoryCard({ appeals }: { appeals: CustomerAbuseAppeal[] }) {
           ))
         )}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -342,28 +334,30 @@ function ClosureCasesCard({
   }
 
   return (
-    <Card className="p-6">
-      <CardTitle>Hesap kapatma bildirimleri</CardTitle>
-      <CardDescription className="mt-2">
+    <section className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
+      <h2 className="text-base font-semibold tracking-tight text-foreground">
+        Hesap kapatma bildirimleri
+      </h2>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">
         Bu bölüm yalnızca müşteriye gösterilebilir güvenli notice metnini taşır.
-      </CardDescription>
-      <div className="mt-5 space-y-3">
+      </p>
+      <div className="mt-4 space-y-3">
         {closureCases.map((closureCase) => (
           <div
-            className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 text-sm"
+            className="rounded-lg border border-border bg-background p-3 text-sm"
             key={closureCase.closureCaseId}
           >
             <StatusBadge status={closureCase.status ?? "Unknown"} />
-            <p className="mt-3 leading-6 text-[var(--rs-muted-strong)]">
+            <p className="mt-3 leading-6 text-muted-foreground">
               {closureCase.customerNotice ?? "Müşteri notice metni bekleniyor."}
             </p>
-            <p className="mt-2 text-xs text-[var(--rs-muted)]">
+            <p className="mt-2 text-xs text-muted-foreground">
               Öneri: {formatUtcDateTime(closureCase.proposedAtUtc)}
             </p>
           </div>
         ))}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -382,36 +376,53 @@ function AppealDialog({
 }) {
   return (
     <div className="fixed inset-0 z-40 grid place-items-center bg-black/70 p-4 backdrop-blur-sm">
-      <section className="fade-up w-full max-w-2xl rounded-[2rem] border border-[var(--rs-border)] bg-[var(--rs-surface)] p-6 shadow-[var(--rs-shadow-card)]">
-        <div className="space-y-4">
-          <span className="rounded-full bg-[var(--rs-accent-soft)] px-3 py-1 text-xs font-medium text-[var(--rs-accent-strong)]">
+      <section className="w-full max-w-2xl rounded-xl border border-border bg-card p-6 shadow-xs">
+        <div className="space-y-3">
+          <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
             {getTargetTypeCopy(draft.target.targetType)}
           </span>
-          <h2 className="text-3xl font-semibold tracking-[-0.06em] text-[var(--rs-ink)]">
+          <h2 className="font-serif text-2xl font-normal tracking-tight text-foreground">
             İtiraz açıklaması
           </h2>
-          <p className="text-sm leading-7 text-[var(--rs-muted)]">
+          <p className="text-sm leading-6 text-muted-foreground">
             {draft.target.title}. Kişisel iletişim bilgisi, şifre, ödeme bilgisi
             veya gereksiz hassas detay paylaşma.
           </p>
         </div>
 
-        <label className="mt-6 block text-sm font-medium text-[var(--rs-ink)]">
-          Açıklama
+        <div className="mt-6 space-y-2">
+          <label
+            className="block text-sm font-medium text-foreground"
+            htmlFor="appeal-statement"
+          >
+            Açıklama
+          </label>
           <textarea
-            className="mt-3 min-h-40 w-full resize-y rounded-[1.25rem] border border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3 text-sm leading-6 text-[var(--rs-ink)] shadow-[var(--rs-shadow-soft)] outline-none transition focus:border-[var(--rs-accent)] focus:ring-4 focus:ring-[rgba(99_102_241_/_0.18)]"
+            className="min-h-40 w-full resize-y rounded-lg border border-border bg-background px-3 py-2.5 text-sm leading-6 text-foreground outline-none transition focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
+            id="appeal-statement"
             maxLength={1000}
             onChange={(event) => onStatementChange(event.target.value)}
             placeholder="Bu kararın neden tekrar incelenmesi gerektiğini kısa ve net anlat."
             value={draft.statement}
           />
-        </label>
+        </div>
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
-          <Button disabled={isSubmitting} onClick={onCancel} type="button" variant="secondary">
+          <Button
+            className="min-h-11"
+            disabled={isSubmitting}
+            onClick={onCancel}
+            type="button"
+            variant="secondary"
+          >
             Geri dön
           </Button>
-          <Button disabled={isSubmitting} onClick={onSubmit} type="button">
+          <Button
+            className="min-h-11"
+            disabled={isSubmitting}
+            onClick={onSubmit}
+            type="button"
+          >
             {isSubmitting ? "Gönderiliyor" : "İtirazı gönder"}
           </Button>
         </div>

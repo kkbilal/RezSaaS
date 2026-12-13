@@ -34,6 +34,7 @@ import {
   DialogTitle
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
   SelectContent,
@@ -50,6 +51,8 @@ import {
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
+import { EmptyState } from "@/shared/ui/empty-state";
+import { StatusBadge } from "@/shared/ui/status-badge";
 import { cn } from "@/shared/lib/cn";
 import { formatBranchDateTime } from "@/shared/lib/date-time";
 import {
@@ -157,29 +160,6 @@ const abuseReportReasonOptions: Array<{
     value: "Other"
   }
 ];
-
-/** Durum -> salon sahibinin dilinde etiket. Renk TEK sinyal olmaz; metin her zaman yazilir. */
-const statusCopy: Record<string, string> = {
-  Approved: "Onaylandı",
-  CancelledByCustomer: "Müşteri iptal etti",
-  Declined: "Reddedildi",
-  Expired: "Süresi doldu",
-  PendingApproval: "Onay bekliyor",
-  Superseded: "Başka talep seçildi"
-};
-
-const statusStyles: Record<string, string> = {
-  Approved:
-    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300",
-  CancelledByCustomer:
-    "border-border bg-muted text-muted-foreground",
-  Declined:
-    "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-300",
-  Expired: "border-border bg-muted text-muted-foreground",
-  PendingApproval:
-    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300",
-  Superseded: "border-border bg-muted text-muted-foreground"
-};
 
 type BusinessRequestInboxPageProps = {
   inbox: BusinessAppointmentInboxState;
@@ -511,15 +491,23 @@ export function BusinessRequestInboxPage({
 
   return (
     <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-          Talep kutusu
-        </h1>
-        <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-          Müşterilerin gönderdiği randevu talepleri burada birikir. Onayladığın
-          talep randevuya dönüşür; reddettiğin talep müşteriye kapanır.
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="İşletme paneli · Onay kuyruğu"
+        title="Talepler"
+        description="Müşterilerin gönderdiği randevu talepleri burada birikir. Onayladığın talep randevuya dönüşür; reddettiğin talep müşteriye kapanır."
+        actions={
+          pendingCount > 0 ? (
+            <div className="flex items-baseline gap-2 rounded-xl border border-border bg-card px-4 py-2">
+              <span className="font-serif text-2xl leading-none text-foreground">
+                {pendingCount}
+              </span>
+              <span className="text-sm text-muted-foreground">
+                talep kararını bekliyor
+              </span>
+            </div>
+          ) : undefined
+        }
+      />
 
       <SlotMechanicCard pendingCount={pendingCount} />
 
@@ -894,14 +882,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 function RequestStatusBadge({ status }: { status: string }) {
-  return (
-    <Badge
-      className={cn("border", statusStyles[status] ?? "border-border bg-muted text-muted-foreground")}
-      variant="outline"
-    >
-      {statusCopy[status] ?? status}
-    </Badge>
-  );
+  return <StatusBadge status={status} />;
 }
 
 /** Geri sayim DEKORATIF DEGIL: 24 saat dolunca backend talebi gercekten Expire ediyor. */
@@ -924,18 +905,16 @@ function TtlBadge({ status }: { status: RequestTtlStatus }) {
 
 function EmptyInbox({ hasFilter }: { hasFilter: boolean }) {
   return (
-    <Card className="border-dashed">
-      <CardHeader className="items-center text-center">
-        <CardTitle className="text-base">
-          {hasFilter ? "Bu filtrede talep yok" : "Bekleyen talep yok"}
-        </CardTitle>
-        <CardDescription className="mx-auto max-w-md leading-6">
-          {hasFilter
+    <div className="rounded-xl border border-dashed border-border bg-card">
+      <EmptyState
+        title={hasFilter ? "Bu filtrede talep yok" : "Bekleyen talep yok"}
+        description={
+          hasFilter
             ? "Aramayı veya durum filtresini değiştirerek diğer talepleri inceleyebilirsin."
-            : "Müşterilerden yeni randevu talebi geldiğinde burada görünür ve kararını bekler."}
-        </CardDescription>
-      </CardHeader>
-    </Card>
+            : "Müşterilerden yeni randevu talebi geldiğinde burada görünür ve kararını bekler."
+        }
+      />
+    </div>
   );
 }
 

@@ -37,7 +37,9 @@ export async function getBusinessAppointments(
     ).GET("/api/business/appointments", {
       params: {
         query: {
-          take
+          // Randevular sayfasi client-side sekmelerle filtreleyen bir CALISMA KUMESI; buyuk bir
+          // sayfa cekilir (backend offset-paged, working-set korunur).
+          pageSize: take
         }
       }
     });
