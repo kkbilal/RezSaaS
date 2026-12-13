@@ -35,15 +35,19 @@ Bootstrap token'i ve SHA256'si (script'in varsayilani):
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"
-$env:ASPNETCORE_URLS = "http://localhost:5299"
 $env:Identity__Bootstrap__PlatformAdminBootstrapTokenSha256 = "35284c677780ce63893f7a60415777802ffc5c66ffcc0ee90a021fa03c3d91fd"
 
 # TEST ORTAMI KOLAYLIGI -- asagidaki "E-posta dogrulama tuzagi" basligini oku
 $env:Identity__RequireConfirmedEmail = "false"
 $env:Identity__DeliveryMode          = "DevelopmentSink"
 
-dotnet run --project src/Apps/RezSaaS.Api
+# --no-launch-profile + --urls: launchSettings.json'daki 5252 profili istenen portu ezmesin.
+dotnet run --no-launch-profile --urls http://localhost:5299 --project src/Apps/RezSaaS.Api
 ```
+
+> Not: `ASPNETCORE_URLS` tek basina yetmez; `dotnet run` varsayilan olarak launch profile'i
+> (`http://localhost:5252`) uygular. Paralel kosularda port carpismasini onlemek icin
+> `--no-launch-profile` ve `--urls` birlikte kullanilir.
 
 PostgreSQL kosuyor olmali (`docker compose up -d postgres`) ve `.env` dolu olmali.
 
