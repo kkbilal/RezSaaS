@@ -53,7 +53,7 @@ public sealed class ResourceManagementService
 
         string trimmedName = displayName?.Trim() ?? string.Empty;
 
-        if (trimmedName.Length < 2 || trimmedName.Length > 160)
+        if (branchId == Guid.Empty || trimmedName.Length < 2 || trimmedName.Length > 160)
             return ResourceManagementResult.Failure(InvalidRequest);
 
         bool resourceTypeExists = await dbContext.ResourceTypes
@@ -76,7 +76,7 @@ public sealed class ResourceManagementService
         return ResourceManagementResult.Success(ToView(resource));
     }
 
-    public async Task<ResourceManagementResult> RenameAsync(Guid actorUserAccountId, Guid resourceId, string displayName, CancellationToken cancellationToken = default)
+    public async Task<ResourceManagementResult> RenameAsync(Guid actorUserAccountId, Guid branchId, Guid resourceId, string displayName, CancellationToken cancellationToken = default)
     {
         if (tenantContextAccessor.TenantId is not { } tenantId)
             return ResourceManagementResult.Failure(MissingTenantContext);
@@ -87,7 +87,9 @@ public sealed class ResourceManagementService
             return ResourceManagementResult.Failure(InvalidRequest);
 
         Resource? resource = await dbContext.Resources
-            .FirstOrDefaultAsync(entity => entity.Id == resourceId, cancellationToken);
+            .FirstOrDefaultAsync(
+                entity => entity.Id == resourceId && entity.BranchId == branchId,
+                cancellationToken);
 
         if (resource is null)
             return ResourceManagementResult.Failure(ResourceNotFound);
@@ -104,13 +106,15 @@ public sealed class ResourceManagementService
         return ResourceManagementResult.Success(ToView(resource));
     }
 
-    public async Task<ResourceManagementResult> MarkOutOfServiceAsync(Guid actorUserAccountId, Guid resourceId, CancellationToken cancellationToken = default)
+    public async Task<ResourceManagementResult> MarkOutOfServiceAsync(Guid actorUserAccountId, Guid branchId, Guid resourceId, CancellationToken cancellationToken = default)
     {
         if (tenantContextAccessor.TenantId is not { } tenantId)
             return ResourceManagementResult.Failure(MissingTenantContext);
 
         Resource? resource = await dbContext.Resources
-            .FirstOrDefaultAsync(entity => entity.Id == resourceId, cancellationToken);
+            .FirstOrDefaultAsync(
+                entity => entity.Id == resourceId && entity.BranchId == branchId,
+                cancellationToken);
 
         if (resource is null)
             return ResourceManagementResult.Failure(ResourceNotFound);
@@ -127,13 +131,15 @@ public sealed class ResourceManagementService
         return ResourceManagementResult.Success(ToView(resource));
     }
 
-    public async Task<ResourceManagementResult> RestoreAsync(Guid actorUserAccountId, Guid resourceId, CancellationToken cancellationToken = default)
+    public async Task<ResourceManagementResult> RestoreAsync(Guid actorUserAccountId, Guid branchId, Guid resourceId, CancellationToken cancellationToken = default)
     {
         if (tenantContextAccessor.TenantId is not { } tenantId)
             return ResourceManagementResult.Failure(MissingTenantContext);
 
         Resource? resource = await dbContext.Resources
-            .FirstOrDefaultAsync(entity => entity.Id == resourceId, cancellationToken);
+            .FirstOrDefaultAsync(
+                entity => entity.Id == resourceId && entity.BranchId == branchId,
+                cancellationToken);
 
         if (resource is null)
             return ResourceManagementResult.Failure(ResourceNotFound);

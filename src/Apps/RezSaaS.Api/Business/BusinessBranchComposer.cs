@@ -131,10 +131,10 @@ public sealed class BusinessBranchComposer
             new UpdateBranchCommand(
                 userAccountId,
                 branchId,
-                request.DisplayName ?? string.Empty,
-                request.City ?? string.Empty,
-                request.District ?? string.Empty,
-                request.AddressLine ?? string.Empty),
+                request.DisplayName,
+                request.City,
+                request.District,
+                request.AddressLine),
             cancellationToken);
 
         return ToResult(result);

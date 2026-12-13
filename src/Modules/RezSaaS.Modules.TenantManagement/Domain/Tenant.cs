@@ -1,3 +1,5 @@
+using RezSaaS.BuildingBlocks.Text;
+
 namespace RezSaaS.Modules.TenantManagement.Domain;
 
 public sealed class Tenant
@@ -16,6 +18,11 @@ public sealed class Tenant
     {
         Id = id;
         Slug = NormalizeRequiredText(slug, nameof(slug));
+        if (!SlugRule.IsValid(Slug))
+        {
+            throw new ArgumentException("Slug must match the public slug rule.", nameof(slug));
+        }
+
         NormalizedSlug = Slug.ToUpperInvariant();
         DisplayName = NormalizeRequiredText(displayName, nameof(displayName));
         CreatedAtUtc = createdAtUtc;

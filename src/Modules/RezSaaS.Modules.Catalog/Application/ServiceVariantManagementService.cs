@@ -14,6 +14,9 @@ public sealed class ServiceVariantManagementService
     public const string VariantNotFound = "VARIANT_NOT_FOUND";
     public const string NameConflict = "VARIANT_NAME_CONFLICT";
 
+    // PriceAmount kolonu numeric(12,2): bu sinirin otesi DB'de 22003 -> HTTP 500 uretiyordu.
+    public const decimal MaxPriceAmount = 9_999_999_999.99m;
+
     private readonly IAuditLogRecorder auditLogRecorder;
     private readonly CatalogDbContext dbContext;
     private readonly ITenantContextAccessor tenantContextAccessor;
@@ -75,6 +78,7 @@ public sealed class ServiceVariantManagementService
         if (trimmedName.Length < 2 || trimmedName.Length > 160
             || command.DurationMinutes <= 0 || command.DurationMinutes > 1440
             || command.PriceAmount < 0
+            || command.PriceAmount > MaxPriceAmount
             // CreateAsync'te de WHITELIST: eskiden sadece "bos olmasin" deniyordu, yani
             // USD (ya da herhangi bir 3-karakter string) ile varyant yaratilabiliyordu ve
             // ayni isletmenin katalogu KARISIK PARA BIRIMINE dusuyordu.
@@ -124,6 +128,7 @@ public sealed class ServiceVariantManagementService
         if (trimmedName.Length < 2 || trimmedName.Length > 160
             || command.DurationMinutes <= 0 || command.DurationMinutes > 1440
             || command.PriceAmount < 0
+            || command.PriceAmount > MaxPriceAmount
             // Para birimi artik WHITELIST'e karsi dogrulaniyor (eskiden sadece "bos olmasin"
             // deniyordu -> katalog karisik para birimine dusebiliyordu).
             || !ServiceVariant.IsSupportedCurrency(command.CurrencyCode))

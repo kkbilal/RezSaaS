@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RezSaaS.BuildingBlocks.Text;
 using RezSaaS.Modules.TenantManagement.Domain;
 using RezSaaS.Modules.TenantManagement.Infrastructure.Persistence;
 
@@ -27,6 +28,7 @@ public sealed class CreateTenantWithOwnerService
         if (command.ActorUserAccountId == Guid.Empty
             || command.OwnerUserAccountId == Guid.Empty
             || string.IsNullOrWhiteSpace(command.Slug)
+            || !SlugRule.IsValid(command.Slug.Trim().ToLowerInvariant())
             || string.IsNullOrWhiteSpace(command.DisplayName))
         {
             return CreateTenantWithOwnerResult.Failure(InvalidRequest);
@@ -46,8 +48,9 @@ public sealed class CreateTenantWithOwnerService
 
         try
         {
+            // Slug kucuk harfe indirilir (public URL kurali: a-z, 0-9, tire).
             tenant = Tenant.Create(
-                command.Slug,
+                command.Slug.Trim().ToLowerInvariant(),
                 command.DisplayName,
                 now);
             tenant.AddMembership(

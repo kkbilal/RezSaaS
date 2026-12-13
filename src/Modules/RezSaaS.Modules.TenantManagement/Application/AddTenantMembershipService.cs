@@ -10,6 +10,13 @@ public sealed class AddTenantMembershipService
     private const string MembershipAlreadyExists = "TENANT_MEMBERSHIP_ALREADY_EXISTS";
     private const string TenantNotFound = "TENANT_NOT_FOUND";
 
+    /// <summary>
+    /// MVP (K1): platform admin yalnizca <see cref="TenantMembershipRole.BusinessOwner"/>
+    /// uyeligi ekleyebilir. BranchManager/Staff panelleri V2'dir; bu rollerle eklenen kullanici
+    /// 403 duvarlarina veya bos panele dusuyordu.
+    /// </summary>
+    public const string RoleNotSupported = "MEMBERSHIP_ROLE_NOT_SUPPORTED";
+
     private readonly TenantManagementDbContext dbContext;
     private readonly TimeProvider timeProvider;
 
@@ -30,6 +37,11 @@ public sealed class AddTenantMembershipService
             || command.UserAccountId == Guid.Empty)
         {
             return TenantMembershipCommandResult.Failure(InvalidRequest);
+        }
+
+        if (command.Role != TenantMembershipRole.BusinessOwner)
+        {
+            return TenantMembershipCommandResult.Failure(RoleNotSupported);
         }
 
         bool tenantExists = await dbContext.Tenants

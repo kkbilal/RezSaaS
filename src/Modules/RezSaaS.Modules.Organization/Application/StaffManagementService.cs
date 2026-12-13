@@ -104,9 +104,7 @@ public sealed class StaffManagementService
             command.BranchId,
             command.DisplayName,
             now,
-            command.UserAccountId.HasValue && command.UserAccountId.Value != Guid.Empty
-                ? command.UserAccountId
-                : null);
+            userAccountId: null);
 
         dbContext.StaffMembers.Add(staff);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -226,8 +224,12 @@ public sealed class StaffManagementService
 
     private static bool IsCreateValid(CreateStaffCommand command)
     {
+        // Personel MVP'de bir TAKVIM kaydidir; personel login'i (ve Identity dogrulamasi) yok.
+        // Rastgele/var olmayan bir userAccountId'nin baglanmasini onlemek icin null disi deger
+        // personel login'i gelene kadar reddedilir.
         return command.ActorUserAccountId != Guid.Empty
             && command.BranchId != Guid.Empty
+            && (command.UserAccountId is null || command.UserAccountId == Guid.Empty)
             && IsLength(command.DisplayName, minLength: 2, maxLength: 200);
     }
 

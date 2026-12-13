@@ -101,7 +101,7 @@ public sealed class ServiceManagementService
 
         await auditLogRecorder.RecordAsync(new AuditLogRecord(
             tenantId, command.ActorUserAccountId, "catalog.service.created",
-            $$"""{"tenantId":"{{tenantId}}","serviceId":"{{service.Id}}","name":"{{trimmedName}}"}""",
+            System.Text.Json.JsonSerializer.Serialize(new { tenantId, serviceId = service.Id, name = trimmedName }),
             now), cancellationToken);
 
         return ServiceManagementResult.Success(ToView(service));

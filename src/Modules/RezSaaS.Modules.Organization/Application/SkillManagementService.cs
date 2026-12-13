@@ -84,7 +84,7 @@ public sealed class SkillManagementService
                 tenantId,
                 command.ActorUserAccountId,
                 "organization.skill.created",
-                $$"""{"tenantId":"{{tenantId}}","skillId":"{{skill.Id}}","name":"{{trimmedName}}"}""",
+                System.Text.Json.JsonSerializer.Serialize(new { tenantId, skillId = skill.Id, name = trimmedName }),
                 now),
             cancellationToken);
 

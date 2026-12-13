@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using RezSaaS.BuildingBlocks.Tenancy;
+using RezSaaS.Modules.Organization.Application;
 using RezSaaS.Modules.Resources.Application;
 using RezSaaS.Modules.TenantManagement.Application;
 
@@ -10,21 +11,22 @@ public sealed class BusinessResourceComposer
 {
     private const string Forbidden = "BUSINESS_RESOURCE_FORBIDDEN";
     private const string Unauthorized = "BUSINESS_RESOURCE_UNAUTHORIZED";
+    private const string BranchNotFound = "BRANCH_NOT_FOUND";
 
     private readonly TenantBookingAuthorizationService authorizationService;
     private readonly ResourceManagementService resourceService;
-    private readonly ResourceOperationalBlockService blockService;
+    private readonly BranchManagementService branchService;
     private readonly ITenantContextAccessor tenantContextAccessor;
 
     public BusinessResourceComposer(
         TenantBookingAuthorizationService authorizationService,
         ResourceManagementService resourceService,
-        ResourceOperationalBlockService blockService,
+        BranchManagementService branchService,
         ITenantContextAccessor tenantContextAccessor)
     {
         this.authorizationService = authorizationService;
         this.resourceService = resourceService;
-        this.blockService = blockService;
+        this.branchService = branchService;
         this.tenantContextAccessor = tenantContextAccessor;
     }
 
@@ -41,6 +43,8 @@ public sealed class BusinessResourceComposer
             return BusinessResourceResult.Failure(BusinessResourceOutcome.Unauthorized, Unauthorized);
         if (!await CanManageAsync(user, ct))
             return BusinessResourceResult.Failure(BusinessResourceOutcome.Forbidden, Forbidden);
+        if (!await branchService.ExistsAsync(branchId, ct))
+            return BusinessResourceResult.Failure(BusinessResourceOutcome.NotFound, BranchNotFound);
 
         ResourceManagementResult result = await resourceService.ListByBranchAsync(branchId, ct);
         return ToListResult(result);
@@ -52,6 +56,9 @@ public sealed class BusinessResourceComposer
             return BusinessResourceResult.Failure(BusinessResourceOutcome.Unauthorized, Unauthorized);
         if (!await CanManageAsync(user, ct))
             return BusinessResourceResult.Failure(BusinessResourceOutcome.Forbidden, Forbidden);
+        // Var olmayan/silinmis subeye yetim kaynak olusturulmasin.
+        if (!await branchService.ExistsAsync(branchId, ct))
+            return BusinessResourceResult.Failure(BusinessResourceOutcome.NotFound, BranchNotFound);
 
         return ToResult(await resourceService.CreateAsync(uid, branchId, request.ResourceTypeId, request.DisplayName, ct));
     }
@@ -63,7 +70,7 @@ public sealed class BusinessResourceComposer
         if (!await CanManageAsync(user, ct))
             return BusinessResourceResult.Failure(BusinessResourceOutcome.Forbidden, Forbidden);
 
-        return ToResult(await resourceService.RenameAsync(uid, resourceId, request.DisplayName, ct));
+        return ToResult(await resourceService.RenameAsync(uid, branchId, resourceId, request.DisplayName, ct));
     }
 
     public async Task<BusinessResourceResult> MarkOutOfServiceAsync(ClaimsPrincipal user, Guid branchId, Guid resourceId, CancellationToken ct = default)
@@ -73,7 +80,7 @@ public sealed class BusinessResourceComposer
         if (!await CanManageAsync(user, ct))
             return BusinessResourceResult.Failure(BusinessResourceOutcome.Forbidden, Forbidden);
 
-        return ToResult(await resourceService.MarkOutOfServiceAsync(uid, resourceId, ct));
+        return ToResult(await resourceService.MarkOutOfServiceAsync(uid, branchId, resourceId, ct));
     }
 
     public async Task<BusinessResourceResult> RestoreAsync(ClaimsPrincipal user, Guid branchId, Guid resourceId, CancellationToken ct = default)
@@ -83,7 +90,7 @@ public sealed class BusinessResourceComposer
         if (!await CanManageAsync(user, ct))
             return BusinessResourceResult.Failure(BusinessResourceOutcome.Forbidden, Forbidden);
 
-        return ToResult(await resourceService.RestoreAsync(uid, resourceId, ct));
+        return ToResult(await resourceService.RestoreAsync(uid, branchId, resourceId, ct));
     }
 
     private static BusinessResourceResult ToResult(ResourceManagementResult result)

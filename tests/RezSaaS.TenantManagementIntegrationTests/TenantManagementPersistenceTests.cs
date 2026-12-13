@@ -138,8 +138,8 @@ public sealed class TenantManagementPersistenceTests : IAsyncLifetime
                     tenantId,
                     actorUserAccountId,
                     staffUserAccountId,
-                    TenantMembershipRole.Staff,
-                    Guid.CreateVersion7()));
+                    TenantMembershipRole.BusinessOwner,
+                    BranchId: null));
 
         Assert.True(staffMembershipResult.Succeeded, staffMembershipResult.ErrorCode);
 
@@ -224,8 +224,8 @@ public sealed class TenantManagementPersistenceTests : IAsyncLifetime
                     tenantId,
                     actorUserAccountId,
                     staffUserAccountId,
-                    TenantMembershipRole.Staff,
-                    Guid.CreateVersion7()));
+                    TenantMembershipRole.BusinessOwner,
+                    BranchId: null));
 
         TenantMembershipCommandResult revokeResult =
             await changeMembershipStatusService.RevokeAsync(
@@ -450,9 +450,14 @@ public sealed class TenantManagementPersistenceTests : IAsyncLifetime
     {
         string slug = $"salon-{Guid.NewGuid():N}"[..16];
 
+        // Slug kurali (^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$) buyuk harfi domain'de reddeder;
+        // ayni slug'in ikinci kaydini unique index yakalar.
+        Assert.Throws<ArgumentException>(() =>
+            Tenant.Create(slug.ToUpperInvariant(), "Upper Salon", testTime));
+
         await using TenantManagementDbContext dbContext = CreateDbContext();
         dbContext.Tenants.Add(Tenant.Create(slug, "First Salon", testTime));
-        dbContext.Tenants.Add(Tenant.Create(slug.ToUpperInvariant(), "Second Salon", testTime));
+        dbContext.Tenants.Add(Tenant.Create(slug, "Second Salon", testTime));
 
         await Assert.ThrowsAsync<DbUpdateException>(() => dbContext.SaveChangesAsync());
     }
