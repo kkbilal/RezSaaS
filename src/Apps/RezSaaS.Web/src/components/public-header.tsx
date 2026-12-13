@@ -13,15 +13,24 @@ import { routes } from "@/shared/config/routes";
 //
 // Neden "Isletmeler icin" linki YOK: arkasinda self-servis isletme kaydi yok (docs/29 K3).
 // Bkz. app/page.tsx icindeki uzun gerekce.
+//
+// NOT: Bu bir SAYFA govdesi degil, ORTAK NAVBAR. Bu yuzden PageHeader burada kullanilmaz;
+// urun yuzeyinin marka ipligi (serif wordmark) panel-shell ile hizali tutulur -- kucuk
+// "R" marka isareti + Fraunces serif wordmark. Govde/aksiyonlar temiz shadcn (sans).
 export function PublicHeader() {
   return (
     <header className="border-b border-border bg-background">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link
-          className="flex min-h-11 items-center rounded-md text-lg font-semibold tracking-tight text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="flex min-h-11 items-center gap-2 rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
           href={routes.public.home}
         >
-          RezSaaS
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary font-serif text-sm text-primary-foreground">
+            R
+          </span>
+          <span className="font-serif text-lg tracking-tight text-foreground">
+            RezSaaS
+          </span>
         </Link>
 
         <nav className="flex items-center gap-1 sm:gap-2">

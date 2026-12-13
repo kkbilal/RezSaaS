@@ -1,11 +1,14 @@
-﻿"use client";
+"use client";
 
+import { CircleAlert, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { apiClient } from "@/shared/api/client";
 import { routes } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
-import { FormField, TextInput } from "@/shared/ui/form-field";
 
 type RoleTarget = "platform" | "business" | "customer" | "default";
 
@@ -108,56 +111,90 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
   }
 
   return (
-    <form className="space-y-5" onSubmit={handleSubmit}>
-      <FormField label="E-posta">
-        <TextInput
+    <form className="space-y-6" onSubmit={handleSubmit} noValidate>
+      {error ? (
+        <Alert variant="destructive" aria-live="polite">
+          <CircleAlert aria-hidden />
+          <AlertTitle>Giriş yapılamadı</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className="space-y-2">
+        <Label htmlFor="login-email">E-posta</Label>
+        <Input
+          aria-invalid={error ? true : undefined}
           autoComplete="email"
+          className="min-h-11"
+          id="login-email"
           inputMode="email"
           onChange={(event) => setEmail(event.target.value)}
           required
           type="email"
           value={email}
         />
-      </FormField>
+      </div>
 
-      <FormField label="Parola">
-        <TextInput
+      <div className="space-y-2">
+        <Label htmlFor="login-password">Parola</Label>
+        <Input
+          aria-invalid={error ? true : undefined}
           autoComplete="current-password"
+          className="min-h-11"
+          id="login-password"
           onChange={(event) => setPassword(event.target.value)}
           required
           type="password"
           value={password}
         />
-      </FormField>
-
-      <div className="grid gap-4 rounded-[1.5rem] border border-[var(--rs-border)] bg-[var(--rs-glass)] p-4 sm:grid-cols-2">
-        <FormField
-          hint="MFA açık hesaplarda authenticator kodu gir."
-          label="MFA kodu"
-        >
-          <TextInput
-            autoComplete="one-time-code"
-            inputMode="numeric"
-            onChange={(event) => setTwoFactorCode(event.target.value)}
-            value={twoFactorCode}
-          />
-        </FormField>
-
-        <FormField
-          hint="Authenticator yerine recovery code kullanılabilir."
-          label="Recovery code"
-        >
-          <TextInput
-            autoComplete="one-time-code"
-            onChange={(event) => setTwoFactorRecoveryCode(event.target.value)}
-            value={twoFactorRecoveryCode}
-          />
-        </FormField>
       </div>
 
-      {error ? <p className="text-sm leading-6 text-[var(--rs-danger)]">{error}</p> : null}
+      <section className="space-y-4 rounded-xl border border-border bg-muted/40 p-4 sm:p-5">
+        <div className="flex items-start gap-2.5">
+          <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium text-foreground">İki adımlı doğrulama</p>
+            <p className="text-xs leading-5 text-muted-foreground">
+              MFA açık hesaplarda gerekli. Kapalıysa bu alanları boş bırakabilirsin.
+            </p>
+          </div>
+        </div>
 
-      <Button className="w-full" disabled={isSubmitting} type="submit">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="login-mfa-code">MFA kodu</Label>
+            <Input
+              aria-describedby="login-mfa-code-hint"
+              autoComplete="one-time-code"
+              className="min-h-11"
+              id="login-mfa-code"
+              inputMode="numeric"
+              onChange={(event) => setTwoFactorCode(event.target.value)}
+              value={twoFactorCode}
+            />
+            <p id="login-mfa-code-hint" className="text-xs leading-5 text-muted-foreground">
+              Authenticator uygulamasındaki kodu gir.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="login-recovery-code">Recovery code</Label>
+            <Input
+              aria-describedby="login-recovery-code-hint"
+              autoComplete="one-time-code"
+              className="min-h-11"
+              id="login-recovery-code"
+              onChange={(event) => setTwoFactorRecoveryCode(event.target.value)}
+              value={twoFactorRecoveryCode}
+            />
+            <p id="login-recovery-code-hint" className="text-xs leading-5 text-muted-foreground">
+              Authenticator yerine kurtarma kodu kullanılabilir.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <Button className="w-full" disabled={isSubmitting} size="lg" type="submit">
         {isSubmitting ? "Giriş yapılıyor..." : "Giriş yap"}
       </Button>
     </form>

@@ -17,6 +17,8 @@ import {
   CardTitle
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/shared/ui/empty-state";
 import { routes } from "@/shared/config/routes";
 
 type BusinessProfilePageProps = {
@@ -61,10 +63,10 @@ export function BusinessProfilePage({
 
   return (
     <div className="min-h-screen bg-background pb-24 lg:pb-0">
-      <header className="border-b bg-background">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <Link
-            className="text-base font-semibold tracking-tight text-foreground"
+            className="font-serif text-lg tracking-tight text-foreground"
             href={routes.public.home}
           >
             RezSaaS
@@ -88,7 +90,9 @@ export function BusinessProfilePage({
           reviewSummary={reviewSummary}
         />
 
-        <PublicBookingPanel profile={profile} />
+        <section id="randevu" className="scroll-mt-24">
+          <PublicBookingPanel profile={profile} />
+        </section>
 
         <div className="grid gap-8 lg:grid-cols-[1fr_20rem] lg:items-start">
           <div className="space-y-8">
@@ -98,12 +102,12 @@ export function BusinessProfilePage({
 
           <aside className="space-y-6">
             {metadata?.publicRules ? (
-              <Card>
+              <Card className="rounded-xl border-border">
                 <CardHeader>
                   <CardTitle className="text-base">İşletme kuralları</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-sm leading-6 whitespace-pre-line text-muted-foreground">
+                  <p className="whitespace-pre-line text-sm leading-6 text-muted-foreground">
                     {metadata.publicRules}
                   </p>
                 </CardContent>
@@ -143,44 +147,45 @@ function ProfileHero({
     : "";
 
   return (
-    <section className="space-y-4">
-      <div className="space-y-3">
-        {profile.categoryKey ? (
-          <Badge variant="secondary">{profile.categoryKey}</Badge>
+    <section className="space-y-6">
+      <PageHeader
+        eyebrow={profile.categoryKey ?? "İşletme profili"}
+        title={profile.displayName ?? "İşletme"}
+        description={profile.description ?? undefined}
+        actions={
+          <Button asChild className="min-h-11">
+            <a href="#randevu">Randevu talep et</a>
+          </Button>
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        {hasRating ? (
+          <span className="flex items-center gap-1.5 text-foreground">
+            <Star
+              aria-hidden="true"
+              className="size-4 fill-amber-500 text-amber-500"
+            />
+            <span className="font-serif text-base leading-none text-foreground">
+              {ratingAverage.toFixed(1)}
+            </span>
+            <span className="text-muted-foreground">({reviewCount} yorum)</span>
+          </span>
         ) : null}
-        <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-          {profile.displayName ?? "İşletme"}
-        </h1>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          {hasRating ? (
-            <span className="flex items-center gap-1.5 text-foreground">
-              <Star aria-hidden="true" className="size-4 fill-amber-500 text-amber-500" />
-              <span className="font-medium">{ratingAverage.toFixed(1)}</span>
-              <span className="text-muted-foreground">({reviewCount} yorum)</span>
-            </span>
-          ) : null}
-          {location ? (
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <MapPin aria-hidden="true" className="size-4" />
-              {location}
-            </span>
-          ) : null}
-          {branches.length > 1 ? (
-            <span className="text-muted-foreground">{branches.length} şube</span>
-          ) : null}
-        </div>
-
-        {profile.description ? (
-          <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-            {profile.description}
-          </p>
+        {location ? (
+          <span className="flex items-center gap-1.5 text-muted-foreground">
+            <MapPin aria-hidden="true" className="size-4" />
+            {location}
+          </span>
+        ) : null}
+        {branches.length > 1 ? (
+          <span className="text-muted-foreground">{branches.length} şube</span>
         ) : null}
       </div>
 
       {/* Urunun EN COK YANLIS ANLASILAN mekanigi. Rezervasyon panelinin USTUNDE, tooltip
           DEGIL gorunur metin olarak duruyor -- musteri "randevum kesinlesti" sanmasin. */}
-      <Card className="border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20">
+      <Card className="rounded-xl border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20">
         <CardContent className="flex gap-3">
           <Clock
             aria-hidden="true"
@@ -208,10 +213,14 @@ function ServiceMenu({
   services: NonNullable<PublicBusinessProfile["services"]>;
 }) {
   return (
-    <section aria-labelledby="hizmetler-basligi" className="space-y-4" id="hizmetler">
-      <div>
+    <section
+      aria-labelledby="hizmetler-basligi"
+      className="space-y-4"
+      id="hizmetler"
+    >
+      <div className="border-b border-border pb-3">
         <h2
-          className="text-xl font-semibold tracking-tight text-foreground"
+          className="text-lg font-semibold tracking-tight text-foreground"
           id="hizmetler-basligi"
         >
           Hizmetler
@@ -222,7 +231,11 @@ function ServiceMenu({
       </div>
 
       {services.length === 0 ? (
-        <EmptyNote text="Bu işletmenin hizmet menüsü henüz yayınlanmadı." />
+        <EmptyState
+          className="rounded-xl border border-dashed border-border"
+          title="Menü henüz yayınlanmadı"
+          description="Bu işletmenin hizmet menüsü henüz yayınlanmadı."
+        />
       ) : (
         <div className="grid gap-3">
           {services.map((service) => (
@@ -242,7 +255,7 @@ function ServiceCard({
   const variants = service.variants ?? [];
 
   return (
-    <Card>
+    <Card className="rounded-xl border-border">
       <CardHeader>
         <CardTitle className="text-base">{service.name ?? "Hizmet"}</CardTitle>
         {service.categoryKey ? (
@@ -253,10 +266,10 @@ function ServiceCard({
         {variants.length === 0 ? (
           <EmptyNote text="Bu hizmet için seçenek bilgisi henüz yok." />
         ) : (
-          <ul className="divide-y">
+          <ul className="-mx-2 divide-y divide-border">
             {variants.map((variant) => (
               <li
-                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
+                className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-2 py-3 transition-colors first:pt-0 last:pb-0 hover:bg-muted/50"
                 key={variant.id ?? variant.name}
               >
                 <div>
@@ -289,7 +302,7 @@ function BranchList({
   return (
     <section aria-labelledby="subeler-basligi" className="space-y-4" id="subeler">
       <h2
-        className="text-xl font-semibold tracking-tight text-foreground"
+        className="border-b border-border pb-3 text-lg font-semibold tracking-tight text-foreground"
         id="subeler-basligi"
       >
         {branches.length > 1 ? "Şubeler" : "Şube"}
@@ -321,9 +334,11 @@ function BranchCard({
   const staffMembers = branch.staffMembers ?? [];
 
   return (
-    <Card>
+    <Card className="rounded-xl border-border">
       <CardHeader>
-        <CardTitle className="text-base">{branch.displayName ?? "Şube"}</CardTitle>
+        <CardTitle className="text-base">
+          {branch.displayName ?? "Şube"}
+        </CardTitle>
         <CardDescription>
           {[branch.district, branch.city].filter(Boolean).join(", ") ||
             "Konum bilgisi yok"}
@@ -390,7 +405,7 @@ function BranchCard({
 
 function EmptyNote({ text }: { text: string }) {
   return (
-    <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+    <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
       {text}
     </p>
   );

@@ -3,8 +3,10 @@ import Link from "next/link";
 import { PublicHeader } from "@/components/public-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { routes } from "@/shared/config/routes";
+import { EmptyState } from "@/shared/ui/empty-state";
+import { DiscoverSearchForm } from "./discover-search-form";
 import {
   buildDiscoverHref,
   getActiveDiscoveryFilterCount
@@ -53,17 +55,15 @@ export function DiscoverPage({ params, state }: DiscoverPageProps) {
       <PublicHeader />
 
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-        <header className="max-w-2xl">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            İşletme keşfet
-          </h1>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base">
-            Şehir, ilçe veya işletme adıyla ara. Uygun saati seçip talebini
-            gönderdiğinde randevun işletmenin onayıyla kesinleşir.
-          </p>
-        </header>
+        <PageHeader
+          description="Şehir, ilçe veya işletme adıyla ara. Uygun saati seçip talebini gönderdiğinde randevun işletmenin onayıyla kesinleşir."
+          eyebrow="Keşfet"
+          title="İşletme keşfet"
+        />
 
-        <SearchForm params={params} />
+        {/* DiscoverSearchForm kendi ust boslugunu (mt-6) tasir; PageHeader alt cizgisinden
+            sonra bilincli bir nefes. */}
+        <DiscoverSearchForm params={params} />
 
         {/* Filtre seridi mobilde YAPISKAN: sonuclari kaydirirken filtre degistirmek
             telefonda birincil hareket (kural 4). */}
@@ -84,80 +84,6 @@ export function DiscoverPage({ params, state }: DiscoverPageProps) {
         </div>
       </div>
     </main>
-  );
-}
-
-function SearchForm({ params }: { params: PublicBusinessSearchParams }) {
-  return (
-    // Native GET form: JS'siz calisir, filtreleri URL'e yazar (paylasilabilir link) ve
-    // sayfayi SSR/indexlenebilir birakir.
-    <form
-      action={routes.public.discover}
-      className="mt-6 grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]"
-      method="get"
-    >
-      {/* categoryKey bir GIZLI alan: kullanicidan "spa, barber, clinic" gibi bir anahtari
-          YAZMASINI istemek yerine asagidaki veriye dayali cip'lerden secilir. Boylece
-          formu gonderince aktif kategori kaybolmaz. */}
-      {params.categoryKey ? (
-        <input name="categoryKey" type="hidden" value={params.categoryKey} />
-      ) : null}
-
-      <SearchField
-        defaultValue={params.searchText}
-        label="İşletme veya hizmet"
-        name="searchText"
-        placeholder="Saç kesimi, cilt bakımı..."
-      />
-      <SearchField
-        defaultValue={params.city}
-        label="Şehir"
-        name="city"
-        placeholder="İstanbul"
-      />
-      <SearchField
-        defaultValue={params.district}
-        label="İlçe"
-        name="district"
-        placeholder="Kadıköy"
-      />
-      <Button className="min-h-11 sm:mt-[1.625rem]" type="submit">
-        Ara
-      </Button>
-    </form>
-  );
-}
-
-function SearchField({
-  defaultValue,
-  label,
-  name,
-  placeholder
-}: {
-  defaultValue?: string;
-  label: string;
-  name: string;
-  placeholder: string;
-}) {
-  const fieldId = `discover-${name}`;
-
-  return (
-    <div className="space-y-1.5">
-      <label
-        className="block text-sm font-medium text-foreground"
-        htmlFor={fieldId}
-      >
-        {label}
-      </label>
-      <Input
-        autoComplete="off"
-        className="min-h-11"
-        defaultValue={defaultValue}
-        id={fieldId}
-        name={name}
-        placeholder={placeholder}
-      />
-    </div>
   );
 }
 
@@ -221,7 +147,7 @@ function FilterStrip({
 
             {facets.slice(0, 12).map((facet) => (
               <Link
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-medium whitespace-nowrap text-foreground hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-medium whitespace-nowrap text-foreground hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                 href={facet.href}
                 key={`${facet.label}-${facet.value}`}
               >
@@ -238,7 +164,7 @@ function FilterStrip({
 
 function SearchUnavailable({ reason }: { reason: string }) {
   return (
-    <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-6">
+    <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-5 sm:p-6">
       <h2 className="text-base font-semibold text-foreground">
         Arama tamamlanamadı
       </h2>
@@ -261,20 +187,22 @@ function SearchResults({
     const hasFilters = getActiveDiscoveryFilterCount(params) > 0;
 
     return (
-      <div className="rounded-xl border border-dashed border-border p-8 text-center sm:p-12">
-        <h2 className="text-base font-semibold text-foreground">
-          Bu aramada işletme bulunamadı
-        </h2>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-          {hasFilters
-            ? "Filtreleri gevşetmeyi dene: ilçeyi kaldır, şehri genişlet veya arama terimini kısalt."
-            : "Şu anda listelenecek public işletme profili yok. Kısa süre sonra tekrar bak."}
-        </p>
-        {hasFilters ? (
-          <Button asChild className="mt-5 min-h-11" variant="outline">
-            <Link href={routes.public.discover}>Filtreleri temizle</Link>
-          </Button>
-        ) : null}
+      <div className="rounded-xl border border-dashed border-border">
+        <EmptyState
+          action={
+            hasFilters ? (
+              <Button asChild className="min-h-11" variant="outline">
+                <Link href={routes.public.discover}>Filtreleri temizle</Link>
+              </Button>
+            ) : undefined
+          }
+          description={
+            hasFilters
+              ? "Filtreleri gevşetmeyi dene: ilçeyi kaldır, şehri genişlet veya arama terimini kısalt."
+              : "Şu anda listelenecek public işletme profili yok. Kısa süre sonra tekrar bak."
+          }
+          title="Bu aramada işletme bulunamadı"
+        />
       </div>
     );
   }
@@ -318,7 +246,7 @@ function BusinessResultCard({ business }: { business: PublicBusinessSummary }) {
   if (!slug) {
     // Slug yoksa profile gidilemez; tiklanabilir gibi gorunmesin.
     return (
-      <article className="rounded-xl border border-border bg-card p-5 text-card-foreground">
+      <article className="rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xs sm:p-6">
         {card}
         <p className="mt-4 text-sm text-muted-foreground">
           Bu işletmenin profili henüz yayında değil.
@@ -331,11 +259,11 @@ function BusinessResultCard({ business }: { business: PublicBusinessSummary }) {
     // Kartin TAMAMI tek dokunma hedefi -- telefonda "Profili gör" dugmesini
     // nisan almaktan daha guvenilir (kural 4).
     <Link
-      className="block rounded-xl border border-border bg-card p-5 text-card-foreground transition-colors hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="block rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xs transition-colors hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:p-6"
       href={routes.public.businessProfile(slug)}
     >
       {card}
-      <span className="mt-4 inline-block text-sm font-medium text-foreground underline underline-offset-4">
+      <span className="mt-4 inline-block text-sm font-medium text-primary underline underline-offset-4">
         Profili gör
       </span>
     </Link>

@@ -17,7 +17,8 @@ export interface paths {
                     userAccountId?: string;
                     tenantId?: string;
                     severity?: string;
-                    take?: number;
+                    page?: number;
+                    pageSize?: number;
                 };
                 header?: never;
                 path?: never;
@@ -114,7 +115,8 @@ export interface paths {
                     userAccountId?: string;
                     tenantId?: string;
                     status?: string;
-                    take?: number;
+                    page?: number;
+                    pageSize?: number;
                 };
                 header?: never;
                 path?: never;
@@ -798,7 +800,8 @@ export interface paths {
                 query?: {
                     userAccountId?: string;
                     status?: string;
-                    take?: number;
+                    page?: number;
+                    pageSize?: number;
                 };
                 header?: never;
                 path?: never;
@@ -988,7 +991,8 @@ export interface paths {
                 query?: {
                     userAccountId?: string;
                     status?: string;
-                    take?: number;
+                    page?: number;
+                    pageSize?: number;
                 };
                 header?: never;
                 path?: never;
@@ -1842,7 +1846,8 @@ export interface paths {
                 query?: {
                     search?: string;
                     status?: string;
-                    take?: number;
+                    page?: number;
+                    pageSize?: number;
                 };
                 header?: never;
                 path?: never;
@@ -4157,6 +4162,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/businesses/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    take?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicBusinessSuggestView"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/businesses/{slug}/reviews": {
         parameters: {
             query?: never;
@@ -4666,6 +4709,12 @@ export interface components {
         };
         AdminAbuseAppealListResponse: {
             appeals?: components["schemas"]["AdminAbuseAppealResponse"][] | null;
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            pageSize?: number;
         };
         AdminAbuseAppealResponse: {
             /** Format: uuid */
@@ -4687,6 +4736,12 @@ export interface components {
         };
         AdminAbuseEventListResponse: {
             events?: components["schemas"]["AdminAbuseEventResponse"][] | null;
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            pageSize?: number;
         };
         AdminAbuseEventResponse: {
             /** Format: uuid */
@@ -4703,6 +4758,12 @@ export interface components {
         };
         AdminAbuseReportListResponse: {
             reports?: components["schemas"]["AdminBusinessAbuseReportResponse"][] | null;
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            pageSize?: number;
         };
         AdminAbuseReportReviewResponse: {
             report?: components["schemas"]["AdminBusinessAbuseReportResponse"];
@@ -4710,6 +4771,12 @@ export interface components {
         };
         AdminAccountClosureCaseListResponse: {
             closureCases?: components["schemas"]["AdminAccountClosureCaseResponse"][] | null;
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            pageSize?: number;
         };
         AdminAccountClosureCaseResponse: {
             /** Format: uuid */
@@ -4847,6 +4914,12 @@ export interface components {
         };
         AdminTenantListResponse: {
             tenants?: components["schemas"]["AdminTenantListItemResponse"][] | null;
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            pageSize?: number;
         };
         AdminTenantMembershipCreateRequest: {
             /** Format: uuid */
@@ -4976,6 +5049,12 @@ export interface components {
         };
         BusinessAppointmentListResponse: {
             appointments?: components["schemas"]["BusinessAppointmentResponse"][] | null;
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            pageSize?: number;
         };
         BusinessAppointmentNoShowRequest: {
             reason?: string | null;
@@ -5029,6 +5108,12 @@ export interface components {
         };
         BusinessAppointmentRequestListResponse: {
             requests?: components["schemas"]["BusinessAppointmentRequestResponse"][] | null;
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            pageSize?: number;
         };
         BusinessAppointmentRequestResponse: {
             /** Format: uuid */
@@ -5223,6 +5308,15 @@ export interface components {
         };
         BusinessServiceErrorResponse: {
             errorCode?: string | null;
+        };
+        BusinessServiceListResponse: {
+            services?: components["schemas"]["BusinessServiceResponse"][] | null;
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            pageSize?: number;
         };
         BusinessServiceResponse: {
             /** Format: uuid */
@@ -5440,6 +5534,12 @@ export interface components {
         };
         CustomerAppointmentHistoryResponse: {
             items?: components["schemas"]["CustomerAppointmentHistoryItemResponse"][] | null;
+            /** Format: int32 */
+            totalCount?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            pageSize?: number;
         };
         CustomerCreateAbuseAppealRequest: {
             targetType?: string | null;
@@ -5640,6 +5740,11 @@ export interface components {
             metadata?: components["schemas"]["PublicBusinessProfileMetadataResponse"];
             branches?: components["schemas"]["PublicBusinessBranchProfileResponse"][] | null;
             services?: components["schemas"]["PublicServiceProfileResponse"][] | null;
+        };
+        PublicBusinessSuggestView: {
+            slug?: string | null;
+            displayName?: string | null;
+            categoryKey?: string | null;
         };
         PublicBusinessSummaryView: {
             /** Format: uuid */
@@ -5867,7 +5972,8 @@ export interface operations {
                 status?: string;
                 fromUtc?: string;
                 toUtc?: string;
-                take?: number;
+                page?: number;
+                pageSize?: number;
             };
             header?: never;
             path?: never;
@@ -6221,7 +6327,8 @@ export interface operations {
                 status?: string;
                 fromUtc?: string;
                 toUtc?: string;
-                take?: number;
+                page?: number;
+                pageSize?: number;
             };
             header?: never;
             path?: never;
@@ -7902,7 +8009,10 @@ export interface operations {
     };
     ListBusinessServices: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7915,7 +8025,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BusinessServiceResponse"][];
+                    "application/json": components["schemas"]["BusinessServiceListResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -9288,7 +9398,8 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string;
-                take?: number;
+                page?: number;
+                pageSize?: number;
             };
             header?: never;
             path?: never;

@@ -50,10 +50,49 @@ export function ForgotPasswordForm() {
         />
       </FormField>
 
-      {error ? <p className="text-sm leading-6 text-[var(--rs-danger)]">{error}</p> : null}
-      {message ? <p className="text-sm leading-6 text-[var(--rs-success)]">{message}</p> : null}
+      {error ? (
+        <p
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--rs-danger)]/25 bg-[var(--rs-danger)]/5 px-3.5 py-3 text-sm leading-6 text-[var(--rs-danger)]"
+          role="alert"
+        >
+          <svg
+            aria-hidden
+            className="mt-0.5 size-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            viewBox="0 0 24 24"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v5" strokeLinecap="round" />
+            <path d="M12 16h.01" strokeLinecap="round" />
+          </svg>
+          <span>{error}</span>
+        </p>
+      ) : null}
 
-      <Button className="w-full" disabled={isSubmitting} type="submit">
+      {message ? (
+        <p
+          aria-live="polite"
+          className="flex items-start gap-2.5 rounded-xl border border-[var(--rs-success)]/25 bg-[var(--rs-success)]/5 px-3.5 py-3 text-sm leading-6 text-[var(--rs-success)]"
+          role="status"
+        >
+          <svg
+            aria-hidden
+            className="mt-0.5 size-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            viewBox="0 0 24 24"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="m8.5 12 2.5 2.5 4.5-5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span>{message}</span>
+        </p>
+      ) : null}
+
+      <Button className="min-h-11 w-full" disabled={isSubmitting} type="submit">
         {isSubmitting ? "Gönderiliyor..." : "Sıfırlama iste"}
       </Button>
     </form>

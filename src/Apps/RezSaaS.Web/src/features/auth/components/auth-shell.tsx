@@ -16,13 +16,16 @@ export function AuthShell({ children, description, footer, title }: AuthShellPro
       <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl items-center gap-8 lg:grid-cols-[1fr_29rem]">
         <section className="fade-up max-w-2xl space-y-7">
           <Link
-            className="inline-flex rounded-full border border-[var(--rs-border)] bg-[var(--rs-glass)] px-4 py-2 text-sm text-[var(--rs-muted)] shadow-[var(--rs-shadow-soft)] transition hover:text-[var(--rs-ink)]"
+            className="inline-flex items-center gap-2 text-lg tracking-tight text-[var(--rs-ink)] transition hover:opacity-70"
             href={routes.public.home}
           >
-            RezSaaS
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary font-serif text-sm text-primary-foreground">
+              R
+            </span>
+            <span className="font-serif">RezSaaS</span>
           </Link>
           <div className="space-y-5">
-            <h1 className="text-5xl font-semibold tracking-[-0.07em] text-[var(--rs-ink)] sm:text-7xl">
+            <h1 className="font-serif text-5xl font-light tracking-tight text-[var(--rs-ink)] sm:text-7xl">
               Tek giriş, doğru panel.
             </h1>
             <p className="max-w-xl text-lg leading-8 text-[var(--rs-muted-strong)]">

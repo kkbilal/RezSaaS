@@ -1,7 +1,9 @@
 "use client";
 
+import { CircleAlert, CircleCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { apiClient } from "@/shared/api/client";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { FormField, TextInput } from "@/shared/ui/form-field";
 
@@ -40,31 +42,44 @@ export function RegisterForm() {
   }
 
   return (
-    <form className="space-y-5" onSubmit={handleSubmit}>
-      <FormField label="E-posta">
-        <TextInput
-          autoComplete="email"
-          inputMode="email"
-          onChange={(event) => setEmail(event.target.value)}
-          required
-          type="email"
-          value={email}
-        />
-      </FormField>
+    <form className="space-y-6" onSubmit={handleSubmit}>
+      <div className="space-y-5">
+        <FormField label="E-posta">
+          <TextInput
+            autoComplete="email"
+            inputMode="email"
+            onChange={(event) => setEmail(event.target.value)}
+            required
+            type="email"
+            value={email}
+          />
+        </FormField>
 
-      <FormField hint="En az 12 karakterli güçlü bir parola belirle." label="Parola">
-        <TextInput
-          autoComplete="new-password"
-          minLength={12}
-          onChange={(event) => setPassword(event.target.value)}
-          required
-          type="password"
-          value={password}
-        />
-      </FormField>
+        <FormField hint="En az 12 karakterli güçlü bir parola belirle." label="Parola">
+          <TextInput
+            autoComplete="new-password"
+            minLength={12}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            type="password"
+            value={password}
+          />
+        </FormField>
+      </div>
 
-      {error ? <p className="text-sm leading-6 text-[var(--rs-danger)]">{error}</p> : null}
-      {message ? <p className="text-sm leading-6 text-[var(--rs-success)]">{message}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <CircleAlert aria-hidden />
+          <AlertDescription className="text-destructive/90">{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {message ? (
+        <Alert className="text-[var(--rs-success)]">
+          <CircleCheck aria-hidden />
+          <AlertDescription className="text-foreground">{message}</AlertDescription>
+        </Alert>
+      ) : null}
 
       <Button className="w-full" disabled={isSubmitting} type="submit">
         {isSubmitting ? "Kaydediliyor..." : "Hesap oluştur"}
