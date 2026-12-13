@@ -60,13 +60,15 @@ public sealed class PublicDiscoveryApiTests : IClassFixture<IdentityApiFixture>
     [Fact]
     public async Task PublicBusinessSlotsExcludeConfirmedAppointmentsUnavailableTimesAndResourceBlocks()
     {
-        PublicBusinessProfileSeed seed = await fixture.SeedPublicBusinessProfileAsync();
+        // Slot aramasi gecmis/cok yakin baslangiclari dondurmez -> gelecekteki bir gun kullan.
+        DateOnly slotDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));
+        PublicBusinessProfileSeed seed = await fixture.SeedPublicBusinessProfileAsync(slotDate);
 
         HttpResponseMessage response = await fixture.Client.GetAsync(
             $"/api/public/businesses/{seed.Slug}/slots"
             + $"?branchSlug={seed.BranchSlug}"
             + $"&serviceVariantIds={seed.ServiceVariantId}"
-            + "&date=2026-01-05");
+            + $"&date={slotDate:yyyy-MM-dd}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -78,10 +80,10 @@ public sealed class PublicDiscoveryApiTests : IClassFixture<IdentityApiFixture>
         Assert.Equal(45, root.GetProperty("durationMinutes").GetInt32());
 
         JsonElement slot = root.GetProperty("slots").EnumerateArray().Single();
-        Assert.Equal("2026-01-05T08:15:00+00:00", slot.GetProperty("startUtc").GetString());
-        Assert.Equal("2026-01-05T09:00:00+00:00", slot.GetProperty("endUtc").GetString());
-        Assert.Equal("2026-01-05T11:15:00", slot.GetProperty("localStart").GetString());
-        Assert.Equal("2026-01-05T12:00:00", slot.GetProperty("localEnd").GetString());
+        Assert.Equal($"{slotDate:yyyy-MM-dd}T08:15:00+00:00", slot.GetProperty("startUtc").GetString());
+        Assert.Equal($"{slotDate:yyyy-MM-dd}T09:00:00+00:00", slot.GetProperty("endUtc").GetString());
+        Assert.Equal($"{slotDate:yyyy-MM-dd}T11:15:00", slot.GetProperty("localStart").GetString());
+        Assert.Equal($"{slotDate:yyyy-MM-dd}T12:00:00", slot.GetProperty("localEnd").GetString());
 
         JsonElement staff = slot.GetProperty("staffCandidates").EnumerateArray().Single();
         Assert.Equal(seed.StaffMemberId, staff.GetProperty("id").GetGuid());
@@ -91,14 +93,15 @@ public sealed class PublicDiscoveryApiTests : IClassFixture<IdentityApiFixture>
     [Fact]
     public async Task PublicBusinessSlotsExcludeStaffWithoutRequiredSkills()
     {
+        DateOnly slotDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(31));
         PublicBusinessProfileSeed seed =
-            await fixture.SeedPublicBusinessProfileAsync(includeUnqualifiedStaff: true);
+            await fixture.SeedPublicBusinessProfileAsync(slotDate, includeUnqualifiedStaff: true);
 
         HttpResponseMessage response = await fixture.Client.GetAsync(
             $"/api/public/businesses/{seed.Slug}/slots"
             + $"?branchSlug={seed.BranchSlug}"
             + $"&serviceVariantIds={seed.ServiceVariantId}"
-            + "&date=2026-01-05");
+            + $"&date={slotDate:yyyy-MM-dd}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 

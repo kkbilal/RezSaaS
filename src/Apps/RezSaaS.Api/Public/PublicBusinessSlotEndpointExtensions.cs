@@ -4,6 +4,8 @@ namespace RezSaaS.Api.PublicApi;
 
 public static class PublicBusinessSlotEndpointExtensions
 {
+    private const int MaxSearchHorizonDays = 366;
+
     public static IEndpointRouteBuilder MapPublicBusinessSlotEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
@@ -21,6 +23,7 @@ public static class PublicBusinessSlotEndpointExtensions
                     DateOnly? date,
                     Guid? staffMemberId,
                     PublicSlotSearchComposer composer,
+                    TimeProvider timeProvider,
                     CancellationToken cancellationToken) =>
                 {
                     if (!TryCreateRequest(
@@ -28,6 +31,7 @@ public static class PublicBusinessSlotEndpointExtensions
                         serviceVariantIds,
                         date,
                         staffMemberId,
+                        DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime),
                         out PublicSlotSearchRequest? request,
                         out PublicSlotSearchValidationResponse? validationResponse))
                     {
@@ -55,6 +59,7 @@ public static class PublicBusinessSlotEndpointExtensions
         string? serviceVariantIds,
         DateOnly? date,
         Guid? staffMemberId,
+        DateOnly todayUtc,
         out PublicSlotSearchRequest? request,
         out PublicSlotSearchValidationResponse? validationResponse)
     {
@@ -69,6 +74,11 @@ public static class PublicBusinessSlotEndpointExtensions
         if (date is null)
         {
             errors.Add("date is required.");
+        }
+        else if (date.Value > todayUtc.AddDays(MaxSearchHorizonDays))
+        {
+            // Ufuk disi tarihler (or. 9999-12-31) 500 yerine 400 doner.
+            errors.Add($"date must be within {MaxSearchHorizonDays} days from today.");
         }
 
         if (!TryParseServiceVariantIds(serviceVariantIds, out parsedServiceVariantIds))

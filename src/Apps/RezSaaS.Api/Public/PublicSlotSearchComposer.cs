@@ -16,6 +16,8 @@ public sealed class PublicSlotSearchComposer
     private readonly ConfirmedAppointmentQueryService confirmedAppointmentQueryService;
     private readonly PublicCatalogSchedulingService catalogSchedulingService;
     private readonly IOptions<PublicSlotSearchOptions> options;
+    private readonly IOptions<BookingSecurityOptions> bookingSecurityOptions;
+    private readonly TimeProvider timeProvider;
     private readonly PublicResourceAvailabilityQueryService resourceAvailabilityQueryService;
     private readonly TenantLifecycleQueryService tenantLifecycleQueryService;
     private readonly ITenantContextAccessor tenantContextAccessor;
@@ -28,8 +30,12 @@ public sealed class PublicSlotSearchComposer
         ConfirmedAppointmentQueryService confirmedAppointmentQueryService,
         TenantLifecycleQueryService tenantLifecycleQueryService,
         ITenantContextAccessor tenantContextAccessor,
-        IOptions<PublicSlotSearchOptions> options)
+        IOptions<PublicSlotSearchOptions> options,
+        IOptions<BookingSecurityOptions> bookingSecurityOptions,
+        TimeProvider timeProvider)
     {
+        this.bookingSecurityOptions = bookingSecurityOptions;
+        this.timeProvider = timeProvider;
         this.businessDirectoryService = businessDirectoryService;
         this.catalogSchedulingService = catalogSchedulingService;
         this.availabilityQueryService = availabilityQueryService;
@@ -99,6 +105,19 @@ public sealed class PublicSlotSearchComposer
                 return emptyResponse;
             }
 
+            // Talep olusturma (CreateAppointmentRequestService) `start <= now + responseBuffer`
+            // olan baslangiclari APPOINTMENT_REQUEST_TOO_SOON ile reddeder. Ayni sinir burada
+            // uygulanir: gecmis/cok yakin slotlar listelenmez ve MaxPublicSlots kotasini tuketmez.
+            DateTimeOffset nowUtc = timeProvider.GetUtcNow();
+            DateTimeOffset earliestBookableStartUtc =
+                nowUtc.Add(bookingSecurityOptions.Value.DefaultResponseBuffer);
+
+            // Gecmis tarih: hicbir slot rezerve edilemez -> bos liste (sinir donusumlerine girmeden).
+            if (request.Date < DateOnly.FromDateTime(nowUtc.UtcDateTime).AddDays(-1))
+            {
+                return emptyResponse;
+            }
+
             Guid[] requiredResourceTypeIds = variants
                 .Select(entity => entity.RequiredResourceTypeId)
                 .OfType<Guid>()
@@ -139,10 +158,10 @@ public sealed class PublicSlotSearchComposer
             }
 
             TimeZoneInfo resolvedTimeZoneInfo = timeZoneInfo!;
-            DateTimeOffset dayStartUtc = PublicTimeZoneResolver.ConvertLocalToUtc(
+            DateTimeOffset dayStartUtc = PublicTimeZoneResolver.ConvertLocalToUtcLenient(
                 request.Date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified),
                 resolvedTimeZoneInfo);
-            DateTimeOffset dayEndUtc = PublicTimeZoneResolver.ConvertLocalToUtc(
+            DateTimeOffset dayEndUtc = PublicTimeZoneResolver.ConvertLocalToUtcLenient(
                 request.Date.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified),
                 resolvedTimeZoneInfo);
             AvailabilitySnapshot? availabilitySnapshot =
@@ -191,6 +210,7 @@ public sealed class PublicSlotSearchComposer
                 availabilitySnapshot.StaffUnavailableTimes,
                 resourceBlocks,
                 confirmedBusyTimes,
+                earliestBookableStartUtc,
                 branch.SlotIntervalMinutes ?? options.Value.SlotIntervalMinutes,
                 branch.MaxPublicSlots ?? options.Value.MaxSlots,
                 // FAIL-CLOSED: yalnizca ACIKCA "ShowNames" ise isim gonderilir. Taninmayan/bos
@@ -225,6 +245,7 @@ public sealed class PublicSlotSearchComposer
         IReadOnlyCollection<StaffUnavailableTimeView> staffUnavailableTimes,
         IReadOnlyCollection<PublicResourceBlockView> resourceBlocks,
         IReadOnlyCollection<ConfirmedAppointmentBusyTimeView> confirmedBusyTimes,
+        DateTimeOffset earliestBookableStartUtc,
         int slotIntervalMinutes,
         int maxSlots,
         // GIZLILIK: isletme "personel isimlerini gizle" (HideNames) secmisse slot yanitinda
@@ -241,8 +262,23 @@ public sealed class PublicSlotSearchComposer
             localStart = localStart.AddMinutes(slotIntervalMinutes))
         {
             DateTime localEnd = localStart.AddMinutes(durationMinutes);
+
+            // DST ileri sarma boslugundaki yerel saatler gercekte yoktur -> slot uretilmez
+            // (ConvertTimeToUtc bu degerlerde exception firlatir). Belirsiz (geri sarma) saatler
+            // standart saat olarak yorumlanir ve exception uretmez.
+            if (timeZoneInfo.IsInvalidTime(localStart) || timeZoneInfo.IsInvalidTime(localEnd))
+            {
+                continue;
+            }
+
             DateTimeOffset startUtc = PublicTimeZoneResolver.ConvertLocalToUtc(localStart, timeZoneInfo);
             DateTimeOffset endUtc = PublicTimeZoneResolver.ConvertLocalToUtc(localEnd, timeZoneInfo);
+
+            if (startUtc <= earliestBookableStartUtc || endUtc <= startUtc)
+            {
+                continue;
+            }
+
             PublicSlotStaffResponse[] availableStaff = staffCandidates
                 .Where(staff => IsStaffAvailable(
                     staff.Id,
