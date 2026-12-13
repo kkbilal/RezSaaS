@@ -48,7 +48,29 @@ public sealed class BusinessStaffUnavailableComposer
         if (!await CanManageAsync(user, ct))
             return BusinessStaffUnavailableResult.Failure(BusinessStaffUnavailableOutcome.Forbidden, Forbidden);
 
-        return ToResult(await unavailableService.CreateAsync(uid, staffMemberId, request.StartUtc, request.EndUtc, request.Reason, ct));
+        // startUtc/endUtc zorunlu: eskiden eksik alan default(DateTimeOffset) = 0001-01-01 olarak
+        // kaydediliyor ve personeli "tarihin basindan" itibaren bloke ediyordu. Offset'li degerler
+        // (+03:00) UTC'ye normalize edilir; aksi halde Npgsql timestamptz yazarken 500 atiyordu.
+        if (request.StartUtc is not { } startUtc
+            || request.EndUtc is not { } endUtc
+            || startUtc == default
+            || endUtc == default)
+        {
+            return BusinessStaffUnavailableResult.Failure(
+                BusinessStaffUnavailableOutcome.BadRequest,
+                StaffUnavailableManagementService.InvalidRequest);
+        }
+
+        startUtc = startUtc.ToUniversalTime();
+        endUtc = endUtc.ToUniversalTime();
+        if (endUtc <= startUtc)
+        {
+            return BusinessStaffUnavailableResult.Failure(
+                BusinessStaffUnavailableOutcome.BadRequest,
+                StaffUnavailableManagementService.InvalidRequest);
+        }
+
+        return ToResult(await unavailableService.CreateAsync(uid, staffMemberId, startUtc, endUtc, request.Reason ?? string.Empty, ct));
     }
 
     public async Task<BusinessStaffUnavailableResult> DeleteAsync(ClaimsPrincipal user, Guid staffMemberId, Guid unavailableId, CancellationToken ct = default)

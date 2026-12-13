@@ -59,6 +59,10 @@ public sealed class ResourceOperationalBlockService
             return ResourceBlockCommandResult.Failure(MissingTenantContext);
         }
 
+        // Npgsql timestamptz yalnizca offset 0 yazar; +03:00 gibi offset'li girdi 500 uretiyordu.
+        startUtc = startUtc.ToUniversalTime();
+        endUtc = endUtc.ToUniversalTime();
+
         if (endUtc <= startUtc)
         {
             return ResourceBlockCommandResult.Failure(InvalidTimeRange);

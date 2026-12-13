@@ -27,6 +27,11 @@ public sealed class Branch
         TenantId = tenantId;
         BusinessId = businessId;
         Slug = NormalizeRequiredText(slug, nameof(slug));
+        if (!SlugRule.IsValid(Slug))
+        {
+            throw new ArgumentException("Slug must match the public slug rule.", nameof(slug));
+        }
+
         NormalizedSlug = Slug.ToUpperInvariant();
         DisplayName = NormalizeRequiredText(displayName, nameof(displayName));
         TimeZoneId = NormalizeRequiredText(timeZoneId, nameof(timeZoneId));

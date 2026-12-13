@@ -62,8 +62,12 @@ public sealed class BusinessVariantComposer
         if (!await CanManageAsync(user, ct))
             return BusinessVariantResult.Failure(BusinessVariantOutcome.Forbidden, Forbidden);
 
+        // priceAmount ZORUNLU: eksik alan eskiden 0'a dusup kazara ucretsiz varyant uretiyordu.
+        if (req.PriceAmount is null)
+            return BusinessVariantResult.Failure(BusinessVariantOutcome.BadRequest, ServiceVariantManagementService.InvalidRequest);
+
         return ToResult(await variantService.CreateAsync(new CreateServiceVariantCommand(
-            uid, serviceId, req.Name, req.DurationMinutes, req.PriceAmount, req.CurrencyCode, req.RequiredResourceTypeId), ct));
+            uid, serviceId, req.Name, req.DurationMinutes, req.PriceAmount.Value, req.CurrencyCode, req.RequiredResourceTypeId), ct));
     }
 
     public async Task<BusinessVariantResult> UpdateAsync(ClaimsPrincipal user, Guid serviceId, Guid variantId, BusinessVariantUpdateRequest req, CancellationToken ct = default)
@@ -73,8 +77,11 @@ public sealed class BusinessVariantComposer
         if (!await CanManageAsync(user, ct))
             return BusinessVariantResult.Failure(BusinessVariantOutcome.Forbidden, Forbidden);
 
+        if (req.PriceAmount is null)
+            return BusinessVariantResult.Failure(BusinessVariantOutcome.BadRequest, ServiceVariantManagementService.InvalidRequest);
+
         return ToResult(await variantService.UpdateAsync(new UpdateServiceVariantCommand(
-            uid, serviceId, variantId, req.Name, req.DurationMinutes, req.PriceAmount, req.CurrencyCode, req.RequiredResourceTypeId), ct));
+            uid, serviceId, variantId, req.Name, req.DurationMinutes, req.PriceAmount.Value, req.CurrencyCode, req.RequiredResourceTypeId), ct));
     }
 
     public async Task<BusinessVariantResult> DeleteAsync(ClaimsPrincipal user, Guid variantId, CancellationToken ct = default)

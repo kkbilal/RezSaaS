@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RezSaaS.BuildingBlocks.Auditing;
+using RezSaaS.BuildingBlocks.Text;
 using RezSaaS.Modules.Organization.Domain;
 using RezSaaS.Modules.Organization.Infrastructure.Persistence;
 
@@ -52,13 +53,14 @@ public sealed class BusinessProvisioningService
         if (command.TenantId == Guid.Empty
             || command.ActorUserAccountId == Guid.Empty
             || !IsLength(command.Slug, 2, 100)
+            || !SlugRule.IsValid(command.Slug.Trim().ToLowerInvariant())
             || !IsLength(command.DisplayName, 2, 200)
             || !IsLength(command.CategoryKey, 2, 64))
         {
             return BusinessProvisioningResult.Failure(InvalidRequest);
         }
 
-        string slug = command.Slug.Trim();
+        string slug = command.Slug.Trim().ToLowerInvariant();
         string normalizedSlug = slug.ToUpperInvariant();
 
         // IgnoreQueryFilters: bu servis PLATFORM ADMIN baglaminda calisir; tenant context'i
@@ -105,7 +107,7 @@ public sealed class BusinessProvisioningService
                 command.TenantId,
                 command.ActorUserAccountId,
                 "organization.business.provisioned",
-                $$"""{"tenantId":"{{command.TenantId}}","businessId":"{{business.Id}}","slug":"{{business.Slug}}"}""",
+                System.Text.Json.JsonSerializer.Serialize(new { tenantId = command.TenantId, businessId = business.Id, slug = business.Slug }),
                 now),
             cancellationToken);
 

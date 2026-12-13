@@ -63,11 +63,16 @@ public sealed class BusinessProfileSettingsService
             return BusinessProfileSettingsResult.Failure(MissingTenantContext);
         }
 
+        // Yalnizca enum ADI kabul edilir: Enum.TryParse sayisal "0"/"7" degerlerini de kabul
+        // ediyordu ("0" -> ShowNames sessizce saklaniyordu).
         if (!IsValid(command)
+            || string.IsNullOrWhiteSpace(command.StaffDisplayPolicy)
+            || !command.StaffDisplayPolicy.Trim().All(char.IsAsciiLetter)
             || !Enum.TryParse(
-                command.StaffDisplayPolicy,
+                command.StaffDisplayPolicy.Trim(),
                 ignoreCase: true,
-                out PublicStaffDisplayPolicy staffDisplayPolicy))
+                out PublicStaffDisplayPolicy staffDisplayPolicy)
+            || !Enum.IsDefined(staffDisplayPolicy))
         {
             return BusinessProfileSettingsResult.Failure(InvalidRequest);
         }
@@ -186,11 +191,7 @@ public sealed class BusinessProfileSettingsService
         Guid businessId,
         IReadOnlyCollection<string> changedFields)
     {
-        string fields = string.Join(
-            ",",
-            changedFields.Select(field => $"\"{field}\""));
-
-        return $$"""{"tenantId":"{{tenantId}}","businessId":"{{businessId}}","changedFields":[{{fields}}]}""";
+        return System.Text.Json.JsonSerializer.Serialize(new { tenantId, businessId, changedFields });
     }
 
     private static BusinessProfileSettingsView ToView(Business business)

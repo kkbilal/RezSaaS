@@ -1,3 +1,5 @@
+using RezSaaS.BuildingBlocks.Text;
+
 namespace RezSaaS.Modules.Organization.Domain;
 
 public sealed class Business
@@ -20,8 +22,14 @@ public sealed class Business
         Id = id;
         TenantId = tenantId;
         Slug = NormalizeRequiredText(slug, nameof(slug));
+        if (!SlugRule.IsValid(Slug))
+        {
+            throw new ArgumentException("Slug must match the public slug rule.", nameof(slug));
+        }
+
         NormalizedSlug = Slug.ToUpperInvariant();
         DisplayName = NormalizeRequiredText(displayName, nameof(displayName));
+        NormalizedDisplayName = TrText.Fold(DisplayName);
         CategoryKey = NormalizeRequiredText(categoryKey, nameof(categoryKey));
         CreatedAtUtc = createdAtUtc;
         Description = NormalizeOptionalText(description);
@@ -37,6 +45,12 @@ public sealed class Business
     public string DisplayName { get; private set; } = string.Empty;
 
     public Guid Id { get; private set; }
+
+    /// <summary>
+    /// TR-fold edilmis isletme adi (bkz. TrText): public arama/oneri casing ve Turkce
+    /// diyakritik bagimsiz eslesir ("isik" -> "IŞIK Kuaför").
+    /// </summary>
+    public string NormalizedDisplayName { get; private set; } = string.Empty;
 
     public string NormalizedSlug { get; private set; } = string.Empty;
 
@@ -80,6 +94,7 @@ public sealed class Business
     public void Rename(string displayName)
     {
         DisplayName = NormalizeRequiredText(displayName, nameof(displayName));
+        NormalizedDisplayName = TrText.Fold(DisplayName);
     }
 
     public void UpdateDescription(string description)

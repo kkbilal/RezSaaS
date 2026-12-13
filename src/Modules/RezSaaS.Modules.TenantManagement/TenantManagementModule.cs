@@ -1,4 +1,5 @@
 using RezSaaS.BuildingBlocks.Modularity;
+using RezSaaS.BuildingBlocks.Tenancy;
 using RezSaaS.Modules.TenantManagement.Application;
 using RezSaaS.Modules.TenantManagement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,8 @@ public sealed class TenantManagementModule : ModuleBase
         services.AddScoped<TenantControlPlaneQueryService>();
         services.AddScoped<CreateTenantWithOwnerService>();
         services.AddScoped<TenantLifecycleQueryService>();
+        services.AddScoped<IActiveTenantDirectory>(
+            provider => provider.GetRequiredService<TenantLifecycleQueryService>());
         services.AddScoped<UserTenantMembershipQueryService>();
     }
 }

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using RezSaaS.BuildingBlocks.Auditing;
+using RezSaaS.BuildingBlocks.Catalog;
 using RezSaaS.BuildingBlocks.Tenancy;
 using RezSaaS.Modules.Resources.Domain;
 using RezSaaS.Modules.Resources.Infrastructure.Persistence;
@@ -18,13 +20,16 @@ public sealed class ResourceTypeManagementService
     private readonly ResourcesDbContext dbContext;
     private readonly ITenantContextAccessor tenantContextAccessor;
     private readonly TimeProvider timeProvider;
+    private readonly IResourceTypeUsageLookup resourceTypeUsageLookup;
 
     public ResourceTypeManagementService(
         ResourcesDbContext dbContext,
         ITenantContextAccessor tenantContextAccessor,
         IAuditLogRecorder auditLogRecorder,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IResourceTypeUsageLookup resourceTypeUsageLookup)
     {
+        this.resourceTypeUsageLookup = resourceTypeUsageLookup;
         this.dbContext = dbContext;
         this.tenantContextAccessor = tenantContextAccessor;
         this.auditLogRecorder = auditLogRecorder;
@@ -67,11 +72,21 @@ public sealed class ResourceTypeManagementService
         ResourceType resourceType = ResourceType.Create(tenantId, trimmedKey, trimmedDisplayName);
 
         dbContext.ResourceTypes.Add(resourceType);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Esz zamanli ayni anahtar: unique index (TenantId, NormalizedKey) yakaladi.
+            dbContext.Entry(resourceType).State = EntityState.Detached;
+            return ResourceTypeManagementResult.Failure(KeyConflict);
+        }
 
         await auditLogRecorder.RecordAsync(new AuditLogRecord(
             tenantId, actorUserAccountId, "resources.resource-type.created",
-            $$"""{"tenantId":"{{tenantId}}","resourceTypeId":"{{resourceType.Id}}","key":"{{trimmedKey}}"}""",
+            System.Text.Json.JsonSerializer.Serialize(new { tenantId, resourceTypeId = resourceType.Id, key = trimmedKey }),
             now), cancellationToken);
 
         return ResourceTypeManagementResult.Success(ToView(resourceType));
@@ -92,6 +107,12 @@ public sealed class ResourceTypeManagementService
             .AnyAsync(entity => entity.ResourceTypeId == resourceTypeId, cancellationToken);
 
         if (hasResources)
+            return ResourceTypeManagementResult.Failure(ResourceTypeInUse);
+
+        // Aktif bir hizmet varyanti bu turu zorunlu kaynak olarak istiyorsa silme: aksi halde
+        // o hizmet slot aramasinda sessizce 0 slot dondurur.
+        if (await resourceTypeUsageLookup.IsRequiredByActiveServiceVariantsAsync(
+                tenantId, resourceTypeId, cancellationToken))
             return ResourceTypeManagementResult.Failure(ResourceTypeInUse);
 
         dbContext.ResourceTypes.Remove(resourceType);

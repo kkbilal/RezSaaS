@@ -1,3 +1,4 @@
+using RezSaaS.BuildingBlocks.Catalog;
 using RezSaaS.BuildingBlocks.Modularity;
 using RezSaaS.Modules.Catalog.Application;
 using RezSaaS.Modules.Catalog.Infrastructure.Persistence;
@@ -24,5 +25,6 @@ public sealed class CatalogModule : ModuleBase
         services.AddScoped<ServiceManagementService>();
         services.AddScoped<ServiceVariantManagementService>();
         services.AddScoped<ServiceRequiredSkillService>();
+        services.AddScoped<IResourceTypeUsageLookup, ResourceTypeUsageLookup>();
     }
 }

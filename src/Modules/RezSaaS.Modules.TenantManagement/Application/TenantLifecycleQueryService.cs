@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using RezSaaS.BuildingBlocks.Tenancy;
 using RezSaaS.Modules.TenantManagement.Domain;
 using RezSaaS.Modules.TenantManagement.Infrastructure.Persistence;
 
 namespace RezSaaS.Modules.TenantManagement.Application;
 
-public sealed class TenantLifecycleQueryService
+public sealed class TenantLifecycleQueryService : IActiveTenantDirectory
 {
     private readonly TenantManagementDbContext dbContext;
 
@@ -14,14 +15,34 @@ public sealed class TenantLifecycleQueryService
     }
 
     public async Task<IReadOnlyCollection<Guid>> GetActiveTenantIdsAsync(
-        int take = 500,
+        int maxCount = 500,
         CancellationToken cancellationToken = default)
     {
         return await dbContext.Tenants
             .AsNoTracking()
             .Where(entity => entity.Status == TenantStatus.Active)
             .OrderBy(entity => entity.CreatedAtUtc)
-            .Take(Math.Clamp(take, 1, 5000))
+            .Take(Math.Clamp(maxCount, 1, 5000))
+            .Select(entity => entity.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> FilterActiveTenantIdsAsync(
+        IReadOnlyCollection<Guid> tenantIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(tenantIds);
+
+        if (tenantIds.Count == 0)
+        {
+            return [];
+        }
+
+        Guid[] distinctIds = tenantIds.Distinct().ToArray();
+        return await dbContext.Tenants
+            .AsNoTracking()
+            .Where(entity => distinctIds.Contains(entity.Id)
+                && entity.Status == TenantStatus.Active)
             .Select(entity => entity.Id)
             .ToListAsync(cancellationToken);
     }

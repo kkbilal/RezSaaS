@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using RezSaaS.BuildingBlocks.Time;
 using RezSaaS.BuildingBlocks.Auditing;
 using RezSaaS.BuildingBlocks.Tenancy;
+using RezSaaS.BuildingBlocks.Text;
 using RezSaaS.Modules.Organization.Domain;
 using RezSaaS.Modules.Organization.Infrastructure.Persistence;
 
@@ -73,6 +74,25 @@ public sealed class BranchManagementService
             : BranchManagementResult.Failure(BranchNotFound);
     }
 
+    /// <summary>
+    /// Sube mevcut tenant icinde var mi (archive = silme oldugu icin "var" = aktif).
+    /// Tenant context yoksa false doner. Diger modullerin sube altindaki yazma komutlari
+    /// (calisma saatleri, kaynaklar) API composer'inda bu kontrolu kullanir.
+    /// </summary>
+    public async Task<bool> ExistsAsync(
+        Guid branchId,
+        CancellationToken cancellationToken = default)
+    {
+        if (tenantContextAccessor.TenantId is not { } tenantId || branchId == Guid.Empty)
+        {
+            return false;
+        }
+
+        return await dbContext.Branches
+            .AsNoTracking()
+            .AnyAsync(entity => entity.TenantId == tenantId && entity.Id == branchId, cancellationToken);
+    }
+
     public async Task<BranchManagementResult> CreateAsync(
         CreateBranchCommand command,
         CancellationToken cancellationToken = default)
@@ -129,7 +149,7 @@ public sealed class BranchManagementService
         Branch branch = Branch.Create(
             tenantId,
             businessId.Value,
-            command.Slug,
+            command.Slug.Trim().ToLowerInvariant(),
             command.DisplayName,
             normalizedTimeZoneId,
             now,
@@ -145,7 +165,7 @@ public sealed class BranchManagementService
                 tenantId,
                 command.ActorUserAccountId,
                 "organization.branch.created",
-                $$"""{"tenantId":"{{tenantId}}","branchId":"{{branch.Id}}","slug":"{{command.Slug}}"}""",
+                JsonSerializer.Serialize(new { tenantId, branchId = branch.Id, slug = branch.Slug }),
                 now),
             cancellationToken);
 
@@ -180,11 +200,19 @@ public sealed class BranchManagementService
         // newDisplayName" YAZILIYORDU, ama entity'ye HIC UYGULANMIYORDU -- yalnizca
         // SetLocation cagriliyordu. Istek 200 OK doner, sube adi DEGISMEZDI.
         // (StaffMember.Rename bug'inin birebir aynisi; domain'de Rename metodu yoktu.)
-        branch.Rename(command.DisplayName);
+        //
+        // PATCH semantigi: null alan = DEGISMEDI. Eskiden istemcinin gondermedigi alanlar
+        // bos string'e cevrilip yaziliyordu; yalnizca adi degistiren bir PATCH sube adresini
+        // (city/district/addressLine) SILIYOR ve sube kesif filtrelerinden dusuyordu.
+        if (command.DisplayName is not null)
+        {
+            branch.Rename(command.DisplayName);
+        }
+
         branch.SetLocation(
-            command.City,
-            command.District,
-            command.AddressLine);
+            command.City ?? branch.City,
+            command.District ?? branch.District,
+            command.AddressLine ?? branch.AddressLine);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -306,19 +334,38 @@ public sealed class BranchManagementService
         return BranchManagementResult.Success(ToView(branch));
     }
 
+    private const int MaxCityLength = 120;
+    private const int MaxDistrictLength = 120;
+    private const int MaxAddressLineLength = 300;
+
     private static bool IsCreateValid(CreateBranchCommand command)
     {
+        // Konum alanlari DB kolon sinirlarini (varchar 120/120/300) asarsa eskiden
+        // DbUpdateException (22001) -> HTTP 500 donuyordu; artik 400 BRANCH_INVALID_REQUEST.
         return command.ActorUserAccountId != Guid.Empty
             && IsLength(command.Slug, minLength: 2, maxLength: 64)
+            && SlugRule.IsValid(command.Slug.Trim().ToLowerInvariant())
             && IsLength(command.DisplayName, minLength: 2, maxLength: 200)
-            && IsLength(command.TimeZoneId, minLength: 1, maxLength: 80);
+            && IsLength(command.TimeZoneId, minLength: 1, maxLength: 80)
+            && IsLength(command.City, minLength: 0, maxLength: MaxCityLength)
+            && IsLength(command.District, minLength: 0, maxLength: MaxDistrictLength)
+            && IsLength(command.AddressLine, minLength: 0, maxLength: MaxAddressLineLength);
     }
 
     private static bool IsUpdateValid(UpdateBranchCommand command)
     {
+        // null = degismedi. Gonderilen city/district BOS olamaz (sube adresi silinemez);
+        // addressLine bos gonderilirse temizlenir.
         return command.ActorUserAccountId != Guid.Empty
             && command.BranchId != Guid.Empty
-            && IsLength(command.DisplayName, minLength: 2, maxLength: 200);
+            && (command.DisplayName is null
+                || IsLength(command.DisplayName, minLength: 2, maxLength: 200))
+            && (command.City is null
+                || IsLength(command.City, minLength: 1, maxLength: MaxCityLength))
+            && (command.District is null
+                || IsLength(command.District, minLength: 1, maxLength: MaxDistrictLength))
+            && (command.AddressLine is null
+                || IsLength(command.AddressLine, minLength: 0, maxLength: MaxAddressLineLength));
     }
 
     private static bool IsLength(string? value, int minLength, int maxLength)

@@ -15,7 +15,8 @@ public static class PublicReviewEndpointExtensions
     {
         RouteGroupBuilder group = endpoints
             .MapGroup("/api/public/businesses/{slug}/reviews")
-            .WithTags("Public Reviews");
+            .WithTags("Public Reviews")
+            .RequireRateLimiting(OrganizationRateLimitPolicyNames.PublicDiscovery);
 
         group.MapGet(
                 "/",

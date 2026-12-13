@@ -31,7 +31,7 @@ public sealed class BusinessReviewQueryService
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        page = page < 1 ? 1 : page;
+        page = RezSaaS.BuildingBlocks.Paging.PageRequest.ClampPage(page);
         pageSize = pageSize is < 1 or > MaxPageSize ? 20 : pageSize;
 
         IQueryable<Review> query = dbContext.Reviews
@@ -46,7 +46,7 @@ public sealed class BusinessReviewQueryService
 
         List<Review> reviews = await query
             .OrderByDescending(entity => entity.CreatedAtUtc)
-            .Skip((page - 1) * pageSize)
+            .Skip(RezSaaS.BuildingBlocks.Paging.PageRequest.ComputeSkip(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

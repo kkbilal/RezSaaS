@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using RezSaaS.BuildingBlocks.Modularity;
+using RezSaaS.BuildingBlocks.Tenancy;
 using RezSaaS.Modules.Organization.Application;
 using RezSaaS.Modules.Organization.Infrastructure.Persistence;
-using RezSaaS.Modules.TenantManagement.Application;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,7 +40,6 @@ public sealed class OrganizationModule : ModuleBase
         services.AddScoped<StaffManagementService>();
         services.AddScoped<SkillManagementService>();
         services.AddScoped<StaffSkillService>();
-        services.AddScoped<TenantLifecycleQueryService>();
     }
 
     public override void MapEndpoints(IEndpointRouteBuilder endpoints)
@@ -59,7 +58,7 @@ public sealed class OrganizationModule : ModuleBase
                     string? district,
                     int? take,
                     PublicBusinessDirectoryService directoryService,
-                    TenantLifecycleQueryService tenantLifecycleService,
+                    IActiveTenantDirectory activeTenantDirectory,
                     CancellationToken cancellationToken) =>
                 {
                     IReadOnlyCollection<PublicBusinessSummaryView> businesses =
@@ -72,8 +71,13 @@ public sealed class OrganizationModule : ModuleBase
                                 take),
                             cancellationToken);
 
+                    // Suspended/Closed tenant'lar gizlenir. Eskiden ilk 500 aktif tenant cekilip
+                    // filtreleniyordu (501. tenant hic gorunmezdi); artik sonuc tenant'lari dogrudan
+                    // durum sozlesmesine soruluyor.
                     IReadOnlyCollection<Guid> activeTenantIds =
-                        await tenantLifecycleService.GetActiveTenantIdsAsync(500, cancellationToken);
+                        await activeTenantDirectory.FilterActiveTenantIdsAsync(
+                            businesses.Select(business => business.TenantId).Distinct().ToList(),
+                            cancellationToken);
 
                     IReadOnlyCollection<PublicBusinessSummaryView> activeBusinesses =
                         businesses
@@ -92,11 +96,11 @@ public sealed class OrganizationModule : ModuleBase
                     string? q,
                     int? take,
                     PublicBusinessDirectoryService directoryService,
-                    TenantLifecycleQueryService tenantLifecycleService,
+                    IActiveTenantDirectory activeTenantDirectory,
                     CancellationToken cancellationToken) =>
                 {
                     IReadOnlyCollection<Guid> activeTenantIds =
-                        await tenantLifecycleService.GetActiveTenantIdsAsync(500, cancellationToken);
+                        await activeTenantDirectory.GetActiveTenantIdsAsync(500, cancellationToken);
 
                     IReadOnlyCollection<PublicBusinessSuggestView> suggestions =
                         await directoryService.SuggestAsync(
