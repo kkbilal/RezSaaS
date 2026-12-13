@@ -274,7 +274,7 @@ function ReconciliationCard({
         </p>
       </div>
       <div className="mt-5 space-y-3">
-        <StatusBadge status={reconciliation.status ?? "Unknown"} />
+        <StatusBadge status={reconciliation.status} />
         {signals.map(([label, value]) => (
           <div
             className="flex min-h-11 items-center justify-between rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-sm"
@@ -311,7 +311,7 @@ function ClosureCaseCard({
               className="rounded-lg border border-border bg-muted/40 p-4 text-sm"
               key={closureCase.closureCaseId}
             >
-              <StatusBadge status={closureCase.status ?? "Unknown"} />
+              <StatusBadge status={closureCase.status} />
               <p className="mt-3 font-medium text-foreground">
                 {shortGuid(closureCase.closureCaseId)}
               </p>
@@ -347,7 +347,7 @@ function EventCard({ events }: { events: PlatformAbuseEvent[] }) {
               key={event.eventId}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <StatusBadge status={event.severity ?? "Unknown"} />
+                <StatusBadge status={event.severity} />
                 <span className="font-mono text-xs text-muted-foreground">
                   {shortGuid(event.eventId)}
                 </span>

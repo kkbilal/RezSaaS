@@ -22,7 +22,6 @@ import {
   getTotalDurationMinutes,
   partitionAppointments,
   type AppointmentTab,
-  type StatusTone
 } from "@/features/customer/lib/appointment-view";
 // TTL geri sayimi zaten cozulmus bir problem -- kopyalamiyoruz, dogrudan kullaniyoruz.
 import { getRequestTtlStatus } from "@/features/business/lib/request-ttl";
@@ -37,7 +36,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -65,18 +63,26 @@ import {
   getOrCreateIntentIdempotencyKey,
   type IdempotencyKeyCache
 } from "@/shared/lib/idempotency";
+import { apiClient } from "@/shared/api/client";
 import { cn } from "@/shared/lib/cn";
 import { EmptyState } from "@/shared/ui/empty-state";
+import { StatusBadge } from "@/shared/ui/status-badge";
 
 type CustomerAppointmentsPageProps = {
   items: CustomerAppointmentHistoryItem[];
   /** Sunucudan gelir. SSR ile ilk client render'inin AYNI olmasi icin (hydration). */
   nowUtc: string;
+  /** Server page size of the first page; "Daha fazla göster" asks for the next pages. */
+  pageSize: number;
+  /** Backend total (capped at 1000); drives whether more pages exist. */
+  totalCount: number;
 };
 
 export function CustomerAppointmentsPage({
   items,
-  nowUtc
+  nowUtc,
+  pageSize,
+  totalCount
 }: CustomerAppointmentsPageProps) {
   const router = useRouter();
   const isMobile = useIsMobile();
@@ -95,6 +101,35 @@ export function CustomerAppointmentsPage({
   );
 
   const idempotencyKeys = useRef<IdempotencyKeyCache>({});
+  const [extraItems, setExtraItems] = useState<CustomerAppointmentHistoryItem[]>([]);
+  const [loadedPages, setLoadedPages] = useState(1);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const hasMore = pageSize > 0 && loadedPages * pageSize < totalCount;
+
+  async function loadMore() {
+    setIsLoadingMore(true);
+    setLoadMoreError(null);
+
+    try {
+      const nextPage = loadedPages + 1;
+      const { data, response } = await apiClient.GET("/api/customer/appointment-history", {
+        params: { query: { page: nextPage, pageSize } }
+      });
+
+      if (!response.ok || !data) {
+        setLoadMoreError("Daha fazla kayıt şu anda alınamadı. Tekrar dene.");
+        return;
+      }
+
+      setExtraItems((current) => [...current, ...(data.items ?? [])]);
+      setLoadedPages(nextPage);
+    } catch {
+      setLoadMoreError("Daha fazla kayıt şu anda alınamadı. Tekrar dene.");
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }
 
   // TTL geri sayimi canli aksin diye saati ilerletiyoruz. Mount'tan SONRA basliyor:
   // ilk client render'i sunucununkiyle birebir ayni kalsin (hydration uyusmazligi yok).
@@ -107,13 +142,26 @@ export function CustomerAppointmentsPage({
   }, []);
 
   const resolvedItems = useMemo(() => {
-    return items.map((item) => {
+    const seen = new Set<string>();
+    const merged = [...items, ...extraItems].filter((item) => {
+      const key = getItemKey(item);
+      if (!key) {
+        return true;
+      }
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+
+    return merged.map((item) => {
       const key = getItemKey(item);
       const override = key ? statusOverrides[key] : undefined;
 
       return override ? { ...item, status: override } : item;
     });
-  }, [items, statusOverrides]);
+  }, [extraItems, items, statusOverrides]);
 
   const { past, upcoming } = useMemo(
     () => partitionAppointments(resolvedItems, now),
@@ -275,6 +323,25 @@ export function CustomerAppointmentsPage({
         </TabsContent>
       </Tabs>
 
+      {hasMore ? (
+        <div className="flex flex-col items-center gap-2">
+          <Button
+            className="min-h-11"
+            disabled={isLoadingMore}
+            onClick={() => void loadMore()}
+            type="button"
+            variant="outline"
+          >
+            {isLoadingMore ? "Yükleniyor..." : "Daha fazla göster"}
+          </Button>
+          {loadMoreError ? (
+            <p className="text-sm text-destructive" role="alert">
+              {loadMoreError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Mobilde Sheet (basparmaga yakin), masaustunde Dialog. */}
       {isMobile ? (
         <Sheet
@@ -421,7 +488,7 @@ function AppointmentCard({
   return (
     <Card className="gap-0 rounded-xl border-border bg-card p-5 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge presentation={presentation} />
+        <StatusBadge label={presentation.label} status={item.status} />
         <span className="text-sm font-medium text-muted-foreground">
           {item.businessDisplayName ?? item.businessSlug ?? "Salon"}
         </span>
@@ -504,31 +571,6 @@ function AppointmentCard({
   );
 }
 
-function StatusBadge({ presentation }: { presentation: ReturnType<typeof getStatusPresentation> }) {
-  // Renk TEK sinyal DEGIL: rozet her zaman Turkce METNI tasir.
-  return (
-    <Badge className={cn("min-h-6", toneClass(presentation.tone))} variant="outline">
-      {presentation.label}
-    </Badge>
-  );
-}
-
-function toneClass(tone: StatusTone) {
-  if (tone === "pending") {
-    return "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400";
-  }
-
-  if (tone === "confirmed") {
-    return "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400";
-  }
-
-  if (tone === "negative") {
-    return "border-destructive/40 bg-destructive/10 text-destructive";
-  }
-
-  return "border-border bg-muted text-muted-foreground";
-}
-
 function DetailBody({
   item,
   nowUtc,
@@ -549,7 +591,7 @@ function DetailBody({
   return (
     <div className="space-y-4 px-4 pb-4 sm:px-0 sm:pb-0">
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge presentation={presentation} />
+        <StatusBadge label={presentation.label} status={item.status} />
         {ttl && ttl.level !== "expired" ? (
           <span className="text-sm text-muted-foreground">
             Onay için {ttl.label}

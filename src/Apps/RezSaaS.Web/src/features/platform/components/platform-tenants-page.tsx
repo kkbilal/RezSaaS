@@ -313,7 +313,7 @@ function TenantList({
                         {tenant.slug ?? shortGuid(tenant.tenantId)}
                       </p>
                     </div>
-                    <StatusBadge status={tenant.status ?? "Unknown"} />
+                    <StatusBadge status={tenant.status} />
                   </div>
                   <div className="mt-3 grid gap-1.5 text-xs text-muted-foreground sm:grid-cols-3">
                     <span>Aktif üyelik: {tenant.activeMembershipCount ?? 0}</span>
@@ -362,7 +362,7 @@ function TenantDetailCard({
             {tenant.slug ?? shortGuid(tenant.tenantId)}
           </p>
         </div>
-        <StatusBadge status={tenant.status ?? "Unknown"} />
+        <StatusBadge status={tenant.status} />
       </div>
 
       <div className="mt-5 grid gap-3 md:grid-cols-3">
@@ -431,7 +431,7 @@ function MembershipList({
                   Kullanıcı {shortGuid(membership.userAccountId)}
                 </p>
               </div>
-              <StatusBadge status={membership.status ?? "Unknown"} />
+              <StatusBadge status={membership.status} />
             </div>
             <div className="mt-3 grid gap-1.5 text-xs text-muted-foreground sm:grid-cols-3">
               <span>Kapsam: {membership.branchId ? "Tek şube" : "Tüm şubeler"}</span>

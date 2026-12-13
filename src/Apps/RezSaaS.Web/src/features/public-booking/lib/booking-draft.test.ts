@@ -3,7 +3,11 @@ import test from "node:test";
 import {
   bookingDraftTtlMs,
   createBookingDraft,
+  addDaysToDateString,
+  bookingHorizonDays,
   getCreateErrorCopy,
+  readBookingLimitDetails,
+  toUtcIsoString,
   parseBookingDraft,
   shouldRecoverSlotSelection
 } from "./booking-draft.ts";
@@ -71,7 +75,7 @@ test("shouldRecoverSlotSelection only marks slot-changing create failures", () =
 
 test("booking limit error codes map to specific copy and keep the slot selection", () => {
   assert.match(getCreateErrorCopy(429, "BOOKING_PENDING_LIMIT_EXCEEDED"), /Onay bekleyen/);
-  assert.match(getCreateErrorCopy(429, "BOOKING_DAILY_LIMIT_EXCEEDED"), /Bugün/);
+  assert.match(getCreateErrorCopy(429, "BOOKING_DAILY_LIMIT_EXCEEDED"), /Son 24 saatteki/);
   assert.match(getCreateErrorCopy(429, null), /kısa süre/);
   assert.equal(shouldRecoverSlotSelection(422, "BOOKING_DAILY_LIMIT_EXCEEDED"), false);
   assert.equal(shouldRecoverSlotSelection(409), true);
@@ -94,4 +98,41 @@ test("parseBookingDraft keeps branch-local slot strings", () => {
   const parsed = parseBookingDraft(JSON.stringify(draft), "rezsaas-merkez", nowMs);
   assert.equal(parsed?.localStart, "2026-06-15T12:00:00");
   assert.equal(parsed?.localEnd, "2026-06-15T12:45:00");
+});
+
+test("429 limit gövdesi sayılarla Türkçe metne çevrilir", () => {
+  const pending = readBookingLimitDetails({
+    currentCount: 3,
+    errorCode: "BOOKING_PENDING_LIMIT_EXCEEDED",
+    limit: 3,
+    windowHours: null
+  });
+  assert.equal(
+    getCreateErrorCopy(429, "BOOKING_PENDING_LIMIT_EXCEEDED", pending),
+    "Onay bekleyen 3/3 talebin var; birini iptal et ya da işletmelerin yanıtını bekle."
+  );
+  const daily = readBookingLimitDetails({
+    currentCount: 10,
+    errorCode: "BOOKING_DAILY_LIMIT_EXCEEDED",
+    limit: 10,
+    windowHours: 24
+  });
+  assert.equal(
+    getCreateErrorCopy(429, "BOOKING_DAILY_LIMIT_EXCEEDED", daily),
+    "Son 24 saatteki talep sınırına (10) ulaştın. Biraz sonra tekrar dene."
+  );
+  assert.equal(readBookingLimitDetails(null), null);
+  assert.match(
+    getCreateErrorCopy(400, "PUBLIC_APPOINTMENT_REQUEST_BEYOND_HORIZON"),
+    /bir yıl/
+  );
+});
+
+test("tarih ufku ve UTC başlangıç dönüşümü", () => {
+  assert.equal(addDaysToDateString("2026-12-13", bookingHorizonDays), "2027-12-14");
+  assert.equal(addDaysToDateString("2028-02-28", 1), "2028-02-29");
+  assert.equal(toUtcIsoString("2026-12-14T07:00:00+00:00"), "2026-12-14T07:00:00.000Z");
+  assert.equal(toUtcIsoString("2026-12-14T10:00:00+03:00"), "2026-12-14T07:00:00.000Z");
+  assert.equal(toUtcIsoString("2026-12-14T07:00:00"), "2026-12-14T07:00:00.000Z");
+  assert.equal(toUtcIsoString("2026-12-14T07:00:00Z"), "2026-12-14T07:00:00.000Z");
 });

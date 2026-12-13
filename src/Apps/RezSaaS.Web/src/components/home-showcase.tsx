@@ -338,10 +338,10 @@ export function HomeShowcase({ contactEmail, year }: HomeShowcaseProps) {
                   className="mb-1.5 block text-sm font-medium text-foreground"
                   htmlFor="home-search-text"
                 >
-                  İşletme veya hizmet
+                  İşletme adı
                 </label>
                 <Combobox
-                  ariaLabel="İşletme veya hizmet"
+                  ariaLabel="İşletme adı"
                   className={SEARCH_FIELD}
                   emptyText="İşletme bulunamadı"
                   id="home-search-text"
@@ -350,7 +350,7 @@ export function HomeShowcase({ contactEmail, year }: HomeShowcaseProps) {
                   name="searchText"
                   onQueryChange={businessSuggest.onQueryChange}
                   options={businessSuggest.options}
-                  placeholder="Örn. kuaför ya da salon adı"
+                  placeholder="Örn. salon adı"
                 />
               </div>
               <div className="min-w-0">

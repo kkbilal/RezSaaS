@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient } from "@/shared/api/client";
+import { readApiErrorCode } from "@/shared/api/error-code";
 import { Button } from "@/shared/ui/button";
 import { DialogFormPanel, DialogOverlay } from "@/shared/ui/dialog";
 
@@ -22,15 +23,15 @@ export function PlatformMembershipAddDialog({
   tenantName
 }: PlatformMembershipAddDialogProps) {
   const router = useRouter();
-  const [userAccountId, setUserAccountId] = useState("");
+  const [userEmail, setUserEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!userAccountId.trim()) {
-      setError("Kullanıcı kimliği zorunlu.");
+    if (!userEmail.trim()) {
+      setError("E-posta zorunlu.");
       return;
     }
 
@@ -42,7 +43,7 @@ export function PlatformMembershipAddDialog({
         "/api/admin/tenants/{tenantId}/memberships",
         {
           body: {
-            userAccountId: userAccountId.trim(),
+            userEmail: userEmail.trim(),
             role: ownerRole
           },
           params: {
@@ -52,7 +53,9 @@ export function PlatformMembershipAddDialog({
       );
 
       if (!result.response.ok) {
-        setError(getMembershipErrorCopy(result.response.status));
+        setError(
+          getMembershipErrorCopy(result.response.status, readApiErrorCode(result.error))
+        );
         return;
       }
 
@@ -74,21 +77,27 @@ export function PlatformMembershipAddDialog({
           </h2>
           <p className="text-sm leading-7 text-[var(--rs-muted)]">
             {tenantName ? `${tenantName} için ` : ""}eklenen kişi tüm şubeleri
-            yönetir. Kişinin aktif bir RezSaaS hesabı olmalı.
+            yönetir. Kişinin RezSaaS&apos;a kayıtlı ve e-postasını doğrulamış olması
+            gerekir.
           </p>
         </div>
 
         <div className="mt-6 grid gap-4">
           <label className="grid gap-2 text-sm font-medium text-[var(--rs-ink)]">
-            Kullanıcı kimliği
+            İşletme sahibinin e-postası
             <input
-              className="min-h-12 rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 font-mono text-sm text-[var(--rs-ink)] outline-none transition focus:border-[var(--rs-accent)] focus:ring-4 focus:ring-[rgba(99_102_241_/_0.18)]"
-              onChange={(event) => setUserAccountId(event.target.value)}
-              placeholder="00000000-0000-0000-0000-000000000000"
+              autoComplete="off"
+              className="min-h-12 rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 text-sm text-[var(--rs-ink)] outline-none transition focus:border-[var(--rs-accent)] focus:ring-4 focus:ring-[rgba(99_102_241_/_0.18)]"
+              maxLength={256}
+              onChange={(event) => setUserEmail(event.target.value)}
+              placeholder="sahip@ornek.com"
               required
-              type="text"
-              value={userAccountId}
+              type="email"
+              value={userEmail}
             />
+            <span className="text-xs font-normal text-[var(--rs-muted)]">
+              Sahibin RezSaaS&apos;a kayıtlı ve doğrulanmış e-postası
+            </span>
           </label>
 
           <p className="rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface-muted)] px-4 py-3 text-sm text-[var(--rs-ink)]">
@@ -110,7 +119,7 @@ export function PlatformMembershipAddDialog({
             Vazgeç
           </Button>
           <Button
-            disabled={isSubmitting || !userAccountId.trim()}
+            disabled={isSubmitting || !userEmail.trim()}
             type="submit"
             variant="primary"
           >
@@ -122,9 +131,21 @@ export function PlatformMembershipAddDialog({
   );
 }
 
-function getMembershipErrorCopy(status: number) {
+function getMembershipErrorCopy(status: number, errorCode: string | null) {
+  switch (errorCode) {
+    case "USER_ACCOUNT_NOT_FOUND":
+    case "OWNER_ACCOUNT_NOT_FOUND":
+      return "Bu e-postayla aktif bir kullanıcı bulunamadı. Kişinin önce RezSaaS'a kayıt olup e-postasını doğrulaması gerekiyor.";
+    case "ADMIN_TENANT_MEMBERSHIP_INVALID_USER":
+    case "INVALID_REQUEST_BODY":
+      return "E-postayı kontrol et; geçerli görünmüyor.";
+    case "MEMBERSHIP_ROLE_NOT_SUPPORTED":
+      return "Bu rol şu an desteklenmiyor. Platformdan yalnız işletme sahibi eklenebilir.";
+    default:
+      break;
+  }
   if (status === 400) {
-    return "Kullanıcı kimliğini kontrol et; geçerli görünmüyor.";
+    return "E-postayı kontrol et; geçerli görünmüyor.";
   }
   if (status === 401) {
     return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";

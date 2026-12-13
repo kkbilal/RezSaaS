@@ -131,9 +131,12 @@ export function getStatusLabel(status: string | null | undefined): string {
 
 export function StatusBadge({
   className,
+  label,
   status
 }: {
   className?: string;
+  /** Audience-specific copy (e.g. customer view); tone and icon still follow status. */
+  label?: string;
   status: string | null | undefined;
 }) {
   const definition = resolveStatus(status);
@@ -148,7 +151,7 @@ export function StatusBadge({
       )}
     >
       <Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2.25} />
-      {definition.label}
+      {label ?? definition.label}
     </span>
   );
 }

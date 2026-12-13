@@ -76,7 +76,7 @@ export function PlatformSanctionApplyDialog({
           body: {
             type: sanctionType,
             reason: reason.trim(),
-            endsAtUtc: endsAtUtc ? `${endsAtUtc}:00Z` : undefined
+            endsAtUtc: endsAtUtc ? `${endsAtUtc.slice(0, 16)}:00Z` : undefined
           },
           params: {
             path: { userAccountId }

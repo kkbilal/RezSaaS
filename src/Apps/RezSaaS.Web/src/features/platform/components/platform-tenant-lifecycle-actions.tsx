@@ -127,7 +127,7 @@ export function PlatformTenantLifecycleActions({
             <h3 className="font-semibold tracking-[-0.03em] text-[var(--rs-ink)]">
               İşletme durumu
             </h3>
-            <StatusBadge status={tenant.status ?? "Unknown"} />
+            <StatusBadge status={tenant.status} />
           </div>
           <p className="mt-2 text-sm leading-6 text-[var(--rs-muted)]">
             Askıya alma, yeniden etkinleştirme ve kapatma için gerekçe zorunludur.
@@ -171,7 +171,7 @@ export function PlatformTenantLifecycleActions({
             titleId="platform-tenant-lifecycle-title"
           >
             <div className="space-y-4">
-              <StatusBadge status={tenant.status ?? "Unknown"} />
+              <StatusBadge status={tenant.status} />
               <h2
                 className="text-3xl font-semibold tracking-[-0.06em] text-[var(--rs-ink)]"
                 id="platform-tenant-lifecycle-title"

@@ -82,6 +82,44 @@ const IDENTITY_ERROR_COPY: Record<string, string> = {
   PasswordTooShort: "Parolan en az 12 karakter olmalı."
 };
 
+// AUTH_INVALID_REQUEST: /api/auth/* ValidationProblem; errors are keyed by field name
+// (empty or too long email/password, oversized codes).
+const AUTH_FIELD_COPY: Record<string, string> = {
+  Email: "E-posta adresini kontrol et; boş olamaz ve en fazla 256 karakter olabilir.",
+  Password: "Parolanı kontrol et; boş olamaz ve en fazla 128 karakter olabilir.",
+  NewPassword: "Yeni parolanı kontrol et; boş olamaz ve en fazla 128 karakter olabilir.",
+  OldPassword: "Mevcut parolanı kontrol et; boş olamaz ve en fazla 128 karakter olabilir.",
+  ResetCode: "Sıfırlama kodu geçersiz görünüyor. E-postadaki bağlantıyı yeniden aç ya da yeni kod iste.",
+  TwoFactorCode: "Doğrulama kodunu kontrol et.",
+  TwoFactorRecoveryCode: "Kurtarma kodunu kontrol et."
+};
+
+export const AUTH_INVALID_REQUEST_COPY =
+  "Bilgileri kontrol et; bazı alanlar boş ya da çok uzun.";
+
+export const INVALID_REQUEST_BODY_COPY =
+  "İstek okunamadı. Sayfayı yenileyip tekrar dene.";
+
+function getRequestValidationMessages(problem: ProblemBody): string[] | null {
+  if (problem.errorCode === "INVALID_REQUEST_BODY") {
+    return [INVALID_REQUEST_BODY_COPY];
+  }
+
+  if (problem.errorCode !== "AUTH_INVALID_REQUEST") {
+    return null;
+  }
+
+  const messages = new Set<string>();
+  for (const key of Object.keys(problem.errors ?? {})) {
+    const copy = AUTH_FIELD_COPY[key];
+    if (copy) {
+      messages.add(copy);
+    }
+  }
+
+  return messages.size > 0 ? [...messages] : [AUTH_INVALID_REQUEST_COPY];
+}
+
 export const RATE_LIMIT_COPY =
   "Kısa sürede çok fazla deneme yapıldı. Bir dakika bekleyip tekrar dene.";
 
@@ -96,6 +134,11 @@ export function getIdentityErrorMessages(
   }
 
   const problem = readProblem(body);
+  const requestMessages = getRequestValidationMessages(problem);
+  if (requestMessages) {
+    return requestMessages;
+  }
+
   const messages = new Set<string>();
 
   for (const key of Object.keys(problem.errors ?? {})) {
@@ -114,6 +157,7 @@ export type LoginFailure =
   | { kind: "requiresTwoFactor"; message: string }
   | { kind: "invalidCredentials"; message: string }
   | { kind: "rateLimited"; message: string }
+  | { kind: "invalidRequest"; message: string }
   | { kind: "unknown"; message: string };
 
 // MapIdentityApi /login 401 gövdesi: Problem(detail = SignInResult.ToString())
@@ -125,6 +169,13 @@ export function getLoginFailure(
 ): LoginFailure {
   if (status === 429) {
     return { kind: "rateLimited", message: RATE_LIMIT_COPY };
+  }
+
+  if (status === 400) {
+    const requestMessages = getRequestValidationMessages(readProblem(body));
+    if (requestMessages) {
+      return { kind: "invalidRequest", message: requestMessages.join(" ") };
+    }
   }
 
   if (status !== 401) {

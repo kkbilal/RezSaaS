@@ -57,7 +57,7 @@ export function PlatformUserAbuseOverviewPage({
           </p>
           <div className="mt-3">
             {overview.risk ? (
-              <StatusBadge status={overview.risk.level ?? "Unknown"} />
+              <StatusBadge status={overview.risk.level} />
             ) : (
               <span className="text-sm text-muted-foreground">Bilgi yok</span>
             )}
@@ -211,7 +211,7 @@ export function PlatformUserAbuseOverviewPage({
                 key={event.eventId}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <StatusBadge status={event.severity ?? "Unknown"} />
+                  <StatusBadge status={event.severity} />
                   <span className="font-mono text-xs text-muted-foreground">
                     {shortGuid(event.eventId)}
                   </span>
@@ -325,7 +325,7 @@ function SanctionCard({
   return (
     <div className="rounded-lg border border-border bg-background p-4 text-sm transition-colors hover:bg-muted/50">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <StatusBadge status={sanction.type ?? "Unknown"} />
+        <StatusBadge status={sanction.type} />
         <StatusBadge status={sanction.isActive ? "Active" : "Revoked"} />
       </div>
       <p className="mt-3 font-medium text-foreground">

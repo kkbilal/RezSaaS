@@ -55,6 +55,8 @@ export default async function CustomerAppointmentsRoute() {
       <CustomerAppointmentsPage
         items={history.items}
         nowUtc={new Date().toISOString()}
+        pageSize={history.pageSize}
+        totalCount={history.totalCount}
       />
     </CustomerShell>
   );

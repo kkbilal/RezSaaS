@@ -69,13 +69,52 @@ export function isBookingLimitErrorCode(errorCode?: string | null) {
   );
 }
 
+/** Numbers from the 429 PublicAppointmentRequestLimitErrorResponse body. */
+export type BookingLimitDetails = {
+  currentCount: number | null;
+  limit: number | null;
+  windowHours: number | null;
+};
+
+export function readBookingLimitDetails(body: unknown): BookingLimitDetails | null {
+  if (!body || typeof body !== "object") {
+    return null;
+  }
+
+  const record = body as Record<string, unknown>;
+  const readCount = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+
+  return {
+    currentCount: readCount(record.currentCount),
+    limit: readCount(record.limit),
+    windowHours: readCount(record.windowHours)
+  };
+}
+
 /** Maps a create-request failure to Turkish copy; errorCode wins over the bare status. */
-export function getCreateErrorCopy(status: number, errorCode?: string | null) {
+export function getCreateErrorCopy(
+  status: number,
+  errorCode?: string | null,
+  limitDetails?: BookingLimitDetails | null
+) {
+  const limit = limitDetails?.limit ?? null;
+  const currentCount = limitDetails?.currentCount ?? null;
+
   switch (errorCode) {
     case "BOOKING_PENDING_LIMIT_EXCEEDED":
-      return "Onay bekleyen talep sınırına ulaştın. Yeni talep göndermek için işletmelerin mevcut taleplerini yanıtlamasını bekle ya da Randevularım sayfasından birini iptal et.";
-    case "BOOKING_DAILY_LIMIT_EXCEEDED":
-      return "Bugün için talep sınırına ulaştın. Yarın yeniden talep gönderebilirsin.";
+      if (limit !== null && currentCount !== null) {
+        return `Onay bekleyen ${currentCount}/${limit} talebin var; birini iptal et ya da işletmelerin yanıtını bekle.`;
+      }
+      return "Onay bekleyen talep sınırına ulaştın; birini iptal et ya da işletmelerin yanıtını bekle.";
+    case "BOOKING_DAILY_LIMIT_EXCEEDED": {
+      const hours = limitDetails?.windowHours ?? 24;
+      return limit !== null
+        ? `Son ${hours} saatteki talep sınırına (${limit}) ulaştın. Biraz sonra tekrar dene.`
+        : `Son ${hours} saatteki talep sınırına ulaştın. Biraz sonra tekrar dene.`;
+    }
+    case "PUBLIC_APPOINTMENT_REQUEST_BEYOND_HORIZON":
+      return "Bu tarih için henüz talep alınmıyor. En fazla bir yıl sonrası için talep gönderebilirsin.";
     case "APPOINTMENT_REQUEST_TOO_SOON":
       return "Bu saate artık talep oluşturulamıyor. Daha ileri bir saat seç.";
     default:
@@ -103,6 +142,35 @@ export function getCreateErrorCopy(status: number, errorCode?: string | null) {
   }
 
   return "Talep şu anda gönderilemedi. Lütfen tekrar dene.";
+}
+
+/** Days past "today" (branch timezone) that public slot search accepts. */
+export const bookingHorizonDays = 366;
+
+/** Adds whole days to a "YYYY-MM-DD" date string (calendar math in UTC, no zone shift). */
+export function addDaysToDateString(value: string, days: number): string {
+  const date = new Date(`${value}T00:00:00Z`);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+const explicitOffsetPattern = /(?:[zZ]|[+-]\d{2}:?\d{2})$/;
+
+/**
+ * Request bodies must carry an explicit offset (the API rejects offset-less
+ * DateTimeOffset values). startUtc comes from the slot API as a UTC instant; this
+ * normalizes it to "...Z" and treats an offset-less value as UTC.
+ */
+export function toUtcIsoString(value: string): string {
+  const candidate = explicitOffsetPattern.test(value) ? value : `${value}Z`;
+  const date = new Date(candidate);
+
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
 }
 
 export function readErrorCode(body: unknown): string | null {

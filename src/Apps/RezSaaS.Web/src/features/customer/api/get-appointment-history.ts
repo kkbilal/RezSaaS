@@ -9,6 +9,8 @@ export type CustomerAppointmentHistoryState =
   | {
       items: CustomerAppointmentHistoryItem[];
       kind: "ready";
+      pageSize: number;
+      totalCount: number;
     }
   | {
       items: [];
@@ -42,9 +44,13 @@ export async function getCustomerAppointmentHistory(
       };
     }
 
+    const items = data?.items ?? [];
+
     return {
-      items: data?.items ?? [],
-      kind: "ready"
+      items,
+      kind: "ready",
+      pageSize: data?.pageSize ?? take,
+      totalCount: data?.totalCount ?? items.length
     };
   } catch {
     return {

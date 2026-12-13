@@ -356,7 +356,7 @@ function AppealList({
                 key={appeal.appealId}
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <StatusBadge status={appeal.status ?? "Unknown"} />
+                  <StatusBadge status={appeal.status} />
                   <span className="font-mono text-xs text-muted-foreground">
                     {shortGuid(appeal.appealId)}
                   </span>
@@ -423,7 +423,7 @@ function ClosureCaseList({
                 key={closureCase.closureCaseId}
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <StatusBadge status={closureCase.status ?? "Unknown"} />
+                  <StatusBadge status={closureCase.status} />
                   <span className="font-mono text-xs text-muted-foreground">
                     {shortGuid(closureCase.closureCaseId)}
                   </span>
@@ -528,7 +528,7 @@ function AppealDetailCard({
               {shortGuid(appeal.targetId)}
             </CardDescription>
           </div>
-          <StatusBadge status={appeal.status ?? "Unknown"} />
+          <StatusBadge status={appeal.status} />
         </div>
       </CardHeader>
 
@@ -592,7 +592,7 @@ function ClosureDetailCard({
               Kullanıcı · {shortGuid(closureCase.userAccountId)}
             </CardDescription>
           </div>
-          <StatusBadge status={status ?? "Unknown"} />
+          <StatusBadge status={status} />
         </div>
       </CardHeader>
 

@@ -4,12 +4,16 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, Clock, History } from "lucide-react";
 import {
+  addDaysToDateString,
   bookingDraftStorageKey,
+  bookingHorizonDays,
   createBookingDraft,
   getCreateErrorCopy,
   parseBookingDraft,
+  readBookingLimitDetails,
   readErrorCode,
   shouldRecoverSlotSelection,
+  toUtcIsoString,
   type BookingDraft
 } from "@/features/public-booking/lib/booking-draft";
 import type { PublicBusinessProfile } from "@/features/public-discovery/api/public-businesses";
@@ -95,6 +99,7 @@ export function PublicBookingPanel({ profile }: PublicBookingPanelProps) {
   );
   const branchTimeZoneId = selectedBranch?.timeZoneId ?? "Europe/Istanbul";
   const today = getTodayInTimeZone(branchTimeZoneId);
+  const maxDate = addDaysToDateString(today, bookingHorizonDays);
   const [date, setDate] = useState(() =>
     getTodayInTimeZone(branches[0]?.timeZoneId ?? "Europe/Istanbul")
   );
@@ -211,7 +216,10 @@ export function PublicBookingPanel({ profile }: PublicBookingPanelProps) {
       );
 
       if (!response.ok || !data) {
-        setSlotState({ error: getSlotErrorCopy(response.status), isLoading: false });
+        setSlotState({
+          error: getSlotErrorCopy(response.status, searchDate > maxDate),
+          isLoading: false
+        });
         return;
       }
 
@@ -225,7 +233,7 @@ export function PublicBookingPanel({ profile }: PublicBookingPanelProps) {
   }
 
   function selectDate(nextDate: string) {
-    if (!nextDate || nextDate < today) {
+    if (!nextDate || nextDate < today || nextDate > maxDate) {
       return;
     }
 
@@ -283,7 +291,7 @@ export function PublicBookingPanel({ profile }: PublicBookingPanelProps) {
             branchSlug: selectedBranch.slug,
             serviceVariantIds: selectedVariantIds,
             staffMemberId: selectedStaffId || null,
-            startUtc: selectedSlotStartUtc
+            startUtc: toUtcIsoString(selectedSlotStartUtc)
           },
           params: {
             header: { "Idempotency-Key": requestIdempotencyKey },
@@ -310,7 +318,11 @@ export function PublicBookingPanel({ profile }: PublicBookingPanelProps) {
 
         setSubmitState({
           kind: "error",
-          message: getCreateErrorCopy(response.status, errorCode)
+          message: getCreateErrorCopy(
+            response.status,
+            errorCode,
+            response.status === 429 ? readBookingLimitDetails(error) : null
+          )
         });
         return;
       }
@@ -436,6 +448,7 @@ export function PublicBookingPanel({ profile }: PublicBookingPanelProps) {
               <input
                 aria-label="Başka bir tarih seç"
                 className="min-h-9 rounded-md border bg-transparent px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                max={maxDate}
                 min={today}
                 onChange={(event) => selectDate(event.target.value)}
                 type="date"
@@ -1172,7 +1185,11 @@ function formatDeadline(expiresAtUtc: string, branchTimeZoneId: string) {
   }
 }
 
-function getSlotErrorCopy(status: number) {
+function getSlotErrorCopy(status: number, isBeyondHorizon: boolean) {
+  if (status === 400 && isBeyondHorizon) {
+    return "Bu tarih için henüz saat açılmadı. En fazla bir yıl sonrası için saat arayabilirsin.";
+  }
+
   if (status === 400) {
     return "Seçimlerden biri eksik veya geçersiz. Hizmeti ve tarihi kontrol et.";
   }
