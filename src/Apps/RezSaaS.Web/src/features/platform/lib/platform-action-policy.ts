@@ -38,10 +38,10 @@ export function getTenantLifecycleActionConfig(
     return {
       confirmPhrase: tenantSlug,
       description:
-        "Suspended tenant public discovery, slot arama, yeni booking ve işletme operasyonlarına kapanır; müşteri mevcut geçmişini görmeye devam eder.",
+        "Askıdaki işletme keşifte görünmez, yeni talep alamaz ve panel işlemleri durur; müşteriler mevcut taleplerini görmeye devam eder.",
       isDangerous: true,
-      label: "Suspend",
-      title: `${tenantName} tenant'ını askıya al`
+      label: "Askıya al",
+      title: `${tenantName} işletmesini askıya al`
     };
   }
 
@@ -49,20 +49,20 @@ export function getTenantLifecycleActionConfig(
     return {
       confirmPhrase: tenantSlug,
       description:
-        "Reactivation yalnız Suspended tenant için geçerlidir. Closed tenant terminaldir ve bu akıştan geri alınamaz.",
+        "Yalnız askıdaki işletme yeniden etkinleştirilebilir. Kapatılan işletme yeniden açılamaz.",
       isDangerous: false,
-      label: "Reactivate",
-      title: `${tenantName} tenant'ını yeniden aktif et`
+      label: "Yeniden etkinleştir",
+      title: `${tenantName} işletmesini yeniden etkinleştir`
     };
   }
 
   return {
     confirmPhrase: `KAPAT ${tenantSlug}`,
     description:
-      "Close terminaldir. Tenant tekrar aktif edilemez; public discovery, yeni booking ve işletme operasyonları kalıcı olarak kapanır.",
+      "Kapatma geri alınamaz. İşletme keşiften kalkar, yeni talep alamaz ve panel işlemleri kalıcı olarak durur.",
     isDangerous: true,
-    label: "Close",
-    title: `${tenantName} tenant'ını kalıcı kapat`
+    label: "Kalıcı kapat",
+    title: `${tenantName} işletmesini kalıcı kapat`
   };
 }
 
@@ -75,16 +75,16 @@ export function getTenantLifecycleActionAvailability(
   if (action === "suspend") {
     return status === "Active"
       ? null
-      : "Suspend yalnız Active tenant için açılır.";
+      : "Yalnız aktif işletme askıya alınabilir.";
   }
 
   if (action === "reactivate") {
     return status === "Suspended"
       ? null
-      : "Reactivate yalnız Suspended tenant için açılır.";
+      : "Yalnız askıdaki işletme yeniden etkinleştirilebilir.";
   }
 
-  return status === "Closed" ? "Closed tenant terminaldir." : null;
+  return status === "Closed" ? "Kapatılan işletme yeniden açılamaz." : null;
 }
 
 export function validateTenantLifecycleActionDraft(
@@ -132,7 +132,7 @@ function getTenantDisplayName(tenant: PlatformTenantLifecycleInput) {
 }
 
 function getTenantConfirmationSlug(tenant: PlatformTenantLifecycleInput) {
-  return tenant.slug?.trim() || tenant.tenantId?.trim() || "tenant";
+  return tenant.slug?.trim() || tenant.tenantId?.trim() || "isletme";
 }
 
 function containsSensitiveOperationalText(value: string) {

@@ -40,19 +40,19 @@ type PlatformAppealsPageProps = {
 
 const appealStatusFilters = [
   { label: "Hepsi", value: undefined },
-  { label: "PendingReview", value: "PendingReview" },
-  { label: "Accepted", value: "Accepted" },
-  { label: "Rejected", value: "Rejected" }
+  { label: "İncelemede", value: "PendingReview" },
+  { label: "Kabul edildi", value: "Accepted" },
+  { label: "Reddedildi", value: "Rejected" }
 ];
 
 const closureStatusFilters = [
   { label: "Hepsi", value: undefined },
-  { label: "PendingApproval", value: "PendingApproval" },
-  { label: "Approved", value: "Approved" },
-  { label: "Executing", value: "Executing" },
-  { label: "Executed", value: "Executed" },
-  { label: "CancelledByAppeal", value: "CancelledByAppeal" },
-  { label: "Rejected", value: "Rejected" }
+  { label: "Onay bekliyor", value: "PendingApproval" },
+  { label: "Onaylandı", value: "Approved" },
+  { label: "İşleniyor", value: "Executing" },
+  { label: "Tamamlandı", value: "Executed" },
+  { label: "İtirazla kapandı", value: "CancelledByAppeal" },
+  { label: "Reddedildi", value: "Rejected" }
 ];
 
 export function PlatformAppealsPage({
@@ -194,7 +194,7 @@ function AppealFilters({ filters }: { filters: PlatformAppealsFilters }) {
       <CardHeader className="px-5">
         <CardTitle>İnceleme filtresi</CardTitle>
         <CardDescription>
-          Backend `userAccountId`, `status` ve `take` sözleşmeleriyle çalışır.
+          Kullanıcıya ve duruma göre süz.
         </CardDescription>
       </CardHeader>
 
@@ -217,7 +217,7 @@ function AppealFilters({ filters }: { filters: PlatformAppealsFilters }) {
               defaultValue={filters.userAccountId ?? ""}
               id="userAccountId"
               name="userAccountId"
-              placeholder="UserAccountId"
+              placeholder="Kullanıcı kimliği"
               type="search"
             />
           </div>
@@ -304,7 +304,7 @@ function SafetyCard() {
 
       <CardContent className="space-y-3 px-5">
         <RuleLine text="Accept/reject, closure approve/reject ve execute mutationları açıldı." />
-        <RuleLine text="Closure proposal için iki farklı step-up admin, teslim edilmiş notice ve itiraz penceresi gerekir." />
+        <RuleLine text="Hesap kapatma için iki farklı platform yöneticisinin onayı, müşteriye ulaşmış bildirim ve dolmuş itiraz süresi gerekir." />
         <RuleLine text="Internal reason yalnız platform yüzeyinde görünür; müşteri yüzeyine CustomerNotice gider." />
       </CardContent>
     </Card>
@@ -398,14 +398,14 @@ function ClosureCaseList({
   return (
     <Card className="gap-5 py-5">
       <CardHeader className="px-5">
-        <CardTitle>Closure cases</CardTitle>
+        <CardTitle>Hesap kapatma vakaları</CardTitle>
         <CardDescription>
           Kalıcı hesap kapatma saga durumları ve mutasyonları.
         </CardDescription>
       </CardHeader>
       <CardContent className="px-5">
         {closureCases.length === 0 ? (
-          <EmptyState title="Bu filtreyle closure case bulunamadı." />
+          <EmptyState title="Bu filtreyle hesap kapatma vakası bulunamadı." />
         ) : (
           <div className="grid gap-3">
             {closureCases.map((closureCase) => (
@@ -474,7 +474,7 @@ function DetailGrid({
         <CardContent>
           <EmptyState
             title="Detay seçilmedi"
-            description="Liste üzerinden bir itiraz veya closure case seçildiğinde karar bağlamı burada açılır."
+            description="Listeden bir itiraz veya hesap kapatma vakası seçtiğinde ayrıntılar burada görünür."
           />
         </CardContent>
       </Card>
@@ -587,7 +587,7 @@ function ClosureDetailCard({
       <CardHeader className="px-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1.5">
-            <CardTitle>Closure case detayı</CardTitle>
+            <CardTitle>Hesap kapatma ayrıntısı</CardTitle>
             <CardDescription>
               Kullanıcı · {shortGuid(closureCase.userAccountId)}
             </CardDescription>

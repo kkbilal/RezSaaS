@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { requirePlatformSession } from "@/features/session/lib/guards";
 import { routes } from "@/shared/config/routes";
 import { getPlatformUserAbuseOverview } from "@/features/platform/api/get-platform-user-abuse-overview";
@@ -36,8 +35,8 @@ export default async function AbuseUserPage(props: { params: Params }) {
       <PrivateRouteState
         actionHref={routes.public.home}
         actionLabel="Ana sayfaya dön"
-        description="Bu route yalnızca PlatformAdmin rolü olan hesaplar içindir."
-        eyebrow="Platform Control-plane"
+        description="Bu sayfa yalnızca platform yöneticileri içindir."
+        eyebrow="Platform yönetimi"
         title="Platform yetkisi yok"
       />
     );

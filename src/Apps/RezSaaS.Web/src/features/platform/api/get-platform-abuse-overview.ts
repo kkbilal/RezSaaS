@@ -92,7 +92,7 @@ export async function getPlatformAbuseOverview(): Promise<PlatformAbuseOverviewS
       return {
         kind: "forbidden",
         reason:
-          "Bu ekran PlatformAdmin rolü ve geçerli MFA/step-up oturumu gerektirir."
+          "Bu ekran için platform yöneticisi yetkisi ve ek güvenlik doğrulaması gerekir."
       };
     }
 
@@ -100,14 +100,14 @@ export async function getPlatformAbuseOverview(): Promise<PlatformAbuseOverviewS
       return {
         kind: "unavailable",
         reason:
-          "Platform operasyon rate limit'i devrede. Kısa süre sonra tekrar denenmeli."
+          "Çok sık deneme yaptın, biraz bekleyip tekrar dene."
       };
     }
 
     if (results.some((result) => !result.response.ok)) {
       return {
         kind: "unavailable",
-        reason: "Platform abuse verisi şu anda alınamadı."
+        reason: "Kötüye kullanım verisi şu anda alınamadı."
       };
     }
 
@@ -124,7 +124,7 @@ export async function getPlatformAbuseOverview(): Promise<PlatformAbuseOverviewS
   } catch {
     return {
       kind: "unavailable",
-      reason: "Platform abuse verisi şu anda yüklenemedi."
+      reason: "Kötüye kullanım verisi şu anda yüklenemedi."
     };
   }
 }

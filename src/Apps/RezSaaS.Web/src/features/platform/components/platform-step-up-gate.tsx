@@ -41,7 +41,7 @@ export function PlatformStepUpGate({ sessionEmail }: { sessionEmail: string }) {
       setRecoveryCode("");
       router.refresh();
     } catch {
-      setError("Step-up doğrulaması şu anda tamamlanamadı. Lütfen tekrar dene.");
+      setError("Güvenlik doğrulaması şu anda tamamlanamadı. Lütfen tekrar dene.");
     } finally {
       setIsSubmitting(false);
     }
@@ -52,15 +52,14 @@ export function PlatformStepUpGate({ sessionEmail }: { sessionEmail: string }) {
       <Card className="fade-up w-full max-w-3xl p-7 sm:p-9">
         <CardHeader>
           <p className="w-fit rounded-full bg-[var(--rs-warning-soft)] px-4 py-2 text-sm font-medium text-[var(--rs-warning)]">
-            PlatformAdmin step-up gerekli
+            Ek güvenlik doğrulaması gerekli
           </p>
           <CardTitle className="mt-5 text-4xl sm:text-5xl">
             Yüksek riskli platform ekranı için oturumu güçlendir.
           </CardTitle>
           <CardDescription className="max-w-2xl">
-            {sessionEmail} hesabı PlatformAdmin rolüne sahip, ancak geçerli
-            MFA/step-up oturumu yok. Admin API çağrıları bu doğrulama olmadan
-            yapılmaz.
+            {sessionEmail} hesabıyla platform yönetimine devam etmek için
+            parolanı ve doğrulama uygulamandaki kodu gir.
           </CardDescription>
         </CardHeader>
 
@@ -75,7 +74,7 @@ export function PlatformStepUpGate({ sessionEmail }: { sessionEmail: string }) {
             />
           </FormField>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField hint="Authenticator kodu varsa gir." label="MFA kodu">
+            <FormField hint="Doğrulama uygulamasındaki 6 haneli kod." label="Doğrulama kodu">
               <TextInput
                 autoComplete="one-time-code"
                 inputMode="numeric"
@@ -83,7 +82,7 @@ export function PlatformStepUpGate({ sessionEmail }: { sessionEmail: string }) {
                 value={twoFactorCode}
               />
             </FormField>
-            <FormField hint="MFA yerine recovery code kullanılabilir." label="Recovery code">
+            <FormField hint="Uygulamana erişemiyorsan kurtarma kodunu kullan." label="Kurtarma kodu">
               <TextInput
                 autoComplete="one-time-code"
                 onChange={(event) => setRecoveryCode(event.target.value)}
@@ -100,7 +99,7 @@ export function PlatformStepUpGate({ sessionEmail }: { sessionEmail: string }) {
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <Button disabled={isSubmitting} type="submit">
-              {isSubmitting ? "Doğrulanıyor..." : "Step-up oturumu aç"}
+              {isSubmitting ? "Doğrulanıyor..." : "Doğrula"}
             </Button>
             <Button asChild variant="secondary">
               <Link href={routes.public.home}>Ana sayfaya dön</Link>
@@ -114,7 +113,7 @@ export function PlatformStepUpGate({ sessionEmail }: { sessionEmail: string }) {
 
 function getStepUpErrorCopy(status: number) {
   if (status === 400) {
-    return "Step-up isteği eksik veya geçersiz.";
+    return "Doğrulama isteği eksik veya geçersiz.";
   }
 
   if (status === 401) {
@@ -126,8 +125,8 @@ function getStepUpErrorCopy(status: number) {
   }
 
   if (status === 429) {
-    return "Çok fazla step-up denemesi yapıldı. Lütfen kısa süre sonra tekrar dene.";
+    return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
 
-  return "Step-up doğrulaması tamamlanamadı.";
+  return "Güvenlik doğrulaması tamamlanamadı.";
 }

@@ -39,23 +39,23 @@ export function PlatformAbusePage({
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <PageHeader
-        eyebrow="Platform control-plane"
-        title="Abuse ve itiraz sinyalleri"
-        description="Abuse raporları onaylanabilir veya reddedilebilir. Strike, sanction ve closure review mutasyonları kullanıcı detay sayfasında açılır."
+        eyebrow="Platform yönetimi"
+        title="Kötüye kullanım ve itirazlar"
+        description="İşletme bildirimlerini onayla veya reddet. İhlal kaydı, ceza ve hesap kapatma işlemleri kullanıcı detay sayfasındadır."
       />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard label="Bekleyen rapor" value={overview.reports.length} />
         <MetricCard label="Bekleyen itiraz" value={overview.appeals.length} />
-        <MetricCard label="Closure case" value={overview.closureCases.length} />
+        <MetricCard label="Hesap kapatma" value={overview.closureCases.length} />
         <MetricCard label="Operasyon sinyali" value={criticalCount} />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
         <section className="space-y-6">
           <PlatformSection
-            description="İşletme abuse bildirimleri tek başına yaptırım üretmez; PlatformAdmin incelemesi bekler."
-            title="Bekleyen işletme abuse raporları"
+            description="İşletme kötüye kullanım bildirimleri tek başına yaptırım üretmez; platform yöneticisinin incelemesini bekler."
+            title="Bekleyen işletme bildirimleri"
           >
             <ReportList
               onConfirm={(reportId) => setConfirmReportId(reportId)}
@@ -139,7 +139,7 @@ function ReportList({
   reports: PlatformAbuseReport[];
 }) {
   if (reports.length === 0) {
-    return <EmptyState title="Bekleyen işletme abuse raporu yok." />;
+    return <EmptyState title="Bekleyen işletme bildirimi yok." />;
   }
 
   return (
@@ -304,7 +304,7 @@ function ClosureCaseCard({
       </div>
       <div className="mt-5 space-y-3">
         {closureCases.length === 0 ? (
-          <EmptyState title="Closure case kaydı yok." />
+          <EmptyState title="Hesap kapatma kaydı yok." />
         ) : (
           closureCases.map((closureCase) => (
             <div
@@ -339,7 +339,7 @@ function EventCard({ events }: { events: PlatformAbuseEvent[] }) {
       </div>
       <div className="mt-5 space-y-3">
         {events.length === 0 ? (
-          <EmptyState title="Abuse event kaydı yok." />
+          <EmptyState title="Kötüye kullanım olayı yok." />
         ) : (
           events.slice(0, 8).map((event) => (
             <div

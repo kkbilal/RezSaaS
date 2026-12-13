@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -54,7 +54,7 @@ export function PlatformReportConfirmDialog({
       }
 
       onDismiss();
-      showToast("Abuse raporu onaylandı; strike kaydı oluşturuldu.");
+      showToast("Bildirim onaylandı; ihlal kaydı oluşturuldu.");
       router.refresh();
     } catch {
       showToast("Rapor onayı şu anda uygulanamadı.");
@@ -170,7 +170,7 @@ export function PlatformReportDismissDialog({
       }
 
       onDismiss();
-      showToast("Abuse raporu reddedildi.");
+      showToast("Bildirim reddedildi.");
       router.refresh();
     } catch {
       showToast("Rapor reddi şu anda uygulanamadı.");
@@ -250,10 +250,10 @@ function getReviewErrorCopy(status: number) {
     return "Rapor inceleme isteği geçerli değil.";
   }
   if (status === 401) {
-    return "Platform oturumu doğrulanamadı; tekrar giriş gerekebilir.";
+    return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
   }
   if (status === 403) {
-    return "Bu aksiyon için PlatformAdmin step-up oturumu gerekiyor.";
+    return "Bu işlem için ek güvenlik doğrulaması gerekiyor. Doğrulamayı yenileyip tekrar dene.";
   }
   if (status === 404) {
     return "Rapor bulunamadı veya artık görüntülenemiyor.";
@@ -262,10 +262,10 @@ function getReviewErrorCopy(status: number) {
     return "Rapor daha önce karara bağlanmış olabilir.";
   }
   if (status === 422) {
-    return "Backend kuralı bu rapor incelemesini reddetti.";
+    return "Bu işlem kurallar gereği uygulanamıyor.";
   }
   if (status === 429) {
-    return "Platform operasyon rate limit'i devrede.";
+    return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
   return "Rapor incelemesi uygulanamadı.";
 }

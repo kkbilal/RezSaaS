@@ -30,14 +30,14 @@ test("tenant lifecycle availability keeps terminal and status-specific actions c
   assert.equal(getTenantLifecycleActionAvailability("suspend", activeTenant), null);
   assert.equal(
     getTenantLifecycleActionAvailability("reactivate", activeTenant),
-    "Reactivate yalnız Suspended tenant için açılır."
+    "Yalnız askıdaki işletme yeniden etkinleştirilebilir."
   );
   assert.equal(
     getTenantLifecycleActionAvailability("close", {
       ...activeTenant,
       status: "Closed"
     }),
-    "Closed tenant terminaldir."
+    "Kapatılan işletme yeniden açılamaz."
   );
 });
 

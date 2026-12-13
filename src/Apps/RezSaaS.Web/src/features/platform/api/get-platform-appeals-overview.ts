@@ -50,7 +50,8 @@ export async function getPlatformAppealsOverview(
         params: {
           query: {
             status: normalizedFilters.appealStatus,
-            take: 50,
+            page: 1,
+            pageSize: 50,
             userAccountId: normalizedFilters.userAccountId
           }
         }
@@ -59,7 +60,8 @@ export async function getPlatformAppealsOverview(
         params: {
           query: {
             status: normalizedFilters.closureStatus,
-            take: 50,
+            page: 1,
+            pageSize: 50,
             userAccountId: normalizedFilters.userAccountId
           }
         }
@@ -68,7 +70,7 @@ export async function getPlatformAppealsOverview(
 
     const listState = mapResponseState(
       [appealsResult.response, closureCasesResult.response],
-      "İtiraz ve closure case listesi şu anda alınamadı."
+      "İtiraz ve hesap kapatma listesi şu anda alınamadı."
     );
 
     if (listState) {
@@ -123,7 +125,7 @@ export async function getPlatformAppealsOverview(
 
       const detailState = mapDetailResponseState(
         closureResult.response,
-        "Seçili closure case kaydı şu anda alınamadı."
+        "Seçili hesap kapatma kaydı şu anda alınamadı."
       );
 
       if (detailState?.kind === "forbidden") {
@@ -171,7 +173,7 @@ function mapResponseState(
     return {
       kind: "forbidden",
       reason:
-        "Bu ekran PlatformAdmin rolü ve geçerli MFA/step-up oturumu gerektirir."
+        "Bu ekran için platform yöneticisi yetkisi ve ek güvenlik doğrulaması gerekir."
     };
   }
 
@@ -179,7 +181,7 @@ function mapResponseState(
     return {
       kind: "unavailable",
       reason:
-        "Platform operasyon rate limit'i devrede. Kısa süre sonra tekrar denenmeli."
+        "Çok sık deneme yaptın, biraz bekleyip tekrar dene."
     };
   }
 

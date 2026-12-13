@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -7,6 +7,7 @@ import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
 import { Avatar } from "@/shared/ui/avatar";
 import { formatBranchDateTime } from "@/shared/lib/date-time";
+import { LogoutButton } from "@/features/session/components/logout-button";
 
 type PlatformNavValue =
   | "abuse"
@@ -26,8 +27,8 @@ const navItems: Array<{
   label: string;
   value: PlatformNavValue;
 }> = [
-  { href: routes.platform.abuse, label: "Abuse kontrol", value: "abuse" },
-  { href: routes.platform.tenants, label: "Tenantlar", value: "tenants" },
+  { href: routes.platform.abuse, label: "Kötüye kullanım", value: "abuse" },
+  { href: routes.platform.tenants, label: "İşletmeler", value: "tenants" },
   { href: routes.platform.appeals, label: "İtirazlar", value: "appeals" }
 ];
 
@@ -70,14 +71,14 @@ export function PlatformShell({
             <div className="mx-3 mb-2 flex items-center gap-2 rounded-2xl border border-[var(--rs-danger)]/30 bg-[var(--rs-danger-soft)] px-3 py-2">
               <span className="pulse-warning h-2 w-2 rounded-full bg-[var(--rs-danger)]" />
               <span className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[var(--rs-danger)]">
-                Step-up aktif
+                Ek doğrulama aktif
               </span>
             </div>
           ) : (
             <div className="mx-3 mb-2 flex items-center gap-2 rounded-2xl border border-[var(--rs-warning-border)] bg-[var(--rs-warning-soft)] px-3 py-2">
               <span className="h-2 w-2 rounded-full bg-[var(--rs-warning)]" />
               <span className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[var(--rs-warning)]">
-                Step-up gerekli
+                Ek doğrulama gerekli
               </span>
             </div>
           )}
@@ -117,7 +118,7 @@ export function PlatformShell({
             </div>
             {stepUpExpiresAtUtc ? (
               <p className="mt-2 text-[0.6rem] text-[var(--rs-muted)]">
-                Step-up bitiş: {formatBranchDateTime(stepUpExpiresAtUtc, "UTC")}
+                Doğrulama bitişi: {formatBranchDateTime(stepUpExpiresAtUtc, "UTC")}
               </p>
             ) : null}
           </div>
@@ -135,7 +136,7 @@ export function PlatformShell({
                 ☰
               </button>
               <p className="text-sm text-[var(--rs-muted)]">
-                <span className="text-[var(--rs-muted)]/70">Platform control-plane</span>
+                <span className="text-[var(--rs-muted)]/70">Platform yönetimi</span>
                 <span className="mx-2 text-[var(--rs-muted)]/50">/</span>
                 <span className="font-medium text-[var(--rs-ink)]">
                   {resolvePlatformLabel(resolvedActive)}
@@ -146,15 +147,10 @@ export function PlatformShell({
               {stepUpActive ? (
                 <span className="hidden items-center gap-1.5 rounded-full border border-[var(--rs-danger)]/30 bg-[var(--rs-danger-soft)] px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-[var(--rs-danger)] sm:inline-flex">
                   <span className="pulse-warning h-1.5 w-1.5 rounded-full bg-[var(--rs-danger)]" />
-                  Step-up
+                  Doğrulandı
                 </span>
               ) : null}
-              <Link
-                href={routes.public.home}
-                className="text-sm font-medium text-[var(--rs-muted)] hover:text-[var(--rs-ink)]"
-              >
-                Çıkış
-              </Link>
+              <LogoutButton />
             </div>
           </header>
 
@@ -191,9 +187,9 @@ export function PlatformShell({
 
 function resolvePlatformLabel(value: PlatformNavValue): string {
   const map: Record<PlatformNavValue, string> = {
-    abuse: "Abuse kontrol",
+    abuse: "Kötüye kullanım",
     appeals: "İtirazlar",
-    tenants: "Tenantlar"
+    tenants: "İşletmeler"
   };
   return map[value];
 }

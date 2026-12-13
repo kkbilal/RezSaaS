@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -63,7 +63,7 @@ export function PlatformClosureProposalDialog({
       }
 
       onDismiss();
-      showToast("Closure case proposal oluşturuldu.");
+      showToast("Hesap kapatma önerisi oluşturuldu.");
       router.refresh();
     } catch {
       showToast("Closure proposal şu anda oluşturulamadı.");
@@ -126,7 +126,7 @@ export function PlatformClosureProposalDialog({
             type="submit"
             variant="danger"
           >
-            {isSubmitting ? "Oluşturuluyor" : "Closure case oluştur"}
+            {isSubmitting ? "Oluşturuluyor" : "Hesap kapatma öner"}
           </Button>
         </div>
       </DialogFormPanel>
@@ -144,22 +144,22 @@ function getClosureErrorCopy(status: number) {
     return "Closure isteği geçerli değil.";
   }
   if (status === 401) {
-    return "Platform oturumu doğrulanamadı; tekrar giriş gerekebilir.";
+    return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
   }
   if (status === 403) {
-    return "Bu aksiyon için PlatformAdmin step-up oturumu gerekiyor.";
+    return "Bu işlem için ek güvenlik doğrulaması gerekiyor. Doğrulamayı yenileyip tekrar dene.";
   }
   if (status === 404) {
     return "Kullanıcı bulunamadı.";
   }
   if (status === 409) {
-    return "Kullanıcının zaten aktif closure case kaydı olabilir.";
+    return "Bu kullanıcının zaten açık bir hesap kapatma vakası var.";
   }
   if (status === 422) {
-    return "Backend kuralı bu proposal&apos;ı reddetti.";
+    return "Bu işlem kurallar gereği uygulanamıyor.";
   }
   if (status === 429) {
-    return "Platform operasyon rate limit'i devrede.";
+    return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
   return "Closure proposal oluşturulamadı.";
 }

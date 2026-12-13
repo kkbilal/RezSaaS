@@ -25,20 +25,24 @@ import { StatusBadge } from "@/shared/ui/status-badge";
 import { EmptyState } from "@/shared/ui/empty-state";
 
 type PlatformTenantsPageProps = {
+  initialShowProvisionDialog?: boolean;
   overview: PlatformTenantsOverview;
 };
 
 const statusFilters = [
   { label: "Hepsi", value: undefined },
-  { label: "Active", value: "Active" },
-  { label: "Suspended", value: "Suspended" },
-  { label: "Closed", value: "Closed" }
+  { label: "Aktif", value: "Active" },
+  { label: "Askıda", value: "Suspended" },
+  { label: "Kapalı", value: "Closed" }
 ];
 
 export function PlatformTenantsPage({
+  initialShowProvisionDialog = false,
   overview
 }: PlatformTenantsPageProps) {
-  const [showProvisionDialog, setShowProvisionDialog] = useState(false);
+  const [showProvisionDialog, setShowProvisionDialog] = useState(
+    initialShowProvisionDialog
+  );
   const [showMembershipAdd, setShowMembershipAdd] = useState(false);
   const [suspendTarget, setSuspendTarget] = useState<{
     membership: PlatformTenantMembership;
@@ -50,42 +54,36 @@ export function PlatformTenantsPage({
   } | null>(null);
   const tenants = overview.tenants;
   const selectedTenant = overview.selectedTenant;
-  const activeCount = tenants.filter(
-    (tenant) => tenant.status === "Active"
-  ).length;
-  const suspendedCount = tenants.filter(
-    (tenant) => tenant.status === "Suspended"
-  ).length;
-  const closedCount = tenants.filter(
-    (tenant) => tenant.status === "Closed"
-  ).length;
+  const activeStatusLabel = statusFilters.find(
+    (filter) => filter.value !== undefined && filter.value === overview.filters.status
+  )?.label;
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <PageHeader
-        eyebrow="Platform kontrol düzlemi"
-        title="Tenant yönetimi"
-        description="Tenant yaşam döngüsü, provisioning ve membership mutasyonları reason ve confirmation kapısıyla yürütülür. Bu route platform-global çalışır."
+        eyebrow="Platform yönetimi"
+        title="İşletmeler"
+        description="Yeni işletme aç, işletme sahiplerini yönet; askıya alma ve kapatma işlemleri gerekçe ve onayla yapılır."
         actions={
           <>
             <Button onClick={() => setShowProvisionDialog(true)} variant="primary">
-              Tenant oluştur
-            </Button>
-            <Button asChild variant="secondary">
-              <Link href={routes.platform.abuse}>Abuse overview</Link>
-            </Button>
-            <Button asChild variant="secondary">
-              <Link href={routes.platform.appeals}>İtirazlar</Link>
+              İşletme aç
             </Button>
           </>
         }
       />
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <MetricCard label="Toplam" value={tenants.length} />
-        <MetricCard label="Active" value={activeCount} />
-        <MetricCard label="Suspended" value={suspendedCount} />
-        <MetricCard label="Closed" value={closedCount} />
+        <MetricCard
+          label={
+            activeStatusLabel
+              ? `${activeStatusLabel} işletme`
+              : overview.filters.search
+                ? "Eşleşen işletme"
+                : "Toplam işletme"
+          }
+          value={overview.totalCount}
+        />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[22rem_1fr]">
@@ -148,6 +146,7 @@ export function PlatformTenantsPage({
         <PlatformMembershipAddDialog
           onDismiss={() => setShowMembershipAdd(false)}
           tenantId={selectedTenant.tenantId}
+          tenantName={selectedTenant.displayName}
         />
       ) : null}
 
@@ -187,9 +186,9 @@ function TenantFilters({ filters }: { filters: PlatformTenantFilters }) {
   return (
     <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
       <div className="space-y-1.5">
-        <h2 className="text-sm font-semibold text-foreground">Liste filtresi</h2>
+        <h2 className="text-sm font-semibold text-foreground">Filtre</h2>
         <p className="text-sm leading-6 text-muted-foreground">
-          Backend `search`, `status` ve `take` sözleşmesiyle çalışır.
+          İşletmeleri ada veya adrese göre ara, duruma göre süz.
         </p>
       </div>
 
@@ -207,7 +206,7 @@ function TenantFilters({ filters }: { filters: PlatformTenantFilters }) {
             className="min-h-11"
             defaultValue={filters.search ?? ""}
             name="search"
-            placeholder="Slug veya işletme adı"
+            placeholder="İşletme adı veya adresi"
             type="search"
           />
         </label>
@@ -248,16 +247,13 @@ function SafetyCard() {
   return (
     <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
       <div className="space-y-1.5">
-        <h2 className="text-sm font-semibold text-foreground">Operasyon sınırı</h2>
-        <p className="text-sm leading-6 text-muted-foreground">
-          Bu route platform-global çalışır; business tenant header göndermez.
-        </p>
+        <h2 className="text-sm font-semibold text-foreground">Bilmen gerekenler</h2>
       </div>
 
       <div className="mt-5 space-y-2.5">
-        <RuleLine text="Closed tenant terminal durumdur ve geri alınabilir aksiyon gibi gösterilmez." />
-        <RuleLine text="Revoked membership terminaldir; yeniden aktif yapılacak bir buton bu dilimde yoktur." />
-        <RuleLine text="Provisioning, lifecycle, membership add/suspend/revoke mutasyonları açıldı." />
+        <RuleLine text="Kapatılan işletme yeniden açılamaz." />
+        <RuleLine text="Geri alınan üyelik yeniden etkinleştirilemez; gerekirse yeni üyelik ekle." />
+        <RuleLine text="İşletmenin son aktif sahibi askıya alınamaz veya geri alınamaz." />
       </div>
     </div>
   );
@@ -283,16 +279,12 @@ function TenantList({
   return (
     <div className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6">
       <div className="space-y-1.5">
-        <h2 className="text-sm font-semibold text-foreground">Tenant listesi</h2>
-        <p className="text-sm leading-6 text-muted-foreground">
-          Offset sayfalama: her sayfada 20 kayıt. Filtreler ve sayfa URL&apos;de
-          tutulur (paylaşılabilir bağlantı).
-        </p>
+        <h2 className="text-sm font-semibold text-foreground">İşletme listesi</h2>
       </div>
 
       <div className="mt-5">
         {tenants.length === 0 ? (
-          <EmptyState title="Bu filtreyle tenant bulunamadı." />
+          <EmptyState title="Bu filtreyle işletme bulunamadı." />
         ) : (
           <div className="grid gap-2">
             {tenants.map((tenant) => {
@@ -315,7 +307,7 @@ function TenantList({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate font-medium text-foreground">
-                        {tenant.displayName ?? tenant.slug ?? "Tenant"}
+                        {tenant.displayName ?? tenant.slug ?? "İsimsiz işletme"}
                       </p>
                       <p className="mt-1 font-mono text-xs text-muted-foreground">
                         {tenant.slug ?? shortGuid(tenant.tenantId)}
@@ -324,7 +316,6 @@ function TenantList({
                     <StatusBadge status={tenant.status ?? "Unknown"} />
                   </div>
                   <div className="mt-3 grid gap-1.5 text-xs text-muted-foreground sm:grid-cols-3">
-                    <span>ID: {shortGuid(tenant.tenantId)}</span>
                     <span>Aktif üyelik: {tenant.activeMembershipCount ?? 0}</span>
                     <span>Oluşturma: {formatUtcDateTime(tenant.createdAtUtc)}</span>
                   </div>
@@ -353,8 +344,8 @@ function TenantDetailCard({
     return (
       <div className="rounded-xl border border-dashed border-border bg-card p-6 shadow-xs">
         <EmptyState
-          title="Tenant detayı seçilmedi"
-          description="Liste üzerinden tenant seçildiğinde membership ve lifecycle snapshot burada gösterilir."
+          title="İşletme seçilmedi"
+          description="Listeden bir işletme seçtiğinde üyelikleri ve durum işlemleri burada görünür."
         />
       </div>
     );
@@ -365,11 +356,10 @@ function TenantDetailCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="truncate text-lg font-semibold text-foreground">
-            {tenant.displayName ?? tenant.slug ?? "Tenant"}
+            {tenant.displayName ?? tenant.slug ?? "İsimsiz işletme"}
           </h2>
           <p className="mt-1 font-mono text-xs text-muted-foreground">
-            {tenant.slug ?? shortGuid(tenant.tenantId)} ·{" "}
-            {shortGuid(tenant.tenantId)}
+            {tenant.slug ?? shortGuid(tenant.tenantId)}
           </p>
         </div>
         <StatusBadge status={tenant.status ?? "Unknown"} />
@@ -377,8 +367,8 @@ function TenantDetailCard({
 
       <div className="mt-5 grid gap-3 md:grid-cols-3">
         <InfoBox label="Oluşturma" value={formatUtcDateTime(tenant.createdAtUtc)} />
-        <InfoBox label="Suspended" value={formatUtcDateTime(tenant.suspendedAtUtc)} />
-        <InfoBox label="Closed" value={formatUtcDateTime(tenant.closedAtUtc)} />
+        <InfoBox label="Askıya alınma" value={formatUtcDateTime(tenant.suspendedAtUtc)} />
+        <InfoBox label="Kapatılma" value={formatUtcDateTime(tenant.closedAtUtc)} />
       </div>
 
       <PlatformTenantLifecycleActions tenant={tenant} />
@@ -387,15 +377,14 @@ function TenantDetailCard({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-foreground">
-              Membership snapshot
+              Üyelikler
             </h3>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              BusinessOwner tenant-wide; BranchManager ve Staff branch scope
-              taşıyabilir. Revoked terminaldir.
+              İşletme sahipleri tüm şubeleri yönetir.
             </p>
           </div>
           <Button onClick={onAddMembership} variant="secondary">
-            Membership ekle
+            İşletme sahibi ekle
           </Button>
         </div>
 
@@ -419,7 +408,7 @@ function MembershipList({
   onRevoke: (membership: PlatformTenantMembership) => void;
 }) {
   if (memberships.length === 0) {
-    return <EmptyState title="Bu tenant için membership kaydı yok." />;
+    return <EmptyState title="Bu işletmenin henüz üyeliği yok." />;
   }
 
   return (
@@ -436,18 +425,17 @@ function MembershipList({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-medium text-foreground">
-                  {membership.role ?? "Rol yok"}
+                  {roleLabel(membership.role)}
                 </p>
                 <p className="mt-1 font-mono text-xs text-muted-foreground">
-                  {shortGuid(membership.userAccountId)}
+                  Kullanıcı {shortGuid(membership.userAccountId)}
                 </p>
               </div>
               <StatusBadge status={membership.status ?? "Unknown"} />
             </div>
             <div className="mt-3 grid gap-1.5 text-xs text-muted-foreground sm:grid-cols-3">
-              <span>Membership: {shortGuid(membership.membershipId)}</span>
-              <span>Branch: {shortGuid(membership.branchId)}</span>
-              <span>Oluşturma: {formatUtcDateTime(membership.createdAtUtc)}</span>
+              <span>Kapsam: {membership.branchId ? "Tek şube" : "Tüm şubeler"}</span>
+              <span>Eklenme: {formatUtcDateTime(membership.createdAtUtc)}</span>
             </div>
             {isActive ? (
               <div className="mt-3 flex flex-wrap gap-2">
@@ -455,14 +443,14 @@ function MembershipList({
                   Askıya al
                 </Button>
                 <Button onClick={() => onRevoke(membership)} variant="ghost" size="sm">
-                  İptal et
+                  Geri al
                 </Button>
               </div>
             ) : null}
             {isSuspended ? (
               <div className="mt-3">
                 <Button onClick={() => onRevoke(membership)} variant="ghost" size="sm">
-                  İptal et
+                  Geri al
                 </Button>
               </div>
             ) : null}
@@ -532,6 +520,16 @@ function formatUtcDateTime(value?: string | null) {
     timeStyle: "short",
     timeZone: "UTC"
   }).format(date)} UTC`;
+}
+
+const roleLabels: Record<string, string> = {
+  BusinessOwner: "İşletme sahibi",
+  BranchManager: "Şube yöneticisi",
+  Staff: "Personel"
+};
+
+function roleLabel(role?: string | null) {
+  return (role && roleLabels[role]) ?? "Bilinmeyen rol";
 }
 
 function shortGuid(value?: string | null) {

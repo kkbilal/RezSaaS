@@ -1,26 +1,17 @@
-﻿"use client";
+"use client";
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
+import { BUSINESS_CATEGORIES } from "@/shared/data/business-categories";
 import { DialogFormPanel, DialogOverlay } from "@/shared/ui/dialog";
 
 const slugMaxLength = 100;
 const nameMaxLength = 200;
 
-// Business.CategoryKey backend'de serbest metin (whitelist yok), ama public kesif buna gore
-// filtreliyor. Serbest metin birakirsak her salon farkli bir kategori yazar ve /kesfet
-// filtresi ise yaramaz hale gelir. Bu yuzden UI'da KURATORLU liste sunuyoruz.
-const businessCategories = [
-  { key: "hair", label: "Kuaför / Berber" },
-  { key: "beauty", label: "Güzellik merkezi" },
-  { key: "nail", label: "Tırnak / Nail" },
-  { key: "lash", label: "Kaş / Kirpik" },
-  { key: "spa", label: "Spa / Masaj" },
-  { key: "barber", label: "Erkek kuaförü" },
-  { key: "tattoo", label: "Dövme / Piercing" }
-] as const;
+// Business.CategoryKey is free text in the backend but public discovery filters by it,
+// so the dialog offers the single curated list shared with /kesfet.
 
 type PlatformTenantProvisionDialogProps = {
   onDismiss: () => void;
@@ -32,7 +23,7 @@ export function PlatformTenantProvisionDialog({
   const router = useRouter();
   const [slug, setSlug] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [categoryKey, setCategoryKey] = useState<string>(businessCategories[0].key);
+  const [categoryKey, setCategoryKey] = useState<string>(BUSINESS_CATEGORIES[0].key);
   const [ownerUserAccountId, setOwnerUserAccountId] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -46,22 +37,22 @@ export function PlatformTenantProvisionDialog({
     event.preventDefault();
 
     if (!slug.trim()) {
-      showToast("Slug zorunludur.");
+      showToast("Bağlantı adı zorunlu.");
       return;
     }
 
     if (!displayName.trim()) {
-      showToast("İşletme adı zorunludur.");
+      showToast("İşletme adı zorunlu.");
       return;
     }
 
     if (!ownerUserAccountId.trim()) {
-      showToast("Owner UserAccountId zorunludur.");
+      showToast("İşletme sahibinin kullanıcı kimliği zorunlu.");
       return;
     }
 
     if (!categoryKey.trim()) {
-      showToast("Kategori zorunludur.");
+      showToast("Kategori zorunlu.");
       return;
     }
 
@@ -85,10 +76,10 @@ export function PlatformTenantProvisionDialog({
       }
 
       onDismiss();
-      showToast("Tenant oluşturuldu.");
+      showToast("İşletme açıldı.");
       router.refresh();
     } catch {
-      showToast("Tenant oluşturma şu anda başarısız oldu.");
+      showToast("İşletme şu anda açılamadı. Tekrar dene.");
     } finally {
       setIsSubmitting(false);
     }
@@ -99,17 +90,17 @@ export function PlatformTenantProvisionDialog({
       <DialogFormPanel onSubmit={(event) => void handleProvision(event)}>
         <div className="space-y-4">
           <h2 className="text-3xl font-semibold tracking-[-0.06em] text-[var(--rs-ink)]">
-            Yeni tenant oluştur
+            Yeni işletme aç
           </h2>
           <p className="text-sm leading-7 text-[var(--rs-muted)]">
-            Slug global benzersiz olmalıdır; owner kullanıcı aktif UserAccount
-            olarak Identity içinde doğrulanır.
+            İşletme sahibinin önce RezSaaS hesabı açmış ve e-postasını doğrulamış
+            olması gerekir.
           </p>
         </div>
 
         <div className="mt-6 grid gap-4">
           <label className="grid gap-2 text-sm font-medium text-[var(--rs-ink)]">
-            Slug
+            Bağlantı adı
             <input
               className="min-h-12 rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 text-sm text-[var(--rs-ink)] outline-none transition focus:border-[var(--rs-accent)] focus:ring-4 focus:ring-[rgba(99_102_241_/_0.18)]"
               maxLength={slugMaxLength}
@@ -121,7 +112,7 @@ export function PlatformTenantProvisionDialog({
               value={slug}
             />
             <span className="text-xs text-[var(--rs-muted)]">
-              Sadece küçük harf, rakam ve tire. {slug.length}/{slugMaxLength}
+              İşletme sayfasının adresinde görünür (rezsaas.com/isletme/…). Yalnız küçük harf, rakam ve tire. {slug.length}/{slugMaxLength}
             </span>
           </label>
 
@@ -146,29 +137,29 @@ export function PlatformTenantProvisionDialog({
               required
               value={categoryKey}
             >
-              {businessCategories.map((category) => (
+              {BUSINESS_CATEGORIES.map((category) => (
                 <option key={category.key} value={category.key}>
                   {category.label}
                 </option>
               ))}
             </select>
             <span className="text-xs text-[var(--rs-muted)]">
-              İşletmenin public keşifte (/kesfet) hangi kategoride listeleneceğini belirler.
+              İşletmenin Keşfet sayfasında hangi kategoride listeleneceğini belirler.
             </span>
           </label>
 
           <label className="grid gap-2 text-sm font-medium text-[var(--rs-ink)]">
-            Owner UserAccountId
+            İşletme sahibinin kullanıcı kimliği
             <input
               className="min-h-12 rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 font-mono text-sm text-[var(--rs-ink)] outline-none transition focus:border-[var(--rs-accent)] focus:ring-4 focus:ring-[rgba(99_102_241_/_0.18)]"
               onChange={(event) => setOwnerUserAccountId(event.target.value)}
-              placeholder="GUID"
+              placeholder="00000000-0000-0000-0000-000000000000"
               required
               type="text"
               value={ownerUserAccountId}
             />
             <span className="text-xs text-[var(--rs-muted)]">
-              Identity içinde aktif UserAccount GUID&apos;si.
+              Sahibin aktif RezSaaS hesabına ait kimlik.
             </span>
           </label>
         </div>
@@ -182,7 +173,7 @@ export function PlatformTenantProvisionDialog({
             type="submit"
             variant="primary"
           >
-            {isSubmitting ? "Oluşturuluyor" : "Tenant oluştur"}
+            {isSubmitting ? "Açılıyor..." : "İşletmeyi aç"}
           </Button>
         </div>
       </DialogFormPanel>
@@ -197,22 +188,22 @@ export function PlatformTenantProvisionDialog({
 
 function getProvisionErrorCopy(status: number) {
   if (status === 400) {
-    return "Tenant oluşturma isteği geçerli değil.";
+    return "Bilgileri kontrol et; bazı alanlar geçerli değil.";
   }
   if (status === 401) {
-    return "Platform oturumu doğrulanamadı; tekrar giriş gerekebilir.";
+    return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
   }
   if (status === 403) {
-    return "Bu aksiyon için PlatformAdmin step-up oturumu gerekiyor.";
+    return "Bu işlem için ek güvenlik doğrulaması gerekiyor. Doğrulamayı yenileyip tekrar dene.";
   }
   if (status === 409) {
-    return "Bu slug veya owner kullanıcı zaten mevcut olabilir.";
+    return "Bu bağlantı adı zaten kullanılıyor.";
   }
   if (status === 422) {
-    return "Backend kuralı tenant oluşturmayı reddetti.";
+    return "İşletme bu bilgilerle açılamadı. Sahibin hesabının aktif olduğunu kontrol et.";
   }
   if (status === 429) {
-    return "Platform operasyon rate limit'i devrede.";
+    return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
-  return "Tenant oluşturulamadı.";
+  return "İşletme açılamadı.";
 }

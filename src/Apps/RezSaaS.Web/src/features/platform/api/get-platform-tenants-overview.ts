@@ -68,7 +68,7 @@ export async function getPlatformTenantsOverview(
       return {
         kind: "forbidden",
         reason:
-          "Tenant control-plane için PlatformAdmin rolü ve geçerli MFA/step-up oturumu gerekir."
+          "Bu ekran için platform yöneticisi yetkisi ve ek güvenlik doğrulaması gerekir."
       };
     }
 
@@ -76,14 +76,14 @@ export async function getPlatformTenantsOverview(
       return {
         kind: "unavailable",
         reason:
-          "Platform operasyon rate limit'i devrede. Kısa süre sonra tekrar denenmeli."
+          "Çok sık deneme yaptın, biraz bekleyip tekrar dene."
       };
     }
 
     if (!tenantListResult.response.ok) {
       return {
         kind: "unavailable",
-        reason: "Tenant listesi şu anda alınamadı."
+        reason: "İşletme listesi şu anda alınamadı."
       };
     }
 
@@ -110,7 +110,7 @@ export async function getPlatformTenantsOverview(
         return {
           kind: "forbidden",
           reason:
-            "Seçili tenant detayı için platform yetkisi veya step-up oturumu doğrulanamadı."
+            "Seçili işletmenin detayı için platform yetkin veya ek güvenlik doğrulaman doğrulanamadı."
         };
       }
 
@@ -118,7 +118,7 @@ export async function getPlatformTenantsOverview(
         return {
           kind: "unavailable",
           reason:
-            "Platform operasyon rate limit'i devrede. Kısa süre sonra tekrar denenmeli."
+            "Çok sık deneme yaptın, biraz bekleyip tekrar dene."
         };
       }
 
@@ -127,7 +127,7 @@ export async function getPlatformTenantsOverview(
       } else if (!detailResult.response.ok) {
         return {
           kind: "unavailable",
-          reason: "Seçili tenant detayı şu anda alınamadı."
+          reason: "Seçili işletmenin detayı şu anda alınamadı."
         };
       }
 
@@ -148,7 +148,7 @@ export async function getPlatformTenantsOverview(
   } catch {
     return {
       kind: "unavailable",
-      reason: "Tenant control-plane verisi şu anda yüklenemedi."
+      reason: "İşletme verisi şu anda yüklenemedi."
     };
   }
 }

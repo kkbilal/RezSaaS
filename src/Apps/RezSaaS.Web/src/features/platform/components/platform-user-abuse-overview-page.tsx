@@ -42,7 +42,7 @@ export function PlatformUserAbuseOverviewPage({
       <PageHeader
         eyebrow="Platform · Kullanıcı incelemesi"
         title={shortGuid(overview.userAccountId)}
-        description="Kullanıcı abuse özeti, strike ve yaptırım geçmişi ile operatör aksiyonları."
+        description="Kullanıcının bildirimleri, ihlal kayıtları ve ceza geçmişi."
         actions={
           <Button onClick={() => setShowSanctionApply(true)} variant="danger">
             Yaptırım uygula
@@ -75,7 +75,7 @@ export function PlatformUserAbuseOverviewPage({
           hint={`${overview.sanctions.length} toplam kayıt`}
         />
         <StatTile
-          label="Abuse raporu"
+          label="İşletme bildirimi"
           value={overview.reports.length}
           hint={`${overview.events.length} event kaydı`}
         />
@@ -164,7 +164,7 @@ export function PlatformUserAbuseOverviewPage({
             <EmptyState
               className="py-8"
               title="Rapor kaydı yok"
-              description="Bu kullanıcı için gönderilmiş abuse raporu bulunmuyor."
+              description="Bu kullanıcı için gönderilmiş işletme bildirimi yok."
             />
           ) : (
             overview.reports.map((report) => (
@@ -202,7 +202,7 @@ export function PlatformUserAbuseOverviewPage({
             <EmptyState
               className="py-8"
               title="Event kaydı yok"
-              description="Bu kullanıcı için abuse event geçmişi bulunmuyor."
+              description="Bu kullanıcı için kötüye kullanım olayı yok."
             />
           ) : (
             overview.events.slice(0, 10).map((event) => (
@@ -569,10 +569,10 @@ function getRevokeErrorCopy(status: number) {
     return "Geri alma isteği geçerli değil.";
   }
   if (status === 401) {
-    return "Platform oturumu doğrulanamadı; tekrar giriş gerekebilir.";
+    return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
   }
   if (status === 403) {
-    return "Bu aksiyon için PlatformAdmin step-up oturumu gerekiyor.";
+    return "Bu işlem için ek güvenlik doğrulaması gerekiyor. Doğrulamayı yenileyip tekrar dene.";
   }
   if (status === 404) {
     return "Kayıt bulunamadı.";
@@ -581,10 +581,10 @@ function getRevokeErrorCopy(status: number) {
     return "Kayıt zaten geri alınmış olabilir.";
   }
   if (status === 422) {
-    return "Backend kuralı geri almayı reddetti.";
+    return "Bu işlem kurallar gereği uygulanamıyor.";
   }
   if (status === 429) {
-    return "Platform operasyon rate limit'i devrede.";
+    return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
   return "Geri alma uygulanamadı.";
 }

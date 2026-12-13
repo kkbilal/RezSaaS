@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -209,10 +209,10 @@ function getAppealErrorCopy(status: number) {
     return "İtiraz inceleme isteği geçerli değil.";
   }
   if (status === 401) {
-    return "Platform oturumu doğrulanamadı; tekrar giriş gerekebilir.";
+    return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
   }
   if (status === 403) {
-    return "Bu aksiyon için PlatformAdmin step-up oturumu gerekiyor.";
+    return "Bu işlem için ek güvenlik doğrulaması gerekiyor. Doğrulamayı yenileyip tekrar dene.";
   }
   if (status === 404) {
     return "İtiraz bulunamadı.";
@@ -221,10 +221,10 @@ function getAppealErrorCopy(status: number) {
     return "İtiraz daha önce karara bağlanmış olabilir.";
   }
   if (status === 422) {
-    return "Backend kuralı bu incelemeyi reddetti.";
+    return "Bu işlem kurallar gereği uygulanamıyor.";
   }
   if (status === 429) {
-    return "Platform operasyon rate limit'i devrede.";
+    return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
   return "İtiraz incelemesi uygulanamadı.";
 }

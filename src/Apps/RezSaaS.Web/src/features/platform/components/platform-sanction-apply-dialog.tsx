@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -115,7 +115,7 @@ export function PlatformSanctionApplyDialog({
             className="text-sm leading-7 text-[var(--rs-muted)]"
             id="platform-sanction-description"
           >
-            Kalıcı kapatma bu ekrandan yapılmaz; closure case workflow'u kullanılır.
+            Kalıcı kapatma bu ekrandan yapılmaz; hesap kapatma akışı kullanılır.
           </p>
         </div>
 
@@ -219,10 +219,10 @@ function getSanctionErrorCopy(status: number) {
     return "Yaptırım isteği geçerli değil.";
   }
   if (status === 401) {
-    return "Platform oturumu doğrulanamadı; tekrar giriş gerekebilir.";
+    return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
   }
   if (status === 403) {
-    return "Bu aksiyon için PlatformAdmin step-up oturumu gerekiyor.";
+    return "Bu işlem için ek güvenlik doğrulaması gerekiyor. Doğrulamayı yenileyip tekrar dene.";
   }
   if (status === 404) {
     return "Kullanıcı bulunamadı.";
@@ -231,10 +231,10 @@ function getSanctionErrorCopy(status: number) {
     return "Kullanıcının zaten aktif bir yaptırımı olabilir.";
   }
   if (status === 422) {
-    return "Backend kuralı bu yaptırımı reddetti.";
+    return "Bu işlem kurallar gereği uygulanamıyor.";
   }
   if (status === 429) {
-    return "Platform operasyon rate limit'i devrede.";
+    return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
   return "Yaptırım uygulanamadı.";
 }

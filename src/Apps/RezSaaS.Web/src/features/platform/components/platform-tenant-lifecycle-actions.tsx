@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -80,7 +80,7 @@ export function PlatformTenantLifecycleActions({
     }
 
     if (!tenant.tenantId) {
-      showToast("Tenant kimliği doğrulanamadı.");
+      showToast("İşletme kimliği doğrulanamadı.");
       return;
     }
 
@@ -99,10 +99,10 @@ export function PlatformTenantLifecycleActions({
       }
 
       setDialog(null);
-      showToast("Tenant lifecycle aksiyonu uygulandı; snapshot yenileniyor.");
+      showToast("İşlem uygulandı; işletme bilgileri yenileniyor.");
       router.refresh();
     } catch {
-      showToast("Tenant lifecycle aksiyonu şu anda uygulanamadı.");
+      showToast("İşlem şu anda uygulanamadı.");
     } finally {
       setIsSubmitting(false);
     }
@@ -125,14 +125,13 @@ export function PlatformTenantLifecycleActions({
         <div className="max-w-2xl">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="font-semibold tracking-[-0.03em] text-[var(--rs-ink)]">
-              Lifecycle aksiyonları
+              İşletme durumu
             </h3>
             <StatusBadge status={tenant.status ?? "Unknown"} />
           </div>
           <p className="mt-2 text-sm leading-6 text-[var(--rs-muted)]">
-            Bu aksiyonlar `PlatformAdminWithStepUp` ile gerçek admin API çağrılarına
-            gider. Reason zorunludur; tenant header gönderilmez ve Closed durum
-            geri alınabilir gibi gösterilmez.
+            Askıya alma, yeniden etkinleştirme ve kapatma için gerekçe zorunludur.
+            Kapatılan işletme yeniden açılamaz.
           </p>
         </div>
 
@@ -318,28 +317,28 @@ function getLifecycleErrorCopy(status: number) {
   }
 
   if (status === 401) {
-    return "Platform oturumu doğrulanamadı; tekrar giriş gerekebilir.";
+    return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
   }
 
   if (status === 403) {
-    return "Bu aksiyon için PlatformAdmin step-up oturumu gerekiyor.";
+    return "Bu işlem için ek güvenlik doğrulaması gerekiyor. Doğrulamayı yenileyip tekrar dene.";
   }
 
   if (status === 404) {
-    return "Tenant bulunamadı veya artık görüntülenemiyor.";
+    return "İşletme bulunamadı veya artık görüntülenemiyor.";
   }
 
   if (status === 409) {
-    return "Tenant lifecycle durumu bu aksiyona izin vermiyor.";
+    return "İşletmenin mevcut durumu bu işleme izin vermiyor.";
   }
 
   if (status === 422) {
-    return "Backend lifecycle kuralı aksiyonu reddetti.";
+    return "Bu işlem kurallar gereği uygulanamıyor.";
   }
 
   if (status === 429) {
-    return "Platform operasyon rate limit'i devrede.";
+    return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
 
-  return "Tenant lifecycle aksiyonu uygulanamadı.";
+  return "İşlem uygulanamadı.";
 }

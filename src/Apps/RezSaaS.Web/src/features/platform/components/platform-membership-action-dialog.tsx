@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -34,7 +34,7 @@ export function PlatformMembershipSuspendDialog({
     event.preventDefault();
 
     if (!reason.trim()) {
-      showToast("Askıya alma nedeni zorunludur.");
+      showToast("Askıya alma nedeni zorunlu.");
       return;
     }
 
@@ -60,10 +60,10 @@ export function PlatformMembershipSuspendDialog({
       }
 
       onDismiss();
-      showToast("Membership askıya alındı.");
+      showToast("Üyelik askıya alındı.");
       router.refresh();
     } catch {
-      showToast("Membership askıya alma şu anda başarısız oldu.");
+      showToast("Üyelik şu anda askıya alınamadı. Tekrar dene.");
     } finally {
       setIsSubmitting(false);
     }
@@ -74,10 +74,10 @@ export function PlatformMembershipSuspendDialog({
       <DialogFormPanel onSubmit={(event) => void handleSuspend(event)}>
         <div className="space-y-4">
           <h2 className="text-3xl font-semibold tracking-[-0.06em] text-[var(--rs-ink)]">
-            Membership askıya al
+            Üyeliği askıya al
           </h2>
           <p className="text-sm leading-7 text-[var(--rs-muted)]">
-            {membership.role} · {shortGuid(membership.userAccountId)}
+            {roleLabel(membership.role)} · Kullanıcı {shortGuid(membership.userAccountId)}
           </p>
         </div>
         <div className="mt-6 grid gap-4">
@@ -98,7 +98,7 @@ export function PlatformMembershipSuspendDialog({
             Vazgeç
           </Button>
           <Button disabled={isSubmitting || !reason.trim()} type="submit" variant="secondary">
-            {isSubmitting ? "Askıya alınıyor" : "Askıya al"}
+            {isSubmitting ? "Askıya alınıyor..." : "Askıya al"}
           </Button>
         </div>
       </DialogFormPanel>
@@ -127,13 +127,13 @@ export function PlatformMembershipRevokeDialog({
     window.setTimeout(() => setToast(null), 3600);
   }
 
-  const confirmPhrase = `REVOKE ${shortGuid(membership.userAccountId)}`;
+  const confirmPhrase = `GERI AL ${shortGuid(membership.userAccountId)}`;
 
   async function handleRevoke(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!reason.trim()) {
-      showToast("İptal nedeni zorunludur.");
+      showToast("Gerekçe zorunlu.");
       return;
     }
 
@@ -164,10 +164,10 @@ export function PlatformMembershipRevokeDialog({
       }
 
       onDismiss();
-      showToast("Membership iptal edildi (terminal).");
+      showToast("Üyelik geri alındı.");
       router.refresh();
     } catch {
-      showToast("Membership iptali şu anda başarısız oldu.");
+      showToast("Üyelik şu anda geri alınamadı. Tekrar dene.");
     } finally {
       setIsSubmitting(false);
     }
@@ -178,21 +178,21 @@ export function PlatformMembershipRevokeDialog({
       <DialogFormPanel onSubmit={(event) => void handleRevoke(event)}>
         <div className="space-y-4">
           <h2 className="text-3xl font-semibold tracking-[-0.06em] text-[var(--rs-ink)]">
-            Membership iptal et
+            Üyeliği geri al
           </h2>
           <p className="text-sm leading-7 text-[var(--rs-muted)]">
-            {membership.role} · {shortGuid(membership.userAccountId)} · Bu işlem
-            terminaldir; geri alınamaz.
+            {roleLabel(membership.role)} · Kullanıcı {shortGuid(membership.userAccountId)} ·
+            Bu işlem kalıcıdır; üyelik yeniden etkinleştirilemez.
           </p>
         </div>
         <div className="mt-6 grid gap-4">
           <label className="grid gap-2 text-sm font-medium text-[var(--rs-ink)]">
-            İptal nedeni
+            Gerekçe
             <textarea
               className="min-h-32 rounded-2xl border border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3 text-sm leading-6 text-[var(--rs-ink)] outline-none transition focus:border-[var(--rs-accent)] focus:ring-4 focus:ring-[rgba(99_102_241_/_0.18)]"
               maxLength={reasonMaxLength}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="İptal gerekçesini yaz."
+              placeholder="Geri alma gerekçesini yaz."
               required
               value={reason}
             />
@@ -219,7 +219,7 @@ export function PlatformMembershipRevokeDialog({
             type="submit"
             variant="danger"
           >
-            {isSubmitting ? "İptal ediliyor" : "Membership iptal et"}
+            {isSubmitting ? "Geri alınıyor..." : "Üyeliği geri al"}
           </Button>
         </div>
       </DialogFormPanel>
@@ -234,27 +234,37 @@ export function PlatformMembershipRevokeDialog({
 
 function getMembershipErrorCopy(status: number) {
   if (status === 400) {
-    return "Membership isteği geçerli değil.";
+    return "İstek geçerli değil.";
   }
   if (status === 401) {
-    return "Platform oturumu doğrulanamadı; tekrar giriş gerekebilir.";
+    return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
   }
   if (status === 403) {
-    return "Bu aksiyon için PlatformAdmin step-up oturumu gerekiyor.";
+    return "Bu işlem için ek güvenlik doğrulaması gerekiyor. Doğrulamayı yenileyip tekrar dene.";
   }
   if (status === 404) {
-    return "Membership veya tenant bulunamadı.";
+    return "Üyelik veya işletme bulunamadı.";
   }
   if (status === 409) {
-    return "Son aktif BusinessOwner iptal/askıya alınamaz.";
+    return "İşletmenin son aktif sahibi askıya alınamaz veya geri alınamaz.";
   }
   if (status === 422) {
-    return "Backend kuralı bu aksiyonu reddetti.";
+    return "Bu üyelik için işlem uygulanamıyor.";
   }
   if (status === 429) {
-    return "Platform operasyon rate limit'i devrede.";
+    return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
-  return "Membership aksiyonu uygulanamadı.";
+  return "İşlem uygulanamadı.";
+}
+
+const roleLabels: Record<string, string> = {
+  BusinessOwner: "İşletme sahibi",
+  BranchManager: "Şube yöneticisi",
+  Staff: "Personel"
+};
+
+function roleLabel(role?: string | null) {
+  return (role && roleLabels[role]) ?? "Bilinmeyen rol";
 }
 
 function shortGuid(value?: string | null) {

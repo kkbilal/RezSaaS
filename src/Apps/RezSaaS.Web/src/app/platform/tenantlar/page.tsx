@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   robots: {
     index: false
   },
-  title: "Platform Tenantlar"
+  title: "İşletmeler — Platform"
 };
 
 export default async function PlatformTenantsRoute({
@@ -49,8 +49,8 @@ export default async function PlatformTenantsRoute({
       <PrivateRouteState
         actionHref={routes.public.home}
         actionLabel="Ana sayfaya dön"
-        description="Bu route yalnızca PlatformAdmin rolü olan hesaplar içindir."
-        eyebrow="Platform Control-plane"
+        description="Bu sayfa yalnızca platform yöneticileri içindir."
+        eyebrow="Platform yönetimi"
         title="Platform yetkisi yok"
       />
     );
@@ -64,7 +64,9 @@ export default async function PlatformTenantsRoute({
     );
   }
 
-  const filters = normalizeTenantFilters(await searchParams);
+  const resolvedSearchParams = await searchParams;
+  const filters = normalizeTenantFilters(resolvedSearchParams);
+  const openProvisionDialog = first(resolvedSearchParams.olustur) === "1";
   const overviewState = await getPlatformTenantsOverview(filters);
 
   if (overviewState.kind !== "ready") {
@@ -73,11 +75,11 @@ export default async function PlatformTenantsRoute({
         actionHref={routes.platform.tenants}
         actionLabel="Tekrar dene"
         description={overviewState.reason}
-        eyebrow="Platform Control-plane"
+        eyebrow="Platform yönetimi"
         title={
           overviewState.kind === "forbidden"
-            ? "Step-up veya platform yetkisi doğrulanamadı"
-            : "Tenant verisi yüklenemedi"
+            ? "Ek doğrulama veya platform yetkisi doğrulanamadı"
+            : "İşletme verisi yüklenemedi"
         }
       />
     );
@@ -88,7 +90,10 @@ export default async function PlatformTenantsRoute({
       sessionEmail={session.account?.email ?? "Platform hesabı"}
       stepUpExpiresAtUtc={session.stepUp.expiresAtUtc}
     >
-      <PlatformTenantsPage overview={overviewState.overview} />
+      <PlatformTenantsPage
+        initialShowProvisionDialog={openProvisionDialog}
+        overview={overviewState.overview}
+      />
     </PlatformShell>
   );
 }

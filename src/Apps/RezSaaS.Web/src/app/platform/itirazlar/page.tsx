@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   robots: {
     index: false
   },
-  title: "Platform İtirazlar"
+  title: "İtirazlar — Platform"
 };
 
 export default async function PlatformAppealsRoute({
@@ -49,8 +49,8 @@ export default async function PlatformAppealsRoute({
       <PrivateRouteState
         actionHref={routes.public.home}
         actionLabel="Ana sayfaya dön"
-        description="Bu route yalnızca PlatformAdmin rolü olan hesaplar içindir."
-        eyebrow="Platform Control-plane"
+        description="Bu sayfa yalnızca platform yöneticileri içindir."
+        eyebrow="Platform yönetimi"
         title="Platform yetkisi yok"
       />
     );
@@ -73,10 +73,10 @@ export default async function PlatformAppealsRoute({
         actionHref={routes.platform.appeals}
         actionLabel="Tekrar dene"
         description={overviewState.reason}
-        eyebrow="Platform Control-plane"
+        eyebrow="Platform yönetimi"
         title={
           overviewState.kind === "forbidden"
-            ? "Step-up veya platform yetkisi doğrulanamadı"
+            ? "Ek doğrulama veya platform yetkisi doğrulanamadı"
             : "İtiraz verisi yüklenemedi"
         }
       />

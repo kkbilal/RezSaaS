@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -57,7 +57,7 @@ export function PlatformClosureApproveDialog({
       }
 
       onDismiss();
-      showToast("Closure case onaylandı.");
+      showToast("Hesap kapatma onaylandı.");
       router.refresh();
     } catch {
       showToast("Closure onayı şu anda uygulanamadı.");
@@ -160,7 +160,7 @@ export function PlatformClosureRejectDialog({
       }
 
       onDismiss();
-      showToast("Closure case reddedildi.");
+      showToast("Hesap kapatma reddedildi.");
       router.refresh();
     } catch {
       showToast("Closure reddi şu anda uygulanamadı.");
@@ -325,22 +325,22 @@ function getClosureReviewErrorCopy(status: number) {
     return "Closure inceleme isteği geçerli değil.";
   }
   if (status === 401) {
-    return "Platform oturumu doğrulanamadı; tekrar giriş gerekebilir.";
+    return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
   }
   if (status === 403) {
-    return "Bu aksiyon için PlatformAdmin step-up oturumu gerekiyor.";
+    return "Bu işlem için ek güvenlik doğrulaması gerekiyor. Doğrulamayı yenileyip tekrar dene.";
   }
   if (status === 404) {
-    return "Closure case bulunamadı.";
+    return "Hesap kapatma vakası bulunamadı.";
   }
   if (status === 409) {
     return "Closure durumu bu aksiyona izin vermiyor.";
   }
   if (status === 422) {
-    return "Backend kuralı bu aksiyonu reddetti.";
+    return "Bu işlem kurallar gereği uygulanamıyor.";
   }
   if (status === 429) {
-    return "Platform operasyon rate limit'i devrede.";
+    return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
   return "Closure aksiyonu uygulanamadı.";
 }
