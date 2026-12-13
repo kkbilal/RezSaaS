@@ -585,6 +585,13 @@ def run(
     else:
         REPORT.ok("HTTP 200, cookie alindi")
 
+    # MFA gercekten acik mi? Duz giris 200 donmesi MFA'nin KAPALI oldugunu kanitlamaz: admin
+    # hesabinda henuz 2FA etkin olmayabilir (onceki MFA-kapali kosular enroll'u atlamistir).
+    # Kesin sinyal session bootstrap: MFA kapaliyken stepUp "satisfied" raporlanir.
+    _, boot_payload = admin.get("/api/session/bootstrap", expect=(200,))
+    boot_step_up = boot_payload.get("stepUp", {}) if isinstance(boot_payload, dict) else {}
+    mfa_active = mfa_active or not boot_step_up.get("isSatisfied")
+
     # -- 4-7 (YALNIZ MFA ACIKKEN) ------------------------------------------------------
     # MFA kapali (Identity:MfaEnabled=false) iken: 2FA enroll + step-up ANLAMSIZ ve zararli
     # (admin hesabina 2FA'yi geri acar). Bu adimlar yalniz MFA acikken kosar. Sonraki tum
@@ -2586,7 +2593,24 @@ def run(
     # -- 61 --------------------- (A) [KESIF] salon anonim aramada listeleniyor mu
     REPORT.start("[KESIF] Salon anonim /api/public/businesses listesinde gorunuyor")
     all_rows = discover(take=200)
-    if not any(row.get("slug") == business_slug for row in all_rows):
+    listed = any(row.get("slug") == business_slug for row in all_rows)
+    if not listed and len(all_rows) >= 50:
+        # Paylasilan dev DB'de onceki kosulardan kalan >=50 aktif salon var; liste ucu
+        # MaxTake=50 ile sinirli ve sayfalama yok. Bu durumda salonu canli ADIYLA ariyoruz
+        # (musterinin gercek arama yolu); yine bulunamazsa urun hatasidir.
+        _, live_settings_61 = owner.get("/api/business/settings/profile", expect=(200,))
+        live_name_61 = (
+            (live_settings_61 or {}).get("displayName")
+            if isinstance(live_settings_61, dict)
+            else None
+        )
+        if live_name_61:
+            REPORT.info(
+                f"ilk sayfa dolu ({len(all_rows)} kayit, MaxTake) -- salon adiyla araniyor"
+            )
+            all_rows = discover(searchText=live_name_61, take=50)
+            listed = any(row.get("slug") == business_slug for row in all_rows)
+    if not listed:
         REPORT.fail(
             f"Kurulan salon (slug={business_slug}) anonim kesif listesinde YOK "
             f"({len(all_rows)} kayit dondu). Salon public'te BULUNAMAZ -> edinim kanali kapali."
@@ -2612,6 +2636,11 @@ def run(
     text_hit = any(row.get("slug") == business_slug for row in by_text)
     by_cat = discover(categoryKey="hair", take=200)
     cat_hit = any(row.get("slug") == business_slug for row in by_cat)
+    if not cat_hit and len(by_cat) >= 50:
+        # Ilk sayfa (MaxTake=50) paylasilan dev DB'deki eski salonlarla dolu: kategori
+        # filtresini salon adiyla daraltip yine dogrula.
+        by_cat = discover(categoryKey="hair", searchText=live_name, take=50)
+        cat_hit = any(row.get("slug") == business_slug for row in by_cat)
     if not text_hit:
         REPORT.fail(
             f"searchText='{live_name}' (salonun TAM adi) ile arama salonu BULAMADI "

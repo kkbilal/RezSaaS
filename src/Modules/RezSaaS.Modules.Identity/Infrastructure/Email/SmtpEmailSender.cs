@@ -10,10 +10,12 @@ namespace RezSaaS.Modules.Identity.Infrastructure.Email;
 public sealed class SmtpEmailSender : IEmailSender<UserAccount>, IUserTransactionalEmailSender
 {
     private readonly IdentitySmtpEmailOptions options;
+    private readonly string publicWebOrigin;
 
-    public SmtpEmailSender(IdentitySmtpEmailOptions options)
+    public SmtpEmailSender(IdentitySmtpEmailOptions options, string publicWebOrigin)
     {
         this.options = options;
+        this.publicWebOrigin = publicWebOrigin;
     }
 
     public Task SendConfirmationLinkAsync(
@@ -21,17 +23,27 @@ public sealed class SmtpEmailSender : IEmailSender<UserAccount>, IUserTransactio
         string email,
         string confirmationLink)
     {
-        return SendAsync(user, email, "RezSaaS e-posta doğrulama", confirmationLink);
+        // MapIdentityApi'nin API-host'lu ve HTML-encode edilmis linki yok sayilir; web
+        // uygulamasinin /e-posta-dogrula sayfasina giden duz metin link uretilir.
+        IdentityEmailMessage message =
+            IdentityEmailContent.CreateEmailConfirmation(publicWebOrigin, confirmationLink);
+
+        return SendAsync(user, email, message.Subject, message.Body);
     }
 
     public Task SendPasswordResetCodeAsync(UserAccount user, string email, string resetCode)
     {
-        return SendAsync(user, email, "RezSaaS parola sıfırlama kodu", resetCode);
+        IdentityEmailMessage message =
+            IdentityEmailContent.CreatePasswordResetCode(publicWebOrigin, email, resetCode);
+
+        return SendAsync(user, email, message.Subject, message.Body);
     }
 
     public Task SendPasswordResetLinkAsync(UserAccount user, string email, string resetLink)
     {
-        return SendAsync(user, email, "RezSaaS parola sıfırlama", resetLink);
+        IdentityEmailMessage message = IdentityEmailContent.CreatePasswordResetLink(resetLink);
+
+        return SendAsync(user, email, message.Subject, message.Body);
     }
 
     public async Task SendAsync(
@@ -45,7 +57,10 @@ public sealed class SmtpEmailSender : IEmailSender<UserAccount>, IUserTransactio
         {
             From = new MailAddress(options.FromAddress, options.FromName),
             Subject = subject,
+            SubjectEncoding = System.Text.Encoding.UTF8,
             Body = body,
+            BodyEncoding = System.Text.Encoding.UTF8,
+            IsBodyHtml = false,
         };
         message.To.Add(email);
 

@@ -29,6 +29,12 @@ using Microsoft.AspNetCore.HttpOverrides;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddLocalDevelopmentEnvironment(builder.Environment);
 
+// Production'da eksik/guvensiz konfigurasyonla API "saglikli" baslamasin (fail-fast).
+if (builder.Environment.IsProduction())
+{
+    ProductionReadinessValidator.Validate(builder.Configuration);
+}
+
 IModule[] modules =
 [
     new IdentityModule(),
@@ -47,6 +53,18 @@ IModule[] modules =
 ];
 
 builder.Services.AddProblemDetails();
+// Model binding / JSON govde hatalari 500 (Development) veya govdesiz 400 (Production) yerine
+// errorCode'lu 400 ProblemDetails olarak doner.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+builder.Services.AddExceptionHandler<BadHttpRequestExceptionHandler>();
+// Gelen tum JSON DateTimeOffset degerleri UTC'ye normalize edilir (Npgsql yalniz offset 0 kabul eder).
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new UtcDateTimeOffsetJsonConverter()));
+ForwardedHeadersSecurityOptions forwardedHeadersSecurityOptions =
+    builder.Configuration.GetSection(ForwardedHeadersSecurityOptions.SectionName)
+        .Get<ForwardedHeadersSecurityOptions>()
+    ?? new ForwardedHeadersSecurityOptions();
+builder.Services.Configure<ForwardedHeadersOptions>(forwardedHeadersSecurityOptions.Apply);
 builder.Services.AddHealthChecks()
     .AddCheck<PlatformOperationsHealthCheck>(
         "platform-operations",
@@ -77,6 +95,31 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContextAccessor, TenantContextAccessor>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddModules(modules, builder.Configuration);
+
+// Auth cookie sertlestirme. Development/Testing'de http E2E istemcisi calissin diye
+// SameAsRequest; diger tum ortamlarda Secure zorunlu. API tarzi 401/403 (redirect yok).
+bool relaxedCookieTransport = builder.Environment.IsDevelopment()
+    || builder.Environment.IsEnvironment("Testing");
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = relaxedCookieTransport
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.SlidingExpiration = true;
+    options.Events.OnRedirectToLogin = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return Task.CompletedTask;
+    };
+});
 
 // Bekleyen migration'lari acilista uygular. AddModules'tan SONRA cagrilmali:
 // DbContext'ler servis koleksiyonu taranarak bulunuyor, once kaydedilmis olmalilar.
@@ -339,6 +382,9 @@ builder.Services.AddRateLimiter(options =>
 
 WebApplication app = builder.Build();
 
+// Forwarded headers EN BASTA: rate limiter, origin guard ve loglar gercek istemci IP/sema'yi
+// gormeli. Guvenilen proxy listesi Security:ForwardedHeaders'tan gelir.
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseMiddleware<CorrelationIdMiddleware>();
 
@@ -352,13 +398,6 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseForwardedHeaders(new ForwardedHeadersOptions
-{
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
-    // In production, configure KnownProxies/KnownNetworks from config
-    // to prevent XFF spoofing. For single-proxy deployment:
-    // options.KnownProxies.Add(IPAddress.Parse("your-proxy-ip"));
-});
 // CORS must run before authentication/authorization so that preflight OPTIONS
 // requests are answered with the appropriate Access-Control-* headers and
 // short-circuited, instead of being rejected by auth middleware (401). This is

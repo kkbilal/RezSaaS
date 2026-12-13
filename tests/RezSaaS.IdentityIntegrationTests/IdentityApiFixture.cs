@@ -22,14 +22,13 @@ using RezSaaS.Modules.Catalog.Infrastructure.Persistence;
 using RezSaaS.Modules.Identity.Domain;
 using RezSaaS.Modules.Identity.Infrastructure.Persistence;
 using RezSaaS.Modules.Identity.Infrastructure.Security;
-using RezSaaS.Modules.Integrations.Infrastructure.Persistence;
 using RezSaaS.Modules.Messaging.Domain;
 using RezSaaS.Modules.Messaging.Infrastructure.Persistence;
 using RezSaaS.Modules.Organization.Domain;
 using RezSaaS.Modules.Organization.Infrastructure.Persistence;
-using RezSaaS.Modules.Payments.Infrastructure.Persistence;
 using RezSaaS.Modules.Resources.Domain;
 using RezSaaS.Modules.Resources.Infrastructure.Persistence;
+using RezSaaS.Modules.Reviews.Infrastructure.Persistence;
 using RezSaaS.Modules.TenantManagement.Domain;
 using RezSaaS.Modules.TenantManagement.Infrastructure.Persistence;
 
@@ -59,6 +58,8 @@ public sealed class IdentityApiFixture : IAsyncLifetime
                 builder.UseSetting("Identity:PasswordRequiredLength", "12");
                 builder.UseSetting("Identity:PasswordRequiredUniqueChars", "4");
                 builder.UseSetting("Identity:RequireConfirmedEmail", "false");
+                builder.UseSetting("Identity:MfaEnabled", "true");
+                builder.UseSetting("Identity:PublicWebOrigin", "https://web.rezsaas.test");
                 builder.UseSetting(
                     "Identity:Bootstrap:PlatformAdminBootstrapTokenSha256",
                     "99ECD312D2F24FFD7011532BA5579DAE00103767862BD5B7A79E6EFCEF99E05E");
@@ -72,6 +73,7 @@ public sealed class IdentityApiFixture : IAsyncLifetime
                 builder.UseSetting("ConnectionStrings:OrganizationDatabase", databaseConnectionString);
                 builder.UseSetting("ConnectionStrings:PaymentsDatabase", databaseConnectionString);
                 builder.UseSetting("ConnectionStrings:ResourcesDatabase", databaseConnectionString);
+                builder.UseSetting("ConnectionStrings:ReviewsDatabase", databaseConnectionString);
                 builder.UseSetting("ConnectionStrings:TenantManagementDatabase", databaseConnectionString);
                 builder.ConfigureAppConfiguration((_, configuration) =>
                 {
@@ -89,6 +91,7 @@ public sealed class IdentityApiFixture : IAsyncLifetime
                             ["ConnectionStrings:OrganizationDatabase"] = databaseConnectionString,
                             ["ConnectionStrings:PaymentsDatabase"] = databaseConnectionString,
                             ["ConnectionStrings:ResourcesDatabase"] = databaseConnectionString,
+                            ["ConnectionStrings:ReviewsDatabase"] = databaseConnectionString,
                             ["ConnectionStrings:TenantManagementDatabase"] = databaseConnectionString,
                             ["Admin:AbuseRisk:AccountClosureExecutionEnabled"] = "true",
                             ["Identity:AuthenticationPermitLimit"] = "100",
@@ -99,6 +102,8 @@ public sealed class IdentityApiFixture : IAsyncLifetime
                             ["Identity:PasswordRequiredLength"] = "12",
                             ["Identity:PasswordRequiredUniqueChars"] = "4",
                             ["Identity:RequireConfirmedEmail"] = "false",
+                            ["Identity:MfaEnabled"] = "true",
+                            ["Identity:PublicWebOrigin"] = "https://web.rezsaas.test",
                             ["Identity:Bootstrap:PlatformAdminBootstrapTokenSha256"] =
                                 "99ECD312D2F24FFD7011532BA5579DAE00103767862BD5B7A79E6EFCEF99E05E",
                             ["Messaging:PlatformNotificationWorker:Enabled"] = "false",
@@ -118,7 +123,7 @@ public sealed class IdentityApiFixture : IAsyncLifetime
         await dbContext.Database.MigrateAsync();
         await MigratePublicProfileContextsAsync(scope.ServiceProvider);
 
-        Client = factory.CreateClient();
+        Client = WithSameOrigin(factory.CreateClient());
     }
 
     public async Task DisposeAsync()
@@ -149,7 +154,19 @@ public sealed class IdentityApiFixture : IAsyncLifetime
 
     public HttpClient CreateClient()
     {
-        return factory!.CreateClient();
+        return WithSameOrigin(factory!.CreateClient());
+    }
+
+    public IServiceProvider Services => factory!.Services;
+
+    // UnsafeRequestOriginMiddleware Origin/Referer olmayan state-changing istekleri reddeder.
+    // Test istemcisi browser gibi ayni-origin Origin header'i gonderir; istek bazli Origin
+    // header'i (or. mismatched-origin testi) bu varsayilanin onune gecer.
+    private static HttpClient WithSameOrigin(HttpClient client)
+    {
+        client.DefaultRequestHeaders.Add("Origin", "http://localhost");
+
+        return client;
     }
 
     public HttpClient CreatePlatformAdminStepUpClient(
@@ -158,7 +175,7 @@ public sealed class IdentityApiFixture : IAsyncLifetime
     {
         EnsureActiveTestUser(userAccountId);
 
-        return factory!
+        return WithSameOrigin(factory!
             .WithWebHostBuilder(builder =>
             {
                 if (accountClosureExecutionEnabled is not null)
@@ -193,7 +210,7 @@ public sealed class IdentityApiFixture : IAsyncLifetime
                     });
                 });
             })
-            .CreateClient();
+            .CreateClient());
     }
 
     public async Task<int> DispatchPlatformNotificationsAsync()
@@ -692,10 +709,10 @@ public sealed class IdentityApiFixture : IAsyncLifetime
             serviceProvider.GetRequiredService<AdminDbContext>();
         MessagingDbContext messagingDbContext =
             serviceProvider.GetRequiredService<MessagingDbContext>();
-        IntegrationsDbContext integrationsDbContext =
-            serviceProvider.GetRequiredService<IntegrationsDbContext>();
-        PaymentsDbContext paymentsDbContext =
-            serviceProvider.GetRequiredService<PaymentsDbContext>();
+        // Integrations/Payments modulleri varsayilan kapali (Program.cs); yalniz kayitli
+        // DbContext'ler migrate edilir.
+        ReviewsDbContext reviewsDbContext =
+            serviceProvider.GetRequiredService<ReviewsDbContext>();
 
         await adminDbContext.Database.MigrateAsync();
         await organizationDbContext.Database.MigrateAsync();
@@ -704,8 +721,7 @@ public sealed class IdentityApiFixture : IAsyncLifetime
         await resourcesDbContext.Database.MigrateAsync();
         await bookingDbContext.Database.MigrateAsync();
         await messagingDbContext.Database.MigrateAsync();
-        await integrationsDbContext.Database.MigrateAsync();
-        await paymentsDbContext.Database.MigrateAsync();
+        await reviewsDbContext.Database.MigrateAsync();
         await tenantManagementDbContext.Database.MigrateAsync();
     }
 

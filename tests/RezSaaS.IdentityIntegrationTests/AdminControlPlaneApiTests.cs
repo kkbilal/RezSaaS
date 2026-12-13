@@ -116,6 +116,7 @@ public sealed class AdminControlPlaneApiTests : IClassFixture<IdentityApiFixture
                 slug,
                 displayName = "Tenant Demo",
                 ownerUserAccountId,
+                categoryKey = "hair",
             });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -137,6 +138,7 @@ public sealed class AdminControlPlaneApiTests : IClassFixture<IdentityApiFixture
                 slug = slug.ToUpperInvariant(),
                 displayName = "Tenant Demo Copy",
                 ownerUserAccountId,
+                categoryKey = "hair",
             });
 
         Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
@@ -468,6 +470,7 @@ public sealed class AdminControlPlaneApiTests : IClassFixture<IdentityApiFixture
                 slug,
                 displayName,
                 ownerUserAccountId,
+                categoryKey = "hair",
             });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);

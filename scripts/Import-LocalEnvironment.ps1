@@ -71,6 +71,8 @@ $env:ConnectionStrings__AvailabilityDatabase =
     "Host=$hostValue;Port=$portValue;Database=$databaseValue;Username=$userValue;Password=$passwordValue"
 $env:ConnectionStrings__BookingDatabase =
     "Host=$hostValue;Port=$portValue;Database=$databaseValue;Username=$userValue;Password=$passwordValue"
+$env:ConnectionStrings__ReviewsDatabase =
+    "Host=$hostValue;Port=$portValue;Database=$databaseValue;Username=$userValue;Password=$passwordValue"
 $env:REZSAAS_TEST_POSTGRES_CONNECTION_STRING =
     "Host=$hostValue;Port=$portValue;Database=""postgres"";Username=$userValue;Password=$passwordValue"
 

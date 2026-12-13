@@ -243,17 +243,12 @@ public sealed class BusinessAppointmentOperationsApiTests : IClassFixture<Identi
             HttpMethod.Post,
             seed.TenantId,
             ownerToken,
-            $"/api/business/resources/{seed.ResourceId}/blocks",
-            new
-            {
-                startUtc = seed.AvailableSlotStartUtc,
-                endUtc = seed.AvailableSlotStartUtc.AddMinutes(45),
-                reason = "Out of service.",
-            });
+            $"/api/business/branches/{seed.BranchId}/resources/{seed.ResourceId}/out-of-service",
+            body: null);
 
         HttpResponseMessage blockResponse = await fixture.Client.SendAsync(blockRequest);
 
-        Assert.Equal(HttpStatusCode.Created, blockResponse.StatusCode);
+        Assert.True(blockResponse.IsSuccessStatusCode, blockResponse.StatusCode.ToString());
 
         HttpResponseMessage slotsResponse = await fixture.Client.GetAsync(
             $"/api/public/businesses/{seed.Slug}/slots"
