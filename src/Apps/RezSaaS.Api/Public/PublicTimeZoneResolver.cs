@@ -12,6 +12,21 @@ public static class PublicTimeZoneResolver
         return new DateTimeOffset(utcDateTime, TimeSpan.Zero);
     }
 
+    // Gun siniri gibi "mutlaka bir UTC ani gereken" donusumler icin: yerel saat DST boslugundaysa
+    // (gercekte yok) ilk gecerli yerel ana ilerletilir; exception firlatmaz.
+    public static DateTimeOffset ConvertLocalToUtcLenient(
+        DateTime localTime,
+        TimeZoneInfo timeZoneInfo)
+    {
+        DateTime candidate = localTime;
+        for (int step = 0; step < 24 * 4 * 2 && timeZoneInfo.IsInvalidTime(candidate); step++)
+        {
+            candidate = candidate.AddMinutes(15);
+        }
+
+        return ConvertLocalToUtc(candidate, timeZoneInfo);
+    }
+
     public static DateTime ConvertUtcToLocal(
         DateTimeOffset utcTime,
         TimeZoneInfo timeZoneInfo)

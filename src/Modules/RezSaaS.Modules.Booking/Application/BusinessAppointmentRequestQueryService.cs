@@ -61,30 +61,34 @@ public sealed class BusinessAppointmentRequestQueryService
             query = query.Where(entity => entity.BranchId == requestQuery.BranchId);
         }
 
-        if (AppointmentRequestStatusFilter.TryParse(
-            requestQuery.Status,
-            out AppointmentRequestStatus parsedStatus))
+        bool hasStatusFilter = !string.IsNullOrWhiteSpace(requestQuery.Status);
+        AppointmentRequestStatus parsedStatus = default;
+        if (hasStatusFilter && !AppointmentRequestStatusFilter.TryParse(requestQuery.Status, out parsedStatus))
+        {
+            // Fail-closed: taninmayan status filtresi tum kayitlari dondurmez.
+            return new PagedResult<BusinessAppointmentRequestListItemView>([], 0, page, pageSize);
+        }
+
+        if (hasStatusFilter)
         {
             query = query.Where(entity => entity.Status == parsedStatus);
         }
 
         if (requestQuery.FromUtc is not null)
         {
-            query = query.Where(entity => entity.RequestedStartUtc >= requestQuery.FromUtc);
+            DateTimeOffset fromUtc = requestQuery.FromUtc.Value.ToUniversalTime();
+            query = query.Where(entity => entity.RequestedStartUtc >= fromUtc);
         }
 
         if (requestQuery.ToUtc is not null)
         {
-            query = query.Where(entity => entity.RequestedStartUtc < requestQuery.ToUtc);
+            DateTimeOffset toUtc = requestQuery.ToUtc.Value.ToUniversalTime();
+            query = query.Where(entity => entity.RequestedStartUtc < toUtc);
         }
 
         int totalCount = await query.CountAsync(cancellationToken);
 
-        // Deterministik sira: RequestedStartUtc tek basina benzersiz degil -> Id ile tie-break,
-        // aksi halde ayni ana denk gelen kayitlar sayfa sinirlarinda kayabilir.
-        List<AppointmentRequest> requests = await query
-            .OrderBy(entity => entity.RequestedStartUtc)
-            .ThenBy(entity => entity.Id)
+        List<AppointmentRequest> requests = await ApplyInboxOrdering(query, hasStatusFilter, parsedStatus)
             .Skip(skip)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
@@ -94,6 +98,37 @@ public sealed class BusinessAppointmentRequestQueryService
             totalCount,
             page,
             pageSize);
+    }
+
+    // Gelen kutusu sirasi: PendingApproval talepler once (en yakin sona erme, sonra en erken
+    // baslangic), kalanlar en yeni once. Id tie-break sayfa sinirlarinda kaymayi engeller.
+    private static IOrderedQueryable<AppointmentRequest> ApplyInboxOrdering(
+        IQueryable<AppointmentRequest> query,
+        bool hasStatusFilter,
+        AppointmentRequestStatus status)
+    {
+        if (hasStatusFilter)
+        {
+            return status == AppointmentRequestStatus.PendingApproval
+                ? query
+                    .OrderBy(entity => entity.ExpiresAtUtc)
+                    .ThenBy(entity => entity.RequestedStartUtc)
+                    .ThenBy(entity => entity.Id)
+                : query
+                    .OrderByDescending(entity => entity.CreatedAtUtc)
+                    .ThenBy(entity => entity.Id);
+        }
+
+        return query
+            .OrderBy(entity => entity.Status == AppointmentRequestStatus.PendingApproval ? 0 : 1)
+            .ThenBy(entity => entity.Status == AppointmentRequestStatus.PendingApproval
+                ? (DateTimeOffset?)entity.ExpiresAtUtc
+                : null)
+            .ThenBy(entity => entity.Status == AppointmentRequestStatus.PendingApproval
+                ? (DateTimeOffset?)entity.RequestedStartUtc
+                : null)
+            .ThenByDescending(entity => entity.CreatedAtUtc)
+            .ThenBy(entity => entity.Id);
     }
 
     public async Task<BusinessAppointmentRequestListItemView?> GetByIdAsync(

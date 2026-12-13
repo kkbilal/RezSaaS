@@ -12,7 +12,12 @@ public sealed class CustomerAppointmentHistoryComposer
     private const string InvalidStatus = "CUSTOMER_APPOINTMENT_HISTORY_INVALID_STATUS";
     private const string Unauthorized = "CUSTOMER_APPOINTMENT_HISTORY_UNAUTHORIZED";
 
+    // Offset sayfalamada erisilebilir en derin kayit. TotalCount bu siniri asmaz; boylece
+    // HasMore yalnizca gercekten cekilebilecek sayfalar icin true olur.
+    internal const int MaxHistoryWindow = 1000;
+
     private readonly BusinessEntityLabelQueryService businessEntityLabelQueryService;
+    private readonly BusinessProfileSettingsService businessProfileSettingsService;
     private readonly ConfirmedAppointmentQueryService confirmedAppointmentQueryService;
     private readonly CustomerAppointmentRequestQueryService customerAppointmentRequestQueryService;
     private readonly CustomerBookingTenantScopeQueryService customerBookingTenantScopeQueryService;
@@ -25,8 +30,10 @@ public sealed class CustomerAppointmentHistoryComposer
         CustomerAppointmentRequestQueryService customerAppointmentRequestQueryService,
         CustomerBookingTenantScopeQueryService customerBookingTenantScopeQueryService,
         ConfirmedAppointmentQueryService confirmedAppointmentQueryService,
+        BusinessProfileSettingsService businessProfileSettingsService,
         ITenantContextAccessor tenantContextAccessor)
     {
+        this.businessProfileSettingsService = businessProfileSettingsService;
         this.tenantLifecycleQueryService = tenantLifecycleQueryService;
         this.businessEntityLabelQueryService = businessEntityLabelQueryService;
         this.customerAppointmentRequestQueryService = customerAppointmentRequestQueryService;
@@ -65,12 +72,55 @@ public sealed class CustomerAppointmentHistoryComposer
 
         (int normalizedPage, int normalizedPageSize, int skip) = PageRequest.Normalize(page, pageSize);
 
-        // Bellek-ici capraz-tenant toplama: her tenant'tan istenen SAYFA PENCERESINI (skip+size)
-        // dolduracak kadar sinirli veri cek. Fan-out sinirli kalir; secili sayfa merge sonrasi
-        // dolar. (Cok derin sayfalarda skip buyudukce tenant-basi cekim buyur -- offset MVP'nin
-        // bilinen sartidir; yuksek hacim icin ileride keyset cursor'a gecilebilir.)
-        int perTenantFetch = skip + normalizedPageSize;
+        // Bellek-ici capraz-tenant toplama: her tenant'tan, her kaynaktan (randevu + randevuya
+        // donusmemis talep) ayni siralamayla (baslangic DESC) istenen sayfa penceresini
+        // (skip+size) cek; merge sonrasi pencere kesin dogrudur. TotalCount ayri COUNT
+        // sorgularindan gelir ve MaxHistoryWindow ile sinirlanir.
+        if (skip >= MaxHistoryWindow)
+        {
+            return CustomerAppointmentHistoryResult.SuccessPaged(
+                [],
+                await CountCappedAsync(customerUserAccountId, status, cancellationToken),
+                normalizedPage,
+                normalizedPageSize);
+        }
+
+        int perTenantFetch = Math.Min(skip + normalizedPageSize, MaxHistoryWindow);
+        (List<CustomerAppointmentHistoryItemResponse> items, long totalCount) =
+            await CollectAsync(customerUserAccountId, status, perTenantFetch, cancellationToken);
+
+        // Deterministik sira: StartUtc DESC + benzersiz tie-break. Randevu -> AppointmentId,
+        // talep -> AppointmentRequestId (bir taraf her zaman dolu) -> ayni StartUtc'de kararli.
+        CustomerAppointmentHistoryItemResponse[] ordered = items
+            .OrderByDescending(entity => entity.StartUtc)
+            .ThenByDescending(entity =>
+                entity.AppointmentId ?? entity.AppointmentRequestId ?? Guid.Empty)
+            .ToArray();
+
+        return CustomerAppointmentHistoryResult.SuccessPaged(
+            ordered.Skip(skip).Take(normalizedPageSize).ToArray(),
+            (int)Math.Min(totalCount, MaxHistoryWindow),
+            normalizedPage,
+            normalizedPageSize);
+    }
+
+    private async Task<int> CountCappedAsync(
+        Guid customerUserAccountId,
+        string? status,
+        CancellationToken cancellationToken)
+    {
+        (_, long totalCount) = await CollectAsync(customerUserAccountId, status, 0, cancellationToken);
+        return (int)Math.Min(totalCount, MaxHistoryWindow);
+    }
+
+    private async Task<(List<CustomerAppointmentHistoryItemResponse> Items, long TotalCount)> CollectAsync(
+        Guid customerUserAccountId,
+        string? status,
+        int perTenantFetch,
+        CancellationToken cancellationToken)
+    {
         List<CustomerAppointmentHistoryItemResponse> items = [];
+        long totalCount = 0;
 
         // F3: TUM aktif tenant'lari dolasmak (O(5N) fan-out) yerine, yalniz musterinin
         // randevu/talep TASIDIGI tenant'lari al ve aktiflerle KESISTIR. Askidaki tenant'in
@@ -109,39 +159,51 @@ public sealed class CustomerAppointmentHistoryComposer
                     continue;
                 }
 
-                IReadOnlyCollection<CustomerConfirmedAppointmentView> appointments =
-                    await confirmedAppointmentQueryService.GetOwnAsync(
-                        customerUserAccountId,
-                        branchIds,
-                        // BUG FIX: status BURAYA HIC GECIRILMIYORDU. Yalnizca taleplere
-                        // uygulaniyordu, randevulara degil -> ?status=X gonderilse bile TUM
-                        // randevular donuyordu ve /hesabim sekmeleri yanlis veri gosteriyordu.
-                        status,
-                        perTenantFetch,
-                        cancellationToken);
-                HashSet<Guid> appointmentRequestIdsWithAppointment = appointments
-                    .Select(entity => entity.AppointmentRequestId)
-                    .OfType<Guid>()
-                    .ToHashSet();
-                IReadOnlyCollection<CustomerAppointmentRequestView> requests =
-                    await customerAppointmentRequestQueryService.GetOwnAsync(
+                // Status filtresi her iki kaynaga da gecirilir; her servis kendi enum'unda
+                // olmayan degeri fail-closed (bos + 0) ele alir.
+                (IReadOnlyCollection<CustomerConfirmedAppointmentView> appointments, int appointmentCount) =
+                    await confirmedAppointmentQueryService.GetOwnHistoryWindowAsync(
                         customerUserAccountId,
                         branchIds,
                         status,
                         perTenantFetch,
                         cancellationToken);
-                IReadOnlyDictionary<Guid, StaffMemberLabelView> staffMembers =
-                    await businessEntityLabelQueryService.GetStaffMemberLabelsAsync(
+                (IReadOnlyCollection<CustomerAppointmentRequestView> requests, int requestCount) =
+                    await customerAppointmentRequestQueryService.GetOwnHistoryWindowAsync(
+                        customerUserAccountId,
+                        branchIds,
+                        status,
+                        perTenantFetch,
+                        cancellationToken);
+                totalCount += appointmentCount + requestCount;
+
+                if (appointments.Count == 0 && requests.Count == 0)
+                {
+                    continue;
+                }
+
+                // GIZLILIK (CUS-10): isletme personel isimlerini gizlediyse (HideNames) musteri
+                // gecmisi de isim donmez. FAIL-CLOSED: yalnizca acikca "ShowNames" ise isim
+                // gonderilir; ayar okunamazsa/taninmazsa gizlenir.
+                BusinessProfileSettingsResult settings =
+                    await businessProfileSettingsService.GetCurrentAsync(cancellationToken);
+                bool showStaffNames = settings.Succeeded
+                    && string.Equals(
+                        settings.Settings?.StaffDisplayPolicy,
+                        "ShowNames",
+                        StringComparison.OrdinalIgnoreCase);
+                IReadOnlyDictionary<Guid, StaffMemberLabelView> staffMembers = showStaffNames
+                    ? await businessEntityLabelQueryService.GetStaffMemberLabelsAsync(
                         requests.Select(entity => entity.StaffMemberId)
                             .Concat(appointments.Select(entity => entity.StaffMemberId))
                             .ToArray(),
-                        cancellationToken);
+                        cancellationToken)
+                    : new Dictionary<Guid, StaffMemberLabelView>();
 
                 items.AddRange(appointments.Select(entity =>
                     ToAppointmentResponse(business, branches, staffMembers, entity)));
-                items.AddRange(requests
-                    .Where(entity => !appointmentRequestIdsWithAppointment.Contains(entity.Id))
-                    .Select(entity => ToRequestResponse(business, branches, staffMembers, entity)));
+                items.AddRange(requests.Select(entity =>
+                    ToRequestResponse(business, branches, staffMembers, entity)));
             }
         }
         finally
@@ -149,19 +211,7 @@ public sealed class CustomerAppointmentHistoryComposer
             tenantContextAccessor.TenantId = previousTenantId;
         }
 
-        // Deterministik sira: StartUtc DESC + benzersiz tie-break. Randevu -> AppointmentId,
-        // talep -> AppointmentRequestId (bir taraf her zaman dolu) -> ayni StartUtc'de kararli.
-        CustomerAppointmentHistoryItemResponse[] ordered = items
-            .OrderByDescending(entity => entity.StartUtc)
-            .ThenByDescending(entity =>
-                entity.AppointmentId ?? entity.AppointmentRequestId ?? Guid.Empty)
-            .ToArray();
-
-        return CustomerAppointmentHistoryResult.SuccessPaged(
-            ordered.Skip(skip).Take(normalizedPageSize).ToArray(),
-            ordered.Length,
-            normalizedPage,
-            normalizedPageSize);
+        return (items, totalCount);
     }
 
     private static CustomerAppointmentHistoryItemResponse ToAppointmentResponse(
