@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getBusinessCategoryLabel } from "@/shared/data/business-categories";
 
 import type { ComboboxOption } from "@/components/ui/combobox";
 import { apiClient } from "@/shared/api/client";
@@ -53,7 +54,9 @@ export function useBusinessSuggest() {
           items.push({
             value: business.displayName,
             label: business.displayName,
-            hint: business.categoryKey || undefined
+            hint: business.categoryKey
+              ? getBusinessCategoryLabel(business.categoryKey)
+              : undefined
           });
         }
         setOptions(items);

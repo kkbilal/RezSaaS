@@ -1,6 +1,7 @@
-import Link from "next/link";
 import { Clock, MapPin, Star } from "lucide-react";
+import { PublicHeader } from "@/components/public-header";
 import { PublicBookingPanel } from "@/features/public-booking/components/public-booking-panel";
+import { BranchOpenStatus } from "./branch-open-status";
 import { BusinessReviews } from "./business-reviews";
 import type {
   PublicBusinessProfile,
@@ -19,7 +20,11 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/shared/ui/empty-state";
-import { routes } from "@/shared/config/routes";
+import {
+  getBusinessCategoryLabel,
+  getServiceCategoryLabel
+} from "@/shared/data/business-categories";
+import { formatDurationMinutes, formatMoney } from "@/shared/lib/money";
 
 type BusinessProfilePageProps = {
   profile: PublicBusinessProfile;
@@ -63,24 +68,7 @@ export function BusinessProfilePage({
 
   return (
     <div className="min-h-screen bg-background pb-24 lg:pb-0">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link
-            className="font-serif text-lg tracking-tight text-foreground"
-            href={routes.public.home}
-          >
-            RezSaaS
-          </Link>
-          <div className="flex items-center gap-1">
-            <Button asChild className="min-h-11" variant="ghost">
-              <Link href={routes.public.discover}>Keşfet</Link>
-            </Button>
-            <Button asChild className="min-h-11" variant="outline">
-              <Link href={routes.auth.login}>Giriş yap</Link>
-            </Button>
-          </div>
-        </div>
-      </header>
+      <PublicHeader />
 
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
         <ProfileHero
@@ -149,7 +137,11 @@ function ProfileHero({
   return (
     <section className="space-y-6">
       <PageHeader
-        eyebrow={profile.categoryKey ?? "İşletme profili"}
+        eyebrow={
+          profile.categoryKey
+            ? getBusinessCategoryLabel(profile.categoryKey)
+            : "İşletme profili"
+        }
         title={profile.displayName ?? "İşletme"}
         description={profile.description ?? undefined}
         actions={
@@ -180,6 +172,11 @@ function ProfileHero({
         ) : null}
         {branches.length > 1 ? (
           <span className="text-muted-foreground">{branches.length} şube</span>
+        ) : primaryBranch ? (
+          <BranchOpenStatus
+            timeZoneId={primaryBranch.timeZoneId}
+            workingHours={primaryBranch.workingHours ?? []}
+          />
         ) : null}
       </div>
 
@@ -253,14 +250,13 @@ function ServiceCard({
   service: NonNullable<PublicBusinessProfile["services"]>[number];
 }) {
   const variants = service.variants ?? [];
+  const categoryLabel = getServiceCategoryLabel(service.categoryKey);
 
   return (
     <Card className="rounded-xl border-border">
       <CardHeader>
         <CardTitle className="text-base">{service.name ?? "Hizmet"}</CardTitle>
-        {service.categoryKey ? (
-          <CardDescription>{service.categoryKey}</CardDescription>
-        ) : null}
+        {categoryLabel ? <CardDescription>{categoryLabel}</CardDescription> : null}
       </CardHeader>
       <CardContent>
         {variants.length === 0 ? (
@@ -276,11 +272,11 @@ function ServiceCard({
                   <p className="text-sm font-medium text-foreground">
                     {variant.name ?? "Seçenek"}
                   </p>
-                  <p className="text-sm text-muted-foreground">
-                    {variant.durationMinutes ?? 0} dk
+                  <p className="text-sm tabular-nums text-muted-foreground">
+                    {formatDurationMinutes(variant.durationMinutes)}
                   </p>
                 </div>
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-sm font-semibold tabular-nums text-foreground">
                   {formatMoney(variant.priceAmount, variant.currencyCode)}
                 </p>
               </li>
@@ -345,15 +341,33 @@ function BranchCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        <BranchOpenStatus
+          timeZoneId={branch.timeZoneId}
+          workingHours={branch.workingHours ?? []}
+        />
+
         {branch.addressLine ? (
-          <p className="text-sm leading-6 text-muted-foreground">
-            {branch.addressLine}
-          </p>
+          <div className="space-y-1">
+            <p className="text-sm leading-6 text-muted-foreground">{branch.addressLine}</p>
+            <a
+              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                [branch.addressLine, branch.district, branch.city].filter(Boolean).join(", ")
+              )}`}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              Haritada aç
+            </a>
+          </div>
         ) : null}
 
         {workingHours.length > 0 ? (
           <div className="space-y-1">
-            <p className="text-sm font-medium text-foreground">Çalışma saatleri</p>
+            <p className="text-sm font-medium text-foreground">
+              Çalışma saatleri{" "}
+              <span className="font-normal text-muted-foreground">(şube saati)</span>
+            </p>
             <dl className="text-sm">
               {workingHours.map((hours) => (
                 <div
@@ -423,22 +437,6 @@ function sortWorkingHours(
         dayOrder.indexOf(left.dayOfWeek ?? "") -
         dayOrder.indexOf(right.dayOfWeek ?? "")
     );
-}
-
-function formatMoney(amount?: number, currencyCode?: string | null) {
-  if (amount === undefined) {
-    return "Fiyat bilgisi yok";
-  }
-
-  try {
-    return new Intl.NumberFormat("tr-TR", {
-      currency: currencyCode ?? "TRY",
-      maximumFractionDigits: 0,
-      style: "currency"
-    }).format(amount);
-  } catch {
-    return `${amount} ${currencyCode ?? "TRY"}`;
-  }
 }
 
 // Sube saati "09:00:00" gelir; saniye musteriye bir sey anlatmaz.

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, Clock, MapPin, User, Wallet } from "lucide-react";
 
 import {
@@ -11,8 +11,11 @@ import {
 } from "@/features/customer/api/cancel-booking";
 import type { CustomerAppointmentHistoryItem } from "@/features/customer/api/get-appointment-history";
 import {
+  canRequestAgain,
   formatTotalPrice,
   getCancelKind,
+  getStaffLabel,
+  getStatusExplanation,
   getItemKey,
   getServiceSummary,
   getStatusPresentation,
@@ -123,7 +126,7 @@ export function CustomerAppointmentsPage({
     }
 
     const key = getItemKey(cancelItem);
-    const kind = getCancelKind(cancelItem);
+    const kind = getCancelKind(cancelItem, new Date().toISOString());
     const businessSlug = cancelItem.businessSlug;
 
     if (!key || !kind || !businessSlug) {
@@ -175,7 +178,9 @@ export function CustomerAppointmentsPage({
   const cancelKey = cancelItem ? getItemKey(cancelItem) : null;
   const cancelError = cancelKey ? cancelErrors[cancelKey] : undefined;
   const isCancelling = !!cancelKey && cancellingKey === cancelKey;
-  const cancelKind = cancelItem ? getCancelKind(cancelItem) : null;
+  const cancelKind = cancelItem ? getCancelKind(cancelItem, now) : null;
+  const pendingRequests = upcoming.filter((item) => item.status === "PendingApproval");
+  const upcomingAppointments = upcoming.filter((item) => item.status !== "PendingApproval");
 
   return (
     <div className="space-y-6">
@@ -185,7 +190,7 @@ export function CustomerAppointmentsPage({
             <Link href={routes.public.discover}>Salonları keşfet</Link>
           </Button>
         }
-        description="Aldığınız randevular ve onay bekleyen istekleriniz burada. Saatler salonun bulunduğu saat dilimine göre gösterilir."
+        description="Randevuların ve onay bekleyen taleplerin burada. Saatler şubenin kendi saat dilimiyle gösterilir."
         eyebrow="Hesabım"
         title="Randevularım"
       />
@@ -209,28 +214,51 @@ export function CustomerAppointmentsPage({
         <TabsContent className="mt-4 space-y-3" value="upcoming">
           {upcoming.length === 0 ? (
             <EmptyTab
-              description="Yeni bir randevu almak için salonları keşfedebilirsiniz."
-              title="Yaklaşan randevunuz yok"
+              description="Yeni bir randevu talebi için salonları keşfedebilirsin."
+              title="Yaklaşan randevun yok"
             />
           ) : (
-            upcoming.map((item, index) => (
-              <AppointmentCard
-                cancelError={getError(cancelErrors, item)}
-                item={item}
-                key={getItemKey(item) ?? index}
-                nowUtc={now}
-                onCancel={() => setCancelItem(item)}
-                onDetail={() => setDetailItem(item)}
-              />
-            ))
+            <>
+              {upcomingAppointments.length > 0 ? (
+                <ItemGroup title="Yaklaşan randevular">
+                  {upcomingAppointments.map((item, index) => (
+                    <AppointmentCard
+                      cancelError={getError(cancelErrors, item)}
+                      item={item}
+                      key={getItemKey(item) ?? index}
+                      nowUtc={now}
+                      onCancel={() => setCancelItem(item)}
+                      onDetail={() => setDetailItem(item)}
+                    />
+                  ))}
+                </ItemGroup>
+              ) : null}
+              {pendingRequests.length > 0 ? (
+                <ItemGroup
+                  description="İşletme onaylayınca randevuya dönüşür. Bu saatler senin için ayrılmadı."
+                  title="Onay bekleyen talepler"
+                >
+                  {pendingRequests.map((item, index) => (
+                    <AppointmentCard
+                      cancelError={getError(cancelErrors, item)}
+                      item={item}
+                      key={getItemKey(item) ?? index}
+                      nowUtc={now}
+                      onCancel={() => setCancelItem(item)}
+                      onDetail={() => setDetailItem(item)}
+                    />
+                  ))}
+                </ItemGroup>
+              ) : null}
+            </>
           )}
         </TabsContent>
 
         <TabsContent className="mt-4 space-y-3" value="past">
           {past.length === 0 ? (
             <EmptyTab
-              description="Tamamlanan veya iptal edilen randevularınız burada listelenir."
-              title="Geçmiş kaydınız yok"
+              description="Tamamlanan, iptal edilen veya kapanan kayıtların burada listelenir."
+              title="Geçmiş kaydın yok"
             />
           ) : (
             past.map((item, index) => (
@@ -309,8 +337,8 @@ export function CustomerAppointmentsPage({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {cancelKind === "request"
-                ? "Randevu isteğiniz iptal edilsin mi?"
-                : "Randevunuz iptal edilsin mi?"}
+                ? "Talebin iptal edilsin mi?"
+                : "Randevun iptal edilsin mi?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {cancelItem ? getCancelPrompt(cancelItem) : ""}
@@ -358,7 +386,7 @@ function getCancelPrompt(item: CustomerAppointmentHistoryItem) {
   const service = getServiceSummary(item);
   const business = item.businessDisplayName ?? "salon";
 
-  return `${business} · ${service} · ${when}. Bu işlem geri alınamaz; yeniden randevu almanız gerekir.`;
+  return `${business} · ${service} · ${when}. Bu işlem geri alınamaz; gerekirse yeni bir talep oluşturman gerekir.`;
 }
 
 function formatWhen(item: CustomerAppointmentHistoryItem) {
@@ -384,7 +412,8 @@ function AppointmentCard({
   onDetail: () => void;
 }) {
   const presentation = getStatusPresentation(item.status);
-  const cancelKind = getCancelKind(item);
+  const cancelKind = getCancelKind(item, nowUtc);
+  const explanation = getStatusExplanation(item.status);
   const ttl = item.status === "PendingApproval"
     ? getRequestTtlStatus(item.expiresAtUtc, nowUtc)
     : null;
@@ -429,9 +458,13 @@ function AppointmentCard({
           )}
         >
           {ttl.level === "expired"
-            ? "Salon yanıt vermedi, isteğin süresi doldu."
-            : `Salon yanıt vermezse düşer — onay için ${ttl.label}.`}
+            ? "İşletme yanıt vermedi, talebin süresi doldu."
+            : `İşletme yanıt vermezse talep kapanır — onay için ${ttl.label}.`}
         </p>
+      ) : null}
+
+      {explanation ? (
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">{explanation}</p>
       ) : null}
 
       {cancelError ? (
@@ -449,6 +482,13 @@ function AppointmentCard({
         >
           Detay
         </Button>
+        {canRequestAgain(item) && item.businessSlug ? (
+          <Button asChild className="min-h-11 flex-1" variant="outline">
+            <Link href={`${routes.public.businessProfile(item.businessSlug)}#rezervasyon`}>
+              Yeniden talep oluştur
+            </Link>
+          </Button>
+        ) : null}
         {cancelKind ? (
           <Button
             className="min-h-11 flex-1"
@@ -499,7 +539,8 @@ function DetailBody({
   onCancel: () => void;
 }) {
   const presentation = getStatusPresentation(item.status);
-  const cancelKind = getCancelKind(item);
+  const cancelKind = getCancelKind(item, nowUtc);
+  const explanation = getStatusExplanation(item.status);
   const ttl = item.status === "PendingApproval"
     ? getRequestTtlStatus(item.expiresAtUtc, nowUtc)
     : null;
@@ -515,6 +556,10 @@ function DetailBody({
           </span>
         ) : null}
       </div>
+
+      {explanation ? (
+        <p className="text-sm leading-6 text-muted-foreground">{explanation}</p>
+      ) : null}
 
       <Separator />
 
@@ -532,7 +577,7 @@ function DetailBody({
         <DetailRow
           icon={<User aria-hidden className="size-4" />}
           label="Personel"
-          value={item.staffMemberDisplayName ?? "Salon atayacak"}
+          value={getStaffLabel(item)}
         />
         <DetailRow
           icon={<Clock aria-hidden className="size-4" />}
@@ -570,7 +615,7 @@ function DetailBody({
         {item.businessSlug ? (
           <Button asChild className="min-h-11" variant="outline">
             <Link href={routes.public.businessProfile(item.businessSlug)}>
-              Salon sayfasına git
+              {canRequestAgain(item) ? "Yeniden talep oluştur" : "Salon sayfasına git"}
             </Link>
           </Button>
         ) : null}
@@ -594,7 +639,7 @@ function DetailRow({
   label,
   value
 }: {
-  icon: React.ReactNode;
+  icon: ReactNode;
   label: string;
   value: string;
 }) {
@@ -606,6 +651,28 @@ function DetailRow({
       </dt>
       <dd className="text-right font-medium text-foreground">{value}</dd>
     </div>
+  );
+}
+
+function ItemGroup({
+  children,
+  description,
+  title
+}: {
+  children: ReactNode;
+  description?: string;
+  title: string;
+}) {
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        {description ? (
+          <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{description}</p>
+        ) : null}
+      </div>
+      {children}
+    </section>
   );
 }
 

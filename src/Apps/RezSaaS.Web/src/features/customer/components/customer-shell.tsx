@@ -1,8 +1,9 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { LogoutButton } from "@/features/session/components/logout-button";
 import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
 import { Avatar } from "@/shared/ui/avatar";
@@ -81,6 +82,7 @@ export function CustomerShell({
             <span className="hidden rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-3 py-1.5 text-xs text-[var(--rs-muted)] sm:inline">
               {sessionEmail}
             </span>
+            <LogoutButton className="hidden min-h-9 sm:inline-flex" />
             <button
               type="button"
               onClick={() => setMobileOpen((open) => !open)}
@@ -111,6 +113,7 @@ export function CustomerShell({
                 {item.label}
               </Link>
             ))}
+            <LogoutButton className="min-h-11 justify-start rounded-full px-4" />
           </nav>
         ) : null}
 

@@ -124,9 +124,9 @@ test("her statu musterinin dilinde GORUNUR bir metin tasir", () => {
   assert.equal(getStatusPresentation("Completed").label, "Tamamlandı");
   assert.equal(getStatusPresentation("Cancelled").label, "İptal edildi");
   assert.equal(getStatusPresentation("CancelledByCustomer").label, "İptal edildi");
-  assert.equal(getStatusPresentation("Declined").label, "Salon kabul etmedi");
+  assert.equal(getStatusPresentation("Declined").label, "Reddedildi");
   assert.equal(getStatusPresentation("Expired").label, "Süresi doldu");
-  assert.equal(getStatusPresentation("Superseded").label, "Salon başka bir randevu aldı");
+  assert.equal(getStatusPresentation("Superseded").label, "Başka talep seçildi");
   assert.equal(getStatusPresentation("NoShow").label, "Gelinmedi");
   assert.equal(getStatusPresentation("Rebooked").label, "Yeniden planlandı");
 });
@@ -147,7 +147,7 @@ test("APPOINTMENT_CANCEL_TOO_LATE mesaji backend'den gelen saat esigini YAZAR", 
   });
 
   assert.ok(message.includes("2 saatten az"), message);
-  assert.ok(message.includes("salonu arayın"), message);
+  assert.ok(message.includes("salonu ara"), message);
 });
 
 test("esik gelmezse bile mesaj hala anlasilir (sayi UYDURULMAZ)", () => {
@@ -157,7 +157,7 @@ test("esik gelmezse bile mesaj hala anlasilir (sayi UYDURULMAZ)", () => {
   });
 
   assert.ok(!message.includes("null"), message);
-  assert.ok(message.includes("salonu arayın"), message);
+  assert.ok(message.includes("salonu ara"), message);
 });
 
 test("diger hata kodlari kendi metnini alir", () => {
@@ -170,4 +170,21 @@ test("diger hata kodlari kendi metnini alir", () => {
     /zaten işleniyor/
   );
   assert.match(getCancelErrorMessage(401, null), /giriş/);
+});
+
+test("baslamis kayitlarda iptal aksiyonu YOKTUR (CUS-07)", () => {
+  const confirmed = item({
+    endUtc: "2026-06-15T10:00:00Z",
+    itemType: "Appointment",
+    startUtc: "2026-06-15T09:00:00Z",
+    status: "Confirmed"
+  });
+
+  assert.equal(getCancelKind(confirmed, "2026-06-15T08:59:00Z"), "appointment");
+  assert.equal(getCancelKind(confirmed, "2026-06-15T09:00:00Z"), null);
+  assert.equal(getCancelKind(confirmed, "2026-06-15T11:00:00Z"), null);
+  assert.match(
+    getCancelErrorMessage(409, { errorCode: "APPOINTMENT_ALREADY_STARTED" }),
+    /iptal edilemiyor/
+  );
 });

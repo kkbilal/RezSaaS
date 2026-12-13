@@ -54,13 +54,52 @@ const statusPresentations: Record<string, StatusPresentation> = {
   CancelledByCustomer: { label: "İptal edildi", tone: "neutral" },
   Completed: { label: "Tamamlandı", tone: "neutral" },
   Confirmed: { label: "Onaylandı", tone: "confirmed" },
-  Declined: { label: "Salon kabul etmedi", tone: "negative" },
+  Declined: { label: "Reddedildi", tone: "negative" },
   Expired: { label: "Süresi doldu", tone: "negative" },
   NoShow: { label: "Gelinmedi", tone: "negative" },
   PendingApproval: { label: "Onay bekliyor", tone: "pending" },
   Rebooked: { label: "Yeniden planlandı", tone: "neutral" },
-  Superseded: { label: "Salon başka bir randevu aldı", tone: "neutral" }
+  Superseded: { label: "Başka talep seçildi", tone: "neutral" }
 };
+
+/**
+ * One-line plain explanation for closed statuses (R13): the customer must be able to tell
+ * an expired request from a declined one.
+ */
+const statusExplanations: Record<string, string> = {
+  Cancelled: "Randevu iptal edildi.",
+  CancelledByAppeal: "Randevu itiraz sonucu iptal edildi.",
+  CancelledByCustomer: "Bu kaydı sen iptal ettin.",
+  Completed: "Randevu tamamlandı.",
+  Declined: "İşletme bu talebi kabul etmedi; randevu oluşmadı.",
+  Expired: "İşletme zamanında yanıt vermedi, talep kapandı.",
+  NoShow: "Randevuya gelinmedi olarak işaretlendi.",
+  Rebooked: "İşletme randevuyu başka bir saate taşıdı; yeni randevu listende ayrıca görünür.",
+  Superseded: "İşletme bu saat için başka bir talebi onayladı; talebin kapandı."
+};
+
+export function getStatusExplanation(status: string | null | undefined): string | null {
+  return status ? (statusExplanations[status] ?? null) : null;
+}
+
+/** Statuses after which suggesting a fresh request makes sense. */
+const rebookableStatuses = new Set([
+  "Cancelled",
+  "CancelledByCustomer",
+  "Completed",
+  "Declined",
+  "Expired",
+  "Superseded"
+]);
+
+export function canRequestAgain(item: AppointmentViewItem): boolean {
+  return !!item.businessSlug && !!item.status && rebookableStatuses.has(item.status);
+}
+
+/** Empty or whitespace staff names are treated as "not assigned yet". */
+export function getStaffLabel(item: AppointmentViewItem): string {
+  return item.staffMemberDisplayName?.trim() || "Salon atayacak";
+}
 
 /** Taninmayan statu icin UYDURMA yapmayiz; ham degeri gosterip notr davraniriz. */
 export function getStatusPresentation(
@@ -99,8 +138,15 @@ export function isConfirmedAppointment(item: AppointmentViewItem): boolean {
  * 409 gelirse SEBEP GORUNUR sekilde yazilir.
  */
 export function getCancelKind(
-  item: AppointmentViewItem
+  item: AppointmentViewItem,
+  nowUtc?: string
 ): "request" | "appointment" | null {
+  // Once the start time has passed there is nothing left to cancel (CUS-07): the item
+  // belongs to history, not to a cancel action.
+  if (nowUtc && hasStarted(item, nowUtc)) {
+    return null;
+  }
+
   if (isPendingRequest(item) && item.appointmentRequestId && item.businessSlug) {
     return "request";
   }
@@ -110,6 +156,13 @@ export function getCancelKind(
   }
 
   return null;
+}
+
+function hasStarted(item: AppointmentViewItem, nowUtc: string): boolean {
+  const start = item.startUtc ? Date.parse(item.startUtc) : Number.NaN;
+  const now = Date.parse(nowUtc);
+
+  return !Number.isNaN(start) && !Number.isNaN(now) && start <= now;
 }
 
 export type AppointmentTab = "upcoming" | "past";
@@ -194,7 +247,8 @@ export function formatTotalPrice(item: AppointmentViewItem): string {
   try {
     return new Intl.NumberFormat("tr-TR", {
       currency: currencyCode,
-      maximumFractionDigits: 0,
+      maximumFractionDigits: 2,
+      minimumFractionDigits: 0,
       style: "currency"
     }).format(amount);
   } catch {
@@ -228,26 +282,30 @@ export function getCancelErrorMessage(
     const hours = body?.cancellationCutoffHours;
 
     if (typeof hours === "number" && hours > 0) {
-      return `Randevu saatine ${hours} saatten az kaldığı için iptal edilemiyor. Lütfen salonu arayın.`;
+      return `Randevu saatine ${hours} saatten az kaldığı için iptal edilemiyor. Lütfen salonu ara.`;
     }
 
-    return "Randevu saati çok yaklaştığı için iptal edilemiyor. Lütfen salonu arayın.";
+    return "Randevu saati çok yaklaştığı için iptal edilemiyor. Lütfen salonu ara.";
+  }
+
+  if (errorCode === "APPOINTMENT_ALREADY_STARTED") {
+    return "Randevu saati geldiği için artık iptal edilemiyor. Bir sorun varsa salonu ara.";
   }
 
   if (errorCode === "APPOINTMENT_ALREADY_CLOSED") {
-    return "Bu randevu zaten kapanmış. Listeyi yenileyin.";
+    return "Bu randevu zaten kapanmış. Listeyi yenile.";
   }
 
   if (errorCode === "APPOINTMENT_NOT_FOUND") {
-    return "Randevu bulunamadı. Listeyi yenileyin.";
+    return "Randevu bulunamadı. Listeyi yenile.";
   }
 
   if (errorCode === "IDEMPOTENCY_KEY_REUSED") {
-    return "Bu iptal isteği zaten işleniyor. Lütfen birkaç saniye sonra tekrar deneyin.";
+    return "Bu iptal isteği zaten işleniyor. Lütfen birkaç saniye sonra tekrar dene.";
   }
 
   if (httpStatus === 401) {
-    return "Oturumunuz doğrulanamadı. Lütfen yeniden giriş yapın.";
+    return "Oturumun doğrulanamadı. Lütfen yeniden giriş yap.";
   }
 
   if (httpStatus === 404) {
@@ -258,5 +316,5 @@ export function getCancelErrorMessage(
     return "Bu randevu artık iptal edilebilir durumda değil.";
   }
 
-  return "İptal edilemedi. Lütfen tekrar deneyin.";
+  return "İptal edilemedi. Lütfen tekrar dene.";
 }

@@ -4,6 +4,7 @@ import { PublicHeader } from "@/components/public-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { getBusinessCategoryLabel } from "@/shared/data/business-categories";
 import { routes } from "@/shared/config/routes";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { DiscoverSearchForm } from "./discover-search-form";
@@ -32,20 +33,6 @@ type FacetOption = {
   value: string;
 };
 
-// categoryKey backend'de KAPALI bir enum DEGIL -- serbest metin (e2e-smoke.py "hair" yaziyor,
-// domain tarafinda sabit liste yok). Bu yuzden burasi bir SECENEK LISTESI degil, yalnizca
-// bilinen anahtarlar icin bir GORUNEN AD sozlugu. Bilinmeyen anahtar ham haliyle gosterilir.
-// (Ana sayfada bu listeden uretilen bir kategori izgarasi VARDI: anahtarlari -- hair, fitness,
-// dental -- buradakilerle bile ortusmuyordu, yani 0 sonuca goturebiliyordu. Kaldirildi.)
-const categoryLabels: Record<string, string> = {
-  barber: "Berber",
-  beauty: "Güzellik",
-  clinic: "Klinik",
-  hair: "Saç & Güzellik",
-  nail: "Nail Studio",
-  spa: "Spa",
-  studio: "Stüdyo"
-};
 
 export function DiscoverPage({ params, state }: DiscoverPageProps) {
   const activeFilterCount = getActiveDiscoveryFilterCount(params);
@@ -198,10 +185,14 @@ function SearchResults({
           }
           description={
             hasFilters
-              ? "Filtreleri gevşetmeyi dene: ilçeyi kaldır, şehri genişlet veya arama terimini kısalt."
-              : "Şu anda listelenecek public işletme profili yok. Kısa süre sonra tekrar bak."
+              ? "Yazımı kontrol et, filtreleri temizle ya da başka bir ilçe dene."
+              : "Şu anda listelenecek işletme profili yok. Kısa süre sonra tekrar bak."
           }
-          title="Bu aramada işletme bulunamadı"
+          title={
+            params.searchText
+              ? `'${params.searchText}' için işletme bulunamadı`
+              : "Bu aramada işletme bulunamadı"
+          }
         />
       </div>
     );
@@ -366,9 +357,5 @@ function getFacetClearPatch(field: FacetField): Partial<PublicBusinessSearchPara
 }
 
 function getCategoryLabel(categoryKey?: string | null) {
-  if (!categoryKey) {
-    return "Kategori";
-  }
-
-  return categoryLabels[categoryKey] ?? categoryKey;
+  return getBusinessCategoryLabel(categoryKey);
 }

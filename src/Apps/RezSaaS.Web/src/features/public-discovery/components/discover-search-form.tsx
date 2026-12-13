@@ -35,9 +35,9 @@ export function DiscoverSearchForm({ params }: { params: PublicBusinessSearchPar
         <input name="categoryKey" type="hidden" value={params.categoryKey} />
       ) : null}
 
-      <Field htmlFor="discover-searchText" label="İşletme veya hizmet">
+      <Field htmlFor="discover-searchText" label="İşletme adı">
         <Combobox
-          ariaLabel="İşletme veya hizmet"
+          ariaLabel="İşletme adı"
           className={INPUT_CLASS}
           defaultValue={params.searchText}
           emptyText="İşletme bulunamadı"

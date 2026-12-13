@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerApiClient } from "@/shared/api/server-client";
 import type { ApiSchema } from "@/shared/api/types";
 
@@ -81,7 +82,10 @@ export async function searchPublicBusinesses(
   }
 }
 
-export async function getPublicBusinessProfile(
+// React cache(): generateMetadata and the page share one fetch per render (API-03).
+export const getPublicBusinessProfile = cache(fetchPublicBusinessProfile);
+
+async function fetchPublicBusinessProfile(
   businessSlug: string
 ): Promise<PublicBusinessProfileState> {
   try {

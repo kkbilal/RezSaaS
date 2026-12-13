@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { CustomerShell } from "@/features/customer/components/customer-shell";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
 import { requireCustomerSession } from "@/features/session/lib/guards";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -58,7 +59,7 @@ export default async function CustomerProfileRoute() {
             Profil
           </h1>
           <p className="text-sm text-muted-foreground sm:text-base">
-            Hesap bilgileriniz burada görünür.
+            Hesap bilgilerin burada görünür.
           </p>
         </header>
 
@@ -66,7 +67,7 @@ export default async function CustomerProfileRoute() {
           <CardHeader>
             <CardTitle>Hesap bilgileri</CardTitle>
             <CardDescription>
-              Bilgiler doğrulanmış oturumunuzdan okunur.
+              Bilgiler doğrulanmış oturumundan okunur.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -84,14 +85,19 @@ export default async function CustomerProfileRoute() {
           </CardContent>
         </Card>
 
-        <Alert>
-          <AlertTitle>Profil düzenleme henüz açık değil</AlertTitle>
-          <AlertDescription>
-            Ad, telefon ve hesap kapatma işlemleri ilgili servisler hazır olduğunda
-            bu sayfada açılacak. Bilgilerinizi değiştirmek için şimdilik salonla
-            iletişime geçebilirsiniz.
-          </AlertDescription>
-        </Alert>
+        <Card>
+          <CardHeader>
+            <CardTitle>Şifre</CardTitle>
+            <CardDescription>
+              Şifreni değiştirmek için e-posta adresine sıfırlama bağlantısı gönderebilirsin.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild className="min-h-11" variant="outline">
+              <Link href={routes.auth.forgotPassword}>Şifre sıfırlama bağlantısı gönder</Link>
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     </CustomerShell>
   );

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { PublicHeaderAccount } from "@/features/public-discovery/components/public-header-account";
 import { routes } from "@/shared/config/routes";
 
 // Public yuzeyin ortak basligi: / ve /kesfet bunu paylasir.
@@ -37,10 +38,9 @@ export function PublicHeader() {
           <Button asChild className="min-h-11 px-3 sm:px-4" variant="ghost">
             <Link href={routes.public.discover}>Keşfet</Link>
           </Button>
-          {/* Giris DOGRU hedef: elle kurulan isletme sahibi de, musteri de buradan girer. */}
-          <Button asChild className="min-h-11 px-3 sm:px-4" variant="default">
-            <Link href={routes.auth.login}>Giriş yap</Link>
-          </Button>
+          {/* Session-aware part is a client island: the header itself stays static/SSR and
+              the personalized links are never cached across users. */}
+          <PublicHeaderAccount />
         </nav>
       </div>
     </header>
