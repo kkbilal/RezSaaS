@@ -3605,6 +3605,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/businesses/{slug}/appointment-requests": {
         parameters: {
             query?: never;
@@ -3677,6 +3693,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["PublicAppointmentRequestErrorResponse"];
                     };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -3762,7 +3785,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["PublicAppointmentRequestLimitErrorResponse"];
+                    };
                 };
             };
         };
@@ -3842,6 +3867,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["PublicAppointmentRequestErrorResponse"];
                     };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -3928,6 +3960,13 @@ export interface paths {
                         "application/json": components["schemas"]["PublicAppointmentRequestErrorResponse"];
                     };
                 };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         delete?: never;
@@ -4010,6 +4049,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["PublicAppointmentCancellationErrorResponse"];
                     };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };
@@ -4923,10 +4969,11 @@ export interface components {
         };
         AdminTenantMembershipCreateRequest: {
             /** Format: uuid */
-            userAccountId?: string;
+            userAccountId?: string | null;
             role?: string | null;
             /** Format: uuid */
             branchId?: string | null;
+            userEmail?: string | null;
         };
         AdminTenantMembershipListResponse: {
             memberships?: components["schemas"]["AdminTenantMembershipResponse"][] | null;
@@ -4949,8 +4996,9 @@ export interface components {
             slug?: string | null;
             displayName?: string | null;
             /** Format: uuid */
-            ownerUserAccountId?: string;
+            ownerUserAccountId?: string | null;
             categoryKey?: string | null;
+            ownerEmail?: string | null;
         };
         AdminTenantProvisioningResponse: {
             /** Format: uuid */
@@ -4961,6 +5009,7 @@ export interface components {
             ownerUserAccountId?: string;
             /** Format: uuid */
             businessId?: string;
+            ownerMaskedEmail?: string | null;
         };
         AdminUserAbuseOverviewResponse: {
             /** Format: uuid */
@@ -5073,7 +5122,7 @@ export interface components {
             /** Format: date-time */
             startUtc?: string;
             /** Format: date-time */
-            endUtc?: string;
+            endUtc?: string | null;
             /** Format: uuid */
             staffMemberId?: string | null;
             /** Format: uuid */
@@ -5085,6 +5134,7 @@ export interface components {
             userAccountId?: string;
             maskedEmail?: string | null;
             maskedPhone?: string | null;
+            readonly displayName?: string | null;
         };
         BusinessAppointmentRequestDecisionResponse: {
             /** Format: uuid */
@@ -5114,6 +5164,7 @@ export interface components {
             page?: number;
             /** Format: int32 */
             pageSize?: number;
+            readonly hasMore?: boolean;
         };
         BusinessAppointmentRequestResponse: {
             /** Format: uuid */
@@ -5371,9 +5422,9 @@ export interface components {
         };
         BusinessStaffUnavailableCreateRequest: {
             /** Format: date-time */
-            startUtc?: string;
+            startUtc?: string | null;
             /** Format: date-time */
-            endUtc?: string;
+            endUtc?: string | null;
             reason?: string | null;
         };
         BusinessStaffUnavailableErrorResponse: {
@@ -5411,7 +5462,7 @@ export interface components {
             /** Format: int32 */
             durationMinutes?: number;
             /** Format: double */
-            priceAmount?: number;
+            priceAmount?: number | null;
             currencyCode?: string | null;
             /** Format: uuid */
             requiredResourceTypeId?: string | null;
@@ -5440,7 +5491,7 @@ export interface components {
             /** Format: int32 */
             durationMinutes?: number;
             /** Format: double */
-            priceAmount?: number;
+            priceAmount?: number | null;
             currencyCode?: string | null;
             /** Format: uuid */
             requiredResourceTypeId?: string | null;
@@ -5666,6 +5717,15 @@ export interface components {
         };
         PublicAppointmentRequestErrorResponse: {
             errorCode?: string | null;
+        };
+        PublicAppointmentRequestLimitErrorResponse: {
+            errorCode?: string | null;
+            /** Format: int32 */
+            limit?: number;
+            /** Format: int32 */
+            currentCount?: number;
+            /** Format: int32 */
+            windowHours?: number | null;
         };
         PublicAppointmentRequestLineResponse: {
             /** Format: uuid */
@@ -9487,6 +9547,31 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CustomerCreateReviewErrorResponse"];
                 };
+            };
+        };
+    };
+    Logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
