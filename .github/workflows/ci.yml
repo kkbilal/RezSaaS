@@ -62,10 +62,7 @@ jobs:
       - name: Build
         run: dotnet build RezSaaS.sln --no-restore
 
-      - name: Test
-        run: dotnet test RezSaaS.sln --no-build
-
-      - name: Prepare local environment for OpenAPI export
+      - name: Prepare local environment for tests and OpenAPI export
         shell: pwsh
         run: |
           @"
@@ -75,6 +72,9 @@ jobs:
           REZSAAS_POSTGRES_PASSWORD=rezsaas-ci-password
           REZSAAS_POSTGRES_PORT=5432
           "@ | Set-Content -Path .env -Encoding utf8
+
+      - name: Test
+        run: dotnet test RezSaaS.sln --no-build
 
       - name: Export OpenAPI and generate TypeScript client
         shell: pwsh
