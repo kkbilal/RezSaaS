@@ -133,7 +133,7 @@ test("platform shell surfaces step-up status indicator", () => {
   const shell = readSource("../../features/platform/components/platform-shell.tsx");
   const requiredContracts = [
     "stepUpExpiresAtUtc",
-    "Step-up aktif",
+    "Ek doğrulama aktif",
     "pulse-warning",
     "routes.platform.abuse",
     "routes.platform.tenants"
