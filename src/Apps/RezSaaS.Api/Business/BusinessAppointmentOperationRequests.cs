@@ -8,9 +8,13 @@ public sealed record BusinessAppointmentNoShowRequest(string Reason);
 
 public sealed record BusinessAppointmentNoteRequest(string? Note);
 
+/// <summary>
+/// Rebook istegi. <c>EndUtc</c> opsiyoneldir: verilmezse randevu satirlarinin toplam
+/// suresinden turetilir; verilirse <c>EndUtc - StartUtc</c> toplam sureye esit olmalidir.
+/// </summary>
 public sealed record BusinessAppointmentRebookRequest(
     DateTimeOffset StartUtc,
-    DateTimeOffset EndUtc,
+    DateTimeOffset? EndUtc,
     Guid? StaffMemberId,
     Guid? ResourceId,
     string Reason);

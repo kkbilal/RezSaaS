@@ -92,41 +92,52 @@ public sealed class CreateAppointmentRequestService
             return CreateAppointmentRequestResult.Failure(LinesRequired);
         }
 
-        int pendingRequestCount = await dbContext.AppointmentRequests.CountAsync(
-            entity => entity.CustomerUserAccountId == command.CustomerUserAccountId
-                && entity.Status == AppointmentRequestStatus.PendingApproval,
+        // Kullanici basina limitler TUM tenant'lar genelinde sayilir ve count -> insert arasi
+        // kullanici kapsamli advisory lock ile siralanir (API-14). Aksi halde ayni hesap her
+        // salonda ayri limit kullanabilir; paralel iki istek ayni sayimi gorup limiti asabilir.
+        await using Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction =
+            await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        await AcquireCustomerBookingLockAsync(command.CustomerUserAccountId, cancellationToken);
+
+        DateTimeOffset dayWindowStartUtc = now.AddDays(-1);
+        CustomerRequestCounts counts = await CountCustomerRequestsAcrossTenantsAsync(
+            command.CustomerUserAccountId,
+            dayWindowStartUtc,
             cancellationToken);
 
-        if (pendingRequestCount >= securityOptions.MaxConcurrentPendingRequestsPerUser)
+        if (counts.Pending >= securityOptions.MaxConcurrentPendingRequestsPerUser)
         {
             await RecordLimitAbuseAsync(
                 tenantId,
                 command.CustomerUserAccountId,
                 "booking.pending_limit_exceeded",
-                $$"""{"tenantId":"{{tenantId}}","current":{{pendingRequestCount}},"max":{{securityOptions.MaxConcurrentPendingRequestsPerUser}}}""",
+                $$"""{"tenantId":"{{tenantId}}","current":{{counts.Pending}},"max":{{securityOptions.MaxConcurrentPendingRequestsPerUser}}}""",
                 now,
                 cancellationToken);
 
-            return CreateAppointmentRequestResult.Failure(PendingLimitExceeded);
+            return CreateAppointmentRequestResult.LimitFailure(
+                PendingLimitExceeded,
+                securityOptions.MaxConcurrentPendingRequestsPerUser,
+                counts.Pending,
+                windowHours: null);
         }
 
-        DateTimeOffset dayWindowStartUtc = now.AddDays(-1);
-        int dailyRequestCount = await dbContext.AppointmentRequests.CountAsync(
-            entity => entity.CustomerUserAccountId == command.CustomerUserAccountId
-                && entity.CreatedAtUtc >= dayWindowStartUtc,
-            cancellationToken);
-
-        if (dailyRequestCount >= securityOptions.MaxRequestsPerUserPerDay)
+        if (counts.LastDay >= securityOptions.MaxRequestsPerUserPerDay)
         {
             await RecordLimitAbuseAsync(
                 tenantId,
                 command.CustomerUserAccountId,
                 "booking.daily_limit_exceeded",
-                $$"""{"tenantId":"{{tenantId}}","current":{{dailyRequestCount}},"max":{{securityOptions.MaxRequestsPerUserPerDay}}}""",
+                $$"""{"tenantId":"{{tenantId}}","current":{{counts.LastDay}},"max":{{securityOptions.MaxRequestsPerUserPerDay}}}""",
                 now,
                 cancellationToken);
 
-            return CreateAppointmentRequestResult.Failure(DailyLimitExceeded);
+            return CreateAppointmentRequestResult.LimitFailure(
+                DailyLimitExceeded,
+                securityOptions.MaxRequestsPerUserPerDay,
+                counts.LastDay,
+                windowHours: 24);
         }
 
         AppointmentRequest request = AppointmentRequest.Create(
@@ -171,9 +182,11 @@ public sealed class CreateAppointmentRequestService
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException) when (command.Idempotency is not null)
         {
+            await transaction.RollbackAsync(cancellationToken);
             DetachAddedEntities();
 
             CreateAppointmentRequestResult? replayedResult =
@@ -194,6 +207,55 @@ public sealed class CreateAppointmentRequestService
         return CreateAppointmentRequestResult.Success(
             request.Id,
             request.ExpiresAtUtc);
+    }
+
+    /// <summary>
+    /// Ayni musterinin create akislarini (tum tenant'lar genelinde) transaction sonuna kadar
+    /// siralar. Kilit transaction-scoped'dur; commit/rollback ile birakilir.
+    /// </summary>
+    private async Task AcquireCustomerBookingLockAsync(
+        Guid customerUserAccountId,
+        CancellationToken cancellationToken)
+    {
+        string lockKey = $"booking-customer-requests:{customerUserAccountId:D}";
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))",
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// TENANT QUERY FILTER BYPASS -- bilincli ve belgelenmis TEK istisna (API-14).
+    /// </summary>
+    /// <remarks>
+    /// Kullanici basina abuse limitleri (eszamanli PendingApproval, son 24 saatteki talep
+    /// sayisi) platform-global kullanici profiline aittir (docs/09: "Kullanici basina
+    /// eszamanli acik talep limiti"); tenant basina sayilirsa ayni hesap her salonda ayri
+    /// limit kullanir. Bu yuzden sayim <c>IgnoreQueryFilters</c> ile
+    /// <c>CustomerUserAccountId</c> uzerinden yapilir.
+    ///
+    /// Sinirlar: yalnizca SAYI doner (satir, tenant id veya baska tenant verisi donmez),
+    /// salt-okunurdur ve yalnizca create akisinda, kimligi dogrulanmis musterinin KENDI
+    /// kimligiyle cagrilir. <c>(CustomerUserAccountId, TenantId, RequestedStartUtc)</c> index'i
+    /// kullanilir.
+    /// </remarks>
+    private async Task<CustomerRequestCounts> CountCustomerRequestsAcrossTenantsAsync(
+        Guid customerUserAccountId,
+        DateTimeOffset dayWindowStartUtc,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<AppointmentRequest> ownRequests = dbContext.AppointmentRequests
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(entity => entity.CustomerUserAccountId == customerUserAccountId);
+
+        int pending = await ownRequests.CountAsync(
+            entity => entity.Status == AppointmentRequestStatus.PendingApproval,
+            cancellationToken);
+        int lastDay = await ownRequests.CountAsync(
+            entity => entity.CreatedAtUtc >= dayWindowStartUtc,
+            cancellationToken);
+
+        return new CustomerRequestCounts(pending, lastDay);
     }
 
     private async Task<CreateAppointmentRequestResult?> TryReplayCreateAsync(
@@ -263,4 +325,6 @@ public sealed class CreateAppointmentRequestService
                 occurredAtUtc),
             cancellationToken);
     }
+
+    private readonly record struct CustomerRequestCounts(int Pending, int LastDay);
 }

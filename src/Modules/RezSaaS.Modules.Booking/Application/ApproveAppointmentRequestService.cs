@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RezSaaS.BuildingBlocks.Auditing;
+using RezSaaS.BuildingBlocks.Booking;
 using RezSaaS.BuildingBlocks.Messaging;
 using RezSaaS.BuildingBlocks.Tenancy;
 using RezSaaS.Modules.Booking.Domain;
@@ -16,9 +17,11 @@ public sealed class ApproveAppointmentRequestService
     private const string IdempotencyKeyReused = "IDEMPOTENCY_KEY_REUSED";
     private const string MissingTenantContext = "MISSING_TENANT_CONTEXT";
     private const string NotFound = "APPOINTMENT_REQUEST_NOT_FOUND";
+    private const string TargetUnavailable = "APPOINTMENT_TARGET_UNAVAILABLE";
 
     private readonly BookingDbContext dbContext;
     private readonly IAuditLogRecorder auditLogRecorder;
+    private readonly IReadOnlyCollection<IBookingTargetAvailabilityGuard> targetAvailabilityGuards;
     private readonly ITransactionalMessageOutbox messageOutbox;
     private readonly ITenantContextAccessor tenantContextAccessor;
     private readonly TimeProvider timeProvider;
@@ -29,12 +32,35 @@ public sealed class ApproveAppointmentRequestService
         ITransactionalMessageOutbox messageOutbox,
         ITenantContextAccessor tenantContextAccessor,
         TimeProvider timeProvider)
+        : this(
+            dbContext,
+            auditLogRecorder,
+            messageOutbox,
+            tenantContextAccessor,
+            timeProvider,
+            [])
+    {
+    }
+
+    /// <summary>
+    /// DI bu kurucuyu secer (IEnumerable her zaman cozulebilir). Composition root
+    /// <see cref="IBookingTargetAvailabilityGuard"/> kaydettiginde onay aninda personel /
+    /// kaynak / blok / izin sinyalleri yeniden kontrol edilir (BIZ-09).
+    /// </summary>
+    public ApproveAppointmentRequestService(
+        BookingDbContext dbContext,
+        IAuditLogRecorder auditLogRecorder,
+        ITransactionalMessageOutbox messageOutbox,
+        ITenantContextAccessor tenantContextAccessor,
+        TimeProvider timeProvider,
+        IEnumerable<IBookingTargetAvailabilityGuard> targetAvailabilityGuards)
     {
         this.dbContext = dbContext;
         this.auditLogRecorder = auditLogRecorder;
         this.messageOutbox = messageOutbox;
         this.tenantContextAccessor = tenantContextAccessor;
         this.timeProvider = timeProvider;
+        this.targetAvailabilityGuards = targetAvailabilityGuards.ToArray();
     }
 
     public async Task<AppointmentRequestDecisionResult> ApproveAsync(
@@ -151,6 +177,26 @@ public sealed class ApproveAppointmentRequestService
                 cancellationToken);
 
             return AppointmentRequestDecisionResult.Failure(Expired);
+        }
+
+        // Onay aninda hedef personel/kaynak hala planlanabilir mi? (BIZ-09) Satir kilidi
+        // altinda, randevu yazilmadan once. Cakisma kontrolu (DB) ve Superseded akisi asagida
+        // aynen calisir.
+        foreach (IBookingTargetAvailabilityGuard guard in targetAvailabilityGuards)
+        {
+            bool isAvailable = await guard.IsTargetAvailableAsync(
+                tenantId,
+                request.BranchId,
+                request.StaffMemberId,
+                request.ResourceId,
+                request.RequestedStartUtc,
+                request.RequestedEndUtc,
+                cancellationToken);
+
+            if (!isAvailable)
+            {
+                return AppointmentRequestDecisionResult.Failure(TargetUnavailable);
+            }
         }
 
         Appointment appointment = Appointment.CreateConfirmed(

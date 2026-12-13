@@ -1,9 +1,12 @@
 using System.Security.Claims;
 using System.Globalization;
+using RezSaaS.Api.Booking;
 using RezSaaS.Api.Idempotency;
 using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.BuildingBlocks.Tenancy;
+using RezSaaS.Modules.Availability.Application;
 using RezSaaS.Modules.Booking.Application;
+using RezSaaS.Modules.Catalog.Application;
 using RezSaaS.Modules.Identity.Application;
 using RezSaaS.Modules.Organization.Application;
 using RezSaaS.Modules.Resources.Application;
@@ -19,6 +22,19 @@ public sealed class BusinessAppointmentComposer
     private const string MissingTenantContext = "MISSING_TENANT_CONTEXT";
     private const string NotFound = "BUSINESS_APPOINTMENT_NOT_FOUND";
     private const string Unauthorized = "BUSINESS_APPOINTMENT_UNAUTHORIZED";
+    private const string InvalidReason = "APPOINTMENT_INVALID_REASON";
+    private const string InvalidTimeRangeOperation = "APPOINTMENT_INVALID_TIME_RANGE";
+    private const string RebookDurationMismatch = "APPOINTMENT_REBOOK_DURATION_MISMATCH";
+    private const string RebookInPast = "APPOINTMENT_REBOOK_IN_PAST";
+
+    /// <summary>fromUtc verilmezse liste penceresi bu kadar gun geriden baslar (BIZ-11).</summary>
+    private const int DefaultLookbackDays = 7;
+
+    /// <summary>Hicbir aralik verilmezse pencere simdiden bu kadar gun ileriye uzanir.</summary>
+    private const int DefaultLookaheadDays = 30;
+
+    /// <summary>Yalnizca fromUtc verilirse (takvim) pencere uzunlugu.</summary>
+    private const int DefaultWindowDaysFromExplicitStart = 7;
 
     private readonly TenantBookingAuthorizationService authorizationService;
     private readonly CustomerAccountLookupService customerAccountLookupService;
@@ -26,7 +42,9 @@ public sealed class BusinessAppointmentComposer
     private readonly BusinessAppointmentOperationService operationService;
     private readonly BusinessAppointmentQueryService queryService;
     private readonly ResourceLabelQueryService resourceLabelQueryService;
+    private readonly BookingTargetValidator targetValidator;
     private readonly ITenantContextAccessor tenantContextAccessor;
+    private readonly TimeProvider timeProvider;
 
     public BusinessAppointmentComposer(
         TenantBookingAuthorizationService authorizationService,
@@ -35,7 +53,14 @@ public sealed class BusinessAppointmentComposer
         CustomerAccountLookupService customerAccountLookupService,
         BusinessEntityLabelQueryService labelQueryService,
         ResourceLabelQueryService resourceLabelQueryService,
-        ITenantContextAccessor tenantContextAccessor)
+        StaffManagementService staffManagementService,
+        StaffSkillService staffSkillService,
+        ResourceManagementService resourceManagementService,
+        PublicResourceAvailabilityQueryService resourceAvailabilityQueryService,
+        AvailabilityQueryService availabilityQueryService,
+        PublicCatalogSchedulingService catalogSchedulingService,
+        ITenantContextAccessor tenantContextAccessor,
+        TimeProvider timeProvider)
     {
         this.authorizationService = authorizationService;
         this.queryService = queryService;
@@ -44,6 +69,15 @@ public sealed class BusinessAppointmentComposer
         this.labelQueryService = labelQueryService;
         this.resourceLabelQueryService = resourceLabelQueryService;
         this.tenantContextAccessor = tenantContextAccessor;
+        this.timeProvider = timeProvider;
+        targetValidator = new BookingTargetValidator(
+            staffManagementService,
+            staffSkillService,
+            resourceManagementService,
+            resourceAvailabilityQueryService,
+            availabilityQueryService,
+            catalogSchedulingService,
+            labelQueryService);
     }
 
     public async Task<BusinessAppointmentListResult> GetAsync(
@@ -77,22 +111,17 @@ public sealed class BusinessAppointmentComposer
                 InvalidStatus);
         }
 
-        // DIKKAT -- burada `DateTimeOffset.UtcNow.Date` VARDI ve SUNUCU SAAT DILIMI UTC DEGILSE
-        // HER PARAMETRESIZ CAGRIYI 500'E DUSURUYORDU.
-        //
-        // Sebep: `.Date` bir DateTime (Kind = Unspecified) dondurur. Bunun DateTimeOffset'e
-        // ORTUK donusumu YEREL offset'i uygular -- Turkiye'de +03:00. Npgsql ise
-        // `timestamp with time zone` icin offset'in SIFIR olmasini sart kosar ve reddeder.
-        //
-        // CI UTC'de kostugu icin testlerden KACIYORDU; sadece Turkiye'deki bir sunucuda
-        // (yani uretimde) patliyordu. Frontend bu ucu fromUtc GONDERMEDEN cagiriyor
-        // (get-business-appointments.ts) -- yani /panel, /panel/randevular ve /panel/takvim
-        // randevulari HIC yukleyemiyordu.
-        //
-        // Dogrusu: gunun UTC baslangicini acikca sifir offset ile kur.
+        // Varsayilan pencere: simdi - 7 gun .. simdi + 30 gun (BIZ-11). Dun kapatilmamis
+        // (Tamamla/Gelmedi bekleyen) randevular ve yakin gecmis boylece listede kalir.
+        // TimeProvider kullanilir (DateTime.UtcNow degil); gelen degerler UTC'ye normalize
+        // edilir -- Npgsql timestamptz yalnizca sifir offset kabul eder (RTA-06).
+        DateTimeOffset nowUtc = timeProvider.GetUtcNow();
         DateTimeOffset rangeStartUtc =
-            fromUtc ?? new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
-        DateTimeOffset rangeEndUtc = toUtc ?? rangeStartUtc.AddDays(7);
+            fromUtc?.ToUniversalTime() ?? nowUtc.AddDays(-DefaultLookbackDays);
+        DateTimeOffset rangeEndUtc = toUtc?.ToUniversalTime()
+            ?? (fromUtc is null
+                ? nowUtc.AddDays(DefaultLookaheadDays)
+                : rangeStartUtc.AddDays(DefaultWindowDaysFromExplicitStart));
 
         if (rangeEndUtc <= rangeStartUtc)
         {
@@ -256,28 +285,118 @@ public sealed class BusinessAppointmentComposer
         string? idempotencyKey,
         CancellationToken cancellationToken = default)
     {
+        DateTimeOffset startUtc = request.StartUtc.ToUniversalTime();
+        DateTimeOffset? endUtc = request.EndUtc?.ToUniversalTime();
+
         return await ExecuteAsync(
             user,
             appointmentId,
             "business.appointment.rebook",
             idempotencyKey,
             [
-                "start", request.StartUtc.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture),
-                "end", request.EndUtc.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture),
+                "start", startUtc.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture),
+                "end", endUtc?.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture) ?? "derived",
                 "staff", request.StaffMemberId?.ToString("D") ?? "existing",
                 "resource", request.ResourceId?.ToString("D") ?? "existing",
                 "reason", NormalizeMaterial(request.Reason),
             ],
-            (actorId, context, token) => operationService.RebookAsync(
-                appointmentId,
-                actorId,
-                request.StartUtc,
-                request.EndUtc,
-                request.StaffMemberId,
-                request.ResourceId,
-                request.Reason,
-                context,
-                token),
+            async (actorId, context, token) =>
+            {
+                string? validationError = await ValidateRebookAsync(
+                    appointmentId,
+                    request,
+                    startUtc,
+                    endUtc,
+                    token);
+
+                if (validationError is not null)
+                {
+                    return AppointmentOperationResult.Failure(validationError);
+                }
+
+                return await operationService.RebookAsync(
+                    appointmentId,
+                    actorId,
+                    startUtc,
+                    endUtc,
+                    request.StaffMemberId,
+                    request.ResourceId,
+                    request.Reason,
+                    context,
+                    token);
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Rebook hedefini Booking servisine gitmeden once dogrular (RTA-01 / BIZ-14): gecmis
+    /// zaman, sure uyumsuzlugu, personel/kaynak varligi + sube + durum, yetkinlik, kaynak turu,
+    /// calisma saatleri, personel musaitsizligi ve kaynak bloku. Onayli randevu cakismasi ve
+    /// randevu durumu Booking servisinde satir kilidi altinda tekrar kontrol edilir.
+    /// </summary>
+    private async Task<string?> ValidateRebookAsync(
+        Guid appointmentId,
+        BusinessAppointmentRebookRequest request,
+        DateTimeOffset startUtc,
+        DateTimeOffset? endUtc,
+        CancellationToken cancellationToken)
+    {
+        if (!BusinessAppointmentOperationService.IsValidReason(request.Reason))
+        {
+            return InvalidReason;
+        }
+
+        BusinessAppointmentListItemView? appointment =
+            await queryService.GetByIdAsync(appointmentId, cancellationToken);
+
+        // Kapali (or. zaten Rebooked) randevuda karar Booking servisine birakilir: ayni
+        // Idempotency-Key + govde replay edilir, digerleri APPOINTMENT_ALREADY_CLOSED alir.
+        if (appointment is null
+            || !string.Equals(appointment.Status, "Confirmed", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        if (startUtc <= timeProvider.GetUtcNow())
+        {
+            return RebookInPast;
+        }
+
+        int totalDurationMinutes = appointment.Lines.Sum(line => line.DurationMinutes);
+        DateTimeOffset targetEndUtc;
+
+        if (endUtc is { } explicitEndUtc)
+        {
+            if (explicitEndUtc <= startUtc)
+            {
+                return InvalidTimeRangeOperation;
+            }
+
+            if (totalDurationMinutes > 0
+                && explicitEndUtc - startUtc != TimeSpan.FromMinutes(totalDurationMinutes))
+            {
+                return RebookDurationMismatch;
+            }
+
+            targetEndUtc = explicitEndUtc;
+        }
+        else
+        {
+            if (totalDurationMinutes <= 0)
+            {
+                return InvalidTimeRangeOperation;
+            }
+
+            targetEndUtc = startUtc.AddMinutes(totalDurationMinutes);
+        }
+
+        return await targetValidator.ValidateRebookTargetAsync(
+            appointment.BranchId,
+            request.StaffMemberId ?? appointment.StaffMemberId,
+            request.ResourceId ?? appointment.ResourceId,
+            appointment.Lines.Select(line => line.ServiceVariantId).Distinct().ToArray(),
+            startUtc,
+            targetEndUtc,
             cancellationToken);
     }
 
@@ -448,8 +567,20 @@ public sealed class BusinessAppointmentComposer
             "APPOINTMENT_ALREADY_CLOSED" => BusinessAppointmentOutcome.Conflict,
             "APPOINTMENT_COMPLETE_TOO_EARLY" => BusinessAppointmentOutcome.Conflict,
             "APPOINTMENT_CONFLICT" => BusinessAppointmentOutcome.Conflict,
+            "APPOINTMENT_INVALID_REASON" => BusinessAppointmentOutcome.BadRequest,
+            "APPOINTMENT_INVALID_REQUEST" => BusinessAppointmentOutcome.BadRequest,
             "APPOINTMENT_INVALID_TIME_RANGE" => BusinessAppointmentOutcome.BadRequest,
             "APPOINTMENT_NO_SHOW_TOO_EARLY" => BusinessAppointmentOutcome.Conflict,
+            "APPOINTMENT_REBOOK_DURATION_MISMATCH" => BusinessAppointmentOutcome.BadRequest,
+            "APPOINTMENT_REBOOK_IN_PAST" => BusinessAppointmentOutcome.BadRequest,
+            BookingTargetValidator.StaffInvalid => BusinessAppointmentOutcome.BadRequest,
+            BookingTargetValidator.ResourceInvalid => BusinessAppointmentOutcome.BadRequest,
+            BookingTargetValidator.StaffInactive => BusinessAppointmentOutcome.Conflict,
+            BookingTargetValidator.StaffSkillMissing => BusinessAppointmentOutcome.Conflict,
+            BookingTargetValidator.StaffUnavailable => BusinessAppointmentOutcome.Conflict,
+            BookingTargetValidator.ResourceUnavailable => BusinessAppointmentOutcome.Conflict,
+            BookingTargetValidator.ResourceTypeMismatch => BusinessAppointmentOutcome.Conflict,
+            BookingTargetValidator.OutsideWorkingHours => BusinessAppointmentOutcome.Conflict,
             "IDEMPOTENCY_KEY_REUSED" => BusinessAppointmentOutcome.Conflict,
             "MISSING_TENANT_CONTEXT" => BusinessAppointmentOutcome.BadRequest,
             _ => BusinessAppointmentOutcome.BadRequest,

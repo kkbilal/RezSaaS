@@ -110,6 +110,7 @@ public sealed class PublicAppointmentCancellationComposer
             // APPOINTMENT_CANCEL_TOO_LATE de buraya girer -- istek gecerli, ama isletmenin
             // iptal politikasi bu randevu icin artik gecerli degil.
             "APPOINTMENT_ALREADY_CLOSED"
+                or "APPOINTMENT_ALREADY_STARTED"
                 or "APPOINTMENT_CANCEL_TOO_LATE"
                 or "IDEMPOTENCY_KEY_REUSED" => PublicAppointmentRequestAccessOutcome.Conflict,
 
