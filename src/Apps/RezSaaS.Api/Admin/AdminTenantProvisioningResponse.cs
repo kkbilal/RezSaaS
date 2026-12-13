@@ -7,4 +7,6 @@ public sealed record AdminTenantProvisioningResponse(
     Guid OwnerUserAccountId,
     // Provisioning artik salonun public kimligini (Business) de olusturuyor.
     // Cagiran taraf salonun gercekten yayina hazir oldugunu buradan dogrulayabilir.
-    Guid BusinessId);
+    Guid BusinessId,
+    // Owner e-posta ile cozumlendiyse maskeli e-posta (or. a***@ornek.com); GUID yolunda null.
+    string? OwnerMaskedEmail = null);

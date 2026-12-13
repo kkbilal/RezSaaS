@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using RezSaaS.BuildingBlocks.Identity;
 using RezSaaS.BuildingBlocks.Modularity;
 using RezSaaS.Modules.Identity.Application;
 using RezSaaS.Modules.Identity.Configuration;
@@ -126,6 +127,7 @@ public sealed class IdentityModule : ModuleBase
         services.AddScoped<CustomerAccountLookupService>();
         services.AddScoped<UserAccountClosureService>();
         services.AddScoped<UserAccountExistenceService>();
+        services.AddScoped<IUserAccountEmailLookup, UserAccountEmailLookupService>();
         services.AddScoped<UserTransactionalEmailService>();
         services.AddScoped<StepUpSessionService>();
         services.AddScoped<IAuthorizationHandler, PlatformStepUpAuthorizationHandler>();

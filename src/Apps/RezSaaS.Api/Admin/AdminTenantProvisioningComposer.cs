@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using RezSaaS.BuildingBlocks.Identity;
 using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.Modules.Admin.Application;
 using RezSaaS.Modules.Identity.Application;
@@ -15,6 +16,10 @@ public sealed class AdminTenantProvisioningComposer
     private const string InvalidStatus = "ADMIN_TENANT_INVALID_STATUS";
     private const string UserClosureActive = "ADMIN_TENANT_USER_CLOSURE_ACTIVE";
     private const string OwnerNotFound = "ADMIN_TENANT_OWNER_NOT_FOUND";
+    private const string OwnerAccountNotFound = "OWNER_ACCOUNT_NOT_FOUND";
+    private const string UserAccountNotFound = "USER_ACCOUNT_NOT_FOUND";
+    private const string InvalidMembershipUser = "ADMIN_TENANT_MEMBERSHIP_INVALID_USER";
+    private const int MaxEmailLength = 256;
     private const string Unauthorized = "ADMIN_TENANT_PROVISIONING_UNAUTHORIZED";
 
     private readonly AddTenantMembershipService addTenantMembershipService;
@@ -25,6 +30,7 @@ public sealed class AdminTenantProvisioningComposer
     private readonly CreateTenantWithOwnerService createTenantWithOwnerService;
     private readonly TenantControlPlaneQueryService queryService;
     private readonly UserAccountExistenceService userAccountExistenceService;
+    private readonly IUserAccountEmailLookup userAccountEmailLookup;
 
     public AdminTenantProvisioningComposer(
         CreateTenantWithOwnerService createTenantWithOwnerService,
@@ -34,8 +40,10 @@ public sealed class AdminTenantProvisioningComposer
         ChangeTenantMembershipStatusService changeTenantMembershipStatusService,
         UserAccountExistenceService userAccountExistenceService,
         AbuseWorkflowQueryService abuseWorkflowQueryService,
-        BusinessProvisioningService businessProvisioningService)
+        BusinessProvisioningService businessProvisioningService,
+        IUserAccountEmailLookup userAccountEmailLookup)
     {
+        this.userAccountEmailLookup = userAccountEmailLookup;
         this.createTenantWithOwnerService = createTenantWithOwnerService;
         this.queryService = queryService;
         this.addTenantMembershipService = addTenantMembershipService;
@@ -127,24 +135,51 @@ public sealed class AdminTenantProvisioningComposer
         if (string.IsNullOrWhiteSpace(request.Slug)
             || string.IsNullOrWhiteSpace(request.DisplayName)
             || string.IsNullOrWhiteSpace(request.CategoryKey)
-            || request.OwnerUserAccountId == Guid.Empty)
+            || !HasExactlyOneIdentifier(request.OwnerUserAccountId, request.OwnerEmail))
         {
             return AdminTenantProvisioningResult.Failure(
                 AdminTenantProvisioningOutcome.BadRequest,
                 InvalidRequest);
         }
 
-        if (!await userAccountExistenceService.ExistsActiveAsync(
-            request.OwnerUserAccountId,
-            cancellationToken))
+        Guid ownerUserAccountId;
+        string? ownerMaskedEmail = null;
+
+        if (request.OwnerUserAccountId is { } requestedOwnerId)
         {
-            return AdminTenantProvisioningResult.Failure(
-                AdminTenantProvisioningOutcome.NotFound,
-                OwnerNotFound);
+            if (!await userAccountExistenceService.ExistsActiveAsync(
+                requestedOwnerId,
+                cancellationToken))
+            {
+                return AdminTenantProvisioningResult.Failure(
+                    AdminTenantProvisioningOutcome.NotFound,
+                    OwnerNotFound);
+            }
+
+            ownerUserAccountId = requestedOwnerId;
+        }
+        else
+        {
+            // Concierge onboarding: e-posta Identity kontrati uzerinden yalniz AKTIF hesapla
+            // birebir eslesir. Raw e-posta audit'e/response'a yazilmaz; sonrasi id ile ilerler.
+            UserAccountEmailLookupResult? owner =
+                await userAccountEmailLookup.FindActiveByEmailAsync(
+                    request.OwnerEmail!,
+                    cancellationToken);
+
+            if (owner is null)
+            {
+                return AdminTenantProvisioningResult.Failure(
+                    AdminTenantProvisioningOutcome.NotFound,
+                    OwnerAccountNotFound);
+            }
+
+            ownerUserAccountId = owner.UserAccountId;
+            ownerMaskedEmail = owner.MaskedEmail;
         }
 
         if (await abuseWorkflowQueryService.HasActiveClosureCaseAsync(
-            request.OwnerUserAccountId,
+            ownerUserAccountId,
             cancellationToken))
         {
             return AdminTenantProvisioningResult.Failure(
@@ -158,7 +193,7 @@ public sealed class AdminTenantProvisioningComposer
                     actorUserAccountId,
                     request.Slug,
                     request.DisplayName,
-                    request.OwnerUserAccountId),
+                    ownerUserAccountId),
                 cancellationToken);
 
         if (!result.Succeeded)
@@ -205,8 +240,9 @@ public sealed class AdminTenantProvisioningComposer
                 result.TenantId!.Value,
                 request.Slug.Trim(),
                 request.DisplayName.Trim(),
-                request.OwnerUserAccountId,
-                businessResult.BusinessId!.Value));
+                ownerUserAccountId,
+                businessResult.BusinessId!.Value,
+                ownerMaskedEmail));
     }
 
     public async Task<AdminTenantAccessResult> AddMembershipAsync(
@@ -222,25 +258,54 @@ public sealed class AdminTenantProvisioningComposer
                 Unauthorized);
         }
 
-        if (request.UserAccountId == Guid.Empty
-            || !TryParseRole(request.Role, out TenantMembershipRole role))
+        if (!HasExactlyOneIdentifier(request.UserAccountId, request.UserEmail))
+        {
+            return AdminTenantAccessResult.Failure(
+                AdminTenantProvisioningOutcome.BadRequest,
+                InvalidMembershipUser);
+        }
+
+        if (!TryParseRole(request.Role, out TenantMembershipRole role))
         {
             return AdminTenantAccessResult.Failure(
                 AdminTenantProvisioningOutcome.BadRequest,
                 InvalidRole);
         }
 
-        if (!await userAccountExistenceService.ExistsActiveAsync(
-            request.UserAccountId,
-            cancellationToken))
+        Guid memberUserAccountId;
+
+        if (request.UserAccountId is { } requestedUserAccountId)
         {
-            return AdminTenantAccessResult.Failure(
-                AdminTenantProvisioningOutcome.NotFound,
-                "ADMIN_TENANT_MEMBERSHIP_USER_NOT_FOUND");
+            if (!await userAccountExistenceService.ExistsActiveAsync(
+                requestedUserAccountId,
+                cancellationToken))
+            {
+                return AdminTenantAccessResult.Failure(
+                    AdminTenantProvisioningOutcome.NotFound,
+                    "ADMIN_TENANT_MEMBERSHIP_USER_NOT_FOUND");
+            }
+
+            memberUserAccountId = requestedUserAccountId;
+        }
+        else
+        {
+            UserAccountEmailLookupResult? member =
+                await userAccountEmailLookup.FindActiveByEmailAsync(
+                    request.UserEmail!,
+                    cancellationToken);
+
+            if (member is null)
+            {
+                return AdminTenantAccessResult.Failure(
+                    AdminTenantProvisioningOutcome.NotFound,
+                    UserAccountNotFound);
+            }
+
+            memberUserAccountId = member.UserAccountId;
         }
 
         if (await abuseWorkflowQueryService.HasActiveClosureCaseAsync(
-            request.UserAccountId,
+            memberUserAccountId,
             cancellationToken))
         {
             return AdminTenantAccessResult.Failure(
@@ -253,7 +318,7 @@ public sealed class AdminTenantProvisioningComposer
                 new AddTenantMembershipCommand(
                     tenantId,
                     actorUserAccountId,
-                    request.UserAccountId,
+                    memberUserAccountId,
                     role,
                     request.BranchId),
                 cancellationToken);
@@ -460,6 +525,23 @@ public sealed class AdminTenantProvisioningComposer
         };
 
         return AdminTenantAccessResult.Failure(outcome, errorCode);
+    }
+
+    // Tam olarak bir kimlik: dolu (bos olmayan) GUID XOR dolu e-posta. Bos GUID ve bos/asiri
+    // uzun e-posta "verilmemis/gecersiz" sayilir.
+    private static bool HasExactlyOneIdentifier(Guid? userAccountId, string? email)
+    {
+        bool hasId = userAccountId is not null;
+        bool hasEmail = !string.IsNullOrWhiteSpace(email);
+
+        if (hasId == hasEmail)
+        {
+            return false;
+        }
+
+        return hasId
+            ? userAccountId != Guid.Empty
+            : email!.Trim().Length <= MaxEmailLength && email.Contains('@', StringComparison.Ordinal);
     }
 
     private static bool TryParseRole(
