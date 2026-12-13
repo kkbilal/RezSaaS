@@ -423,7 +423,7 @@ Yetkisiz öğe için **pasif buton + tooltip YAPILMAZ** (kural 8): dokunmatikte 
 | `/kesfet` | Keşfet | MEVCUT-REFACTOR | Anonim, Musteri, BusinessOwner, BranchManager | Filtreler üstte yatay sticky bar (chip'ler). Sonuçlar tek sütun kart listesi. Boş sonuçta  |
 | `/isletme/[businessSlug]` | İşletme profili + Randevu al | MEVCUT-REFACTOR | Anonim (görüntüleme), Musteri (talep) | BİRİNCİL CİHAZ TELEFON. Profil bilgisi üstte, 'Randevu al' sticky bottom bar butonu. Buton |
 
-### Auth (5)
+### Auth (6)
 
 | Route | Ad | Durum | Roller | Mobil |
 |---|---|---|---|---|
@@ -431,6 +431,7 @@ Yetkisiz öğe için **pasif buton + tooltip YAPILMAZ** (kural 8): dokunmatikte 
 | `/kayit` | Kayıt | MEVCUT-KORUNUR | Anonim | Giriş ile aynı. Parola kuralları input'un altında GÖRÜNÜR liste olarak yazılır (tooltip/ip |
 | `/sifremi-unuttum` | Şifremi unuttum | MEVCUT-KORUNUR | Anonim | Tek alan + tek buton. Başarıda sayfa içi Alert (toast değil — kullanıcı e-posta uygulaması |
 | `/sifre-sifirla` | Şifre sıfırla | MEVCUT-KORUNUR | Anonim | Kod alanı inputMode=numeric/one-time-code. Başarıda /giris'e yönlendirme. |
+| `/e-posta-dogrula` | E-posta doğrula | YENI | Anonim | Tek sütun; `userId`, `code`, opsiyonel `changedEmail` query değerlerini olduğu gibi `GET /api/auth/confirmEmail`e iletir. Başarı/hata sayfa içi Alert. |
 | `/gelis` | Rol dağıtıcı (hidden) | MEVCUT-REFACTOR | Musteri, BusinessOwner, BranchManager, PlatformAdmin | Yalnızca tam ekran yükleme iskeleti. Hedef: tenant üyeliği varsa /panel, yoksa /hesabim/ra |
 
 ### Musteri (3)
@@ -465,7 +466,7 @@ Yetkisiz öğe için **pasif buton + tooltip YAPILMAZ** (kural 8): dokunmatikte 
 | Route | Ad | Durum | Roller | Mobil |
 |---|---|---|---|---|
 | `/platform/tenantlar` | İşletmeler (platform admin) | MEVCUT-KORUNUR | PlatformAdmin | Masaüstü birincil (admin aracı). Tablette tablo yatay scroll container içinde. Telefon des |
-| `/platform/tenantlar/[tenantId]/uyeler` | İşletme üyeleri (platform admin) | MEVCUT-KORUNUR | PlatformAdmin | Masaüstü birincil. Telefonda kart listesi fallback'i yeterli, ek yatırım yapılmaz. |
+| `/platform/tenantlar/[tenantId]/uyeler` | İşletme üyeleri (platform admin) | YONLENDIRME | PlatformAdmin | Masaüstü birincil. Telefonda kart listesi fallback'i yeterli, ek yatırım yapılmaz. |
 
 
 ## 7. Aksiyon x Capability matrisi
@@ -718,3 +719,25 @@ Bunlar `main`'de duruyordu ve **her backend işini** bloke ediyordu:
 **Yapılmayacaklar (bilinçli):** anti-forgery token altyapısı (Origin doğrulama + SameSite=Lax zaten var),
 `date-fns-tz` (native `Intl` doğru çalışıyor), walk-in randevu (domain invariant'ı kırıyor, ~38 dosya),
 yetkinlik okuma uçları (yetkinlik UI'ı MVP dışı).
+
+---
+
+## 12. Sertleştirme Turu Durumu (2026-12-13)
+
+**Rota değişiklikleri:** yeni `/e-posta-dogrula`; `/panel/yetenekler` nav'dan kaldırıldı (`/panel`'e yönlendirir); `/platform/tenantlar/[id]/uyeler` ve `/platform/tenantlar/yeni` artık `/platform/tenantlar` içindeki üyelik/provisioning akışına yönlendirmedir. Auth sayfaları yalnız cookie varlığına bakarak yönlendirmez, oturum sunucuda doğrulanır. Tema: açık tema ile sabitlendi (dark mod MVP dışı, bkz. docs/12).
+
+**Lansman blokajı durumu (bölüm 2):**
+
+| # | Durum |
+|---|---|
+| 1 BranchManager menü | Çözüldü: MVP'de yalnız `BusinessOwner` üyeliği eklenir (K1, ADR-075) |
+| 2 Müşteri iptali | Çözüldü: B2 yapıldı; başlamış randevu `APPOINTMENT_ALREADY_STARTED` |
+| 3 Personel adı | Çözüldü (B1) |
+| 4 AllowedOrigins | Çözüldü: Production fail-fast ile zorunlu (ADR-070) |
+| 5 TimeZoneId | Çözüldü (B4) |
+| 6 Canlı 404'ler | Çözüldü |
+| 7 Müşteri status filtresi | Çözüldü (B5); geçmiş enum bazlı filtrelenir |
+| 8 BranchManager branchId | MVP'de BranchManager yok; V2'ye devredildi |
+
+**Backend iş listesi durumu:** B2 yapıldı; B3 yapıldı (iptal politikası alanı); B4 yapıldı; B5 yapıldı; B6 yapıldı (cookie `SameSite=Lax`, `Secure`, 8 saat sliding; `POST /api/auth/logout` eklendi); B7 yapıldı (production fail-fast, `docs/30-uretim-yayin-kontrol-listesi.md`); B8 ertelendi (personel arşivlemede aktif randevu kontrolü; approve-time hedef kontrolü kısmen karşılar).
+

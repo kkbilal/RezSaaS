@@ -98,3 +98,12 @@ Kararlar `06-karar-kaydi.md` içine işlenir.
   görünen adları ve timezone bilgisini hangi composition contract ile döndürecek?
 - Discovery filtreleri için kategori/şehir/ilçe facet taksonomisi statik ürün
   sözlüğü mü, backend read model'i mi olacak?
+
+## Sertleştirme Turu Açık Maddeleri
+
+- Hitap tonu: arayüz "sen" tonunda kaldı; araştırma "siz" öneriyor. Marka sesi kararı bekliyor.
+- Public discovery sayfalaması: liste 50 sonuçla sınırlı ve `IActiveTenantDirectory` 500 aktif tenant ile kapılı; 50'den fazla salonda yeni salon filtresiz listede görünmeyebilir. Sayfalama ve 500 tavanının kaldırılması gerekir.
+- `lenis` bağımlılığı `>= 1.3.26` sürümüne yükseltilmeli.
+- Staff login: `userAccountId` bağlama şimdilik reddediliyor (staff login yok); ürün kararı gerekir.
+- Dark tema: MVP için açık temaya kilitli; dark mod doğrulanana kadar açılmaz.
+

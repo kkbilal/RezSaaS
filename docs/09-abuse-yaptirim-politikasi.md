@@ -79,3 +79,11 @@ Slot bloklamayan `PendingApproval` modelini kötüye kullanımdan korumak; yanl�
 - Aktif strike sayısı execution anında yeniden hesaplanır; risk seviyesi artık `High` değilse kapatma ilerlemez.
 - Platform rolü veya aktif tenant membership taşıyan hesap kapatılamaz.
 - Kapatma tamamlandığında Identity hesabı terminal `Closed` olur, eski authenticated istekler reddedilir ve Admin geçmişinde `PermanentClosure` kaydı üretilir.
+
+## Platform-global Kullanıcı Limitleri (ADR-072)
+
+- Kullanıcı başına eşzamanlı `PendingApproval` ve son 24 saatlik talep limitleri tüm işletmeler toplamı üzerinden sayılır; tek bir işletmeye bakan sayım yeterli kabul edilmez.
+- Sayım tek bir açık, read-only tenant query-filter bypass'ı ile yalnız doğrulanmış müşterinin kendi kimliği için yapılır ve kullanıcı bazlı `pg_advisory_xact_lock` ile create akışıyla serileştirilir.
+- Limit aşımı `429` yanıtı JSON gövde taşır: `errorCode` (`BOOKING_PENDING_LIMIT_EXCEEDED` veya `BOOKING_DAILY_LIMIT_EXCEEDED`), `limit`, `currentCount`, `windowHours` (günlük limitte 24, pending limitinde `null`). Gövdesiz `429` IP/kullanıcı rate limiter'ıdır.
+- Müşterinin mevcut taleplerini görme ve iptal hakkı limitten etkilenmez.
+

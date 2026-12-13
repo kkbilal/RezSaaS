@@ -54,3 +54,15 @@ Bir randevu “çoklu hizmet” içerebilir. Her hizmetin süresi farklı olabil
 3. Daha ileri aşamada segment modeli değerlendirilebilir; MVP'de her satır aynı staff ve resource kullanır.
 
 MVP hedefi: çoklu hizmeti desteklerken, zamanlama karmaşıklığını kontrollü tutmak.
+
+## Sertleştirme Turu Kuralları
+
+- Onay anında hedef tekrar doğrulanır: staff aktif değilse (arşivli/askıda), resource out-of-service ise veya çakışan staff unavailability / resource block varsa onay `APPOINTMENT_TARGET_UNAVAILABLE` (409) ile başarısız olur; işletme başka bir istek seçebilir.
+- Rebook doğrulamaları: yeni başlangıç gelecekte olmalı (`APPOINTMENT_REBOOK_IN_PAST`); `endUtc` opsiyoneldir, verilirse `end - start` satır sürelerinin toplamına eşit olmalı (`APPOINTMENT_REBOOK_DURATION_MISMATCH`); staff ve resource aynı şubede ve aktif olmalı; staff skill eşleşmesi, resource tipi, şube çalışma saatleri, staff unavailability ve resource block tekrar kontrol edilir (`APPOINTMENT_REBOOK_*` 400/409 kodları). Kapanmış veya `Rebooked` randevuda rebook `409 APPOINTMENT_ALREADY_CLOSED` döner; aynı `Idempotency-Key` tekrarı `200` kalır.
+- İptal/no-show gerekçesi trim sonrası 3-500 karakter olmalıdır (`APPOINTMENT_INVALID_REASON`).
+- Müşteri, randevu başladıktan sonra (`now >= start`) randevusunu iptal edemez: `409 APPOINTMENT_ALREADY_STARTED`.
+- Public slot arama response buffer (varsayılan 2 saat) içindeki slotları döndürmez, geçmiş tarihte boş liste verir ve 366 günden uzak tarihi `400` ile reddeder. Bu slotlar `MaxPublicSlots` sayımına girmez. DST boşluğundaki yerel saatler atlanır.
+- İşletme talep kutusu sıralaması: durum filtresi yoksa `PendingApproval` önce (en yakın `ExpiresAtUtc`, sonra `RequestedStartUtc`), sonra diğer durumlar `CreatedAt` azalan; `status=PendingApproval` en yakın bitişe göre sıralanır. Liste response'u `hasMore` taşır.
+- İşletme randevu listesi varsayılan aralığı now-7g .. now+30g'dür.
+- Müşteri geçmişi: yalnız ilgili enum'a ait status değerleri o tür kayıtları döndürür; personel adı yalnız işletme politikası `ShowNames` ise döner (`HideNames` iken boş).
+

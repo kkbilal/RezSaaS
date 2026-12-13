@@ -31,3 +31,8 @@ Bu belge hukuki metin değildir; KVKK danışmanlığı öncesi teknik veri enva
 - Silme, anonimleştirme, export ve itiraz süreçleri veri grubu bazında tasarlanır.
 - Backup kopyaları ve log sistemleri saklama politikasına dahildir.
 - Destek erişimi süreli, gerekçeli ve auditli olmalıdır.
+- Identity e-postaları (doğrulama, şifre sıfırlama) web linki taşır: `/e-posta-dogrula?userId=...&code=...` ve `/sifre-sifirla?email=...&code=...`. Link ve kod hiçbir yerde loglanmaz.
+- `DevelopmentSinkEmailSender` son 50 mesajı yalnız süreç belleğinde tutar (yalnız development/test); kalıcı depolama yoktur.
+- `organization.Businesses.NormalizedDisplayName`: görünen addan türetilen, Türkçe katlamalı, PII olmayan arama anahtarıdır; kullanıcı girdisi değildir.
+- Admin e-posta çözümleme (`IUserAccountEmailLookup`) yalnız hesap id ve maskeli e-posta döndürür; raw e-posta audit, response veya log'a yazılmaz.
+

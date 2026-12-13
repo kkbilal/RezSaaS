@@ -34,6 +34,7 @@
 - `26-platform-operasyon-reconciliation-runbook.md`: Notification/closure alarm eşikleri ve güvenli manuel kurtarma adımları
 - `27-backup-restore-tatbikat-runbook.md`: PostgreSQL backup/restore tatbikat komutları ve kabul kriteri
 - `28-genel-incident-runbook.md`: Genel incident severity, müdahale ve postmortem akışı
+- `30-uretim-yayin-kontrol-listesi.md`: Production zorunlu konfigürasyon, fail-fast listesi ve ilk admin yolu
 
 ## Bakım Kuralı
 

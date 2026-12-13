@@ -173,6 +173,12 @@ Slot bloklanmadığı için onay ekranında yarış olur:
 - Rebook eski appointment'ı `Rebooked` yapar ve yeni `Confirmed` appointment üretir; onaylı staff/resource çakışması uygulama ve DB düzeyinde tekrar kontrol edilir.
 - Resource out-of-service/block komutları resource->branch doğrulaması ve tenant membership authz olmadan yayınlanmaz; public slot hesaplama resource block sinyalini kullanmaya devam eder.
 - `PendingApproval` expiry worker aktif tenant'ları Tenant Management üzerinden enumerate eder ve her tenant için explicit `TenantId` set eder; implicit HTTP context'e güvenmez.
+- Production başlangıcı fail-fast listesi olmadan açılmaz: `AllowedOrigins` (https), `Identity:DeliveryMode=Smtp`, `RequireConfirmedEmail`, `Identity:PublicWebOrigin` (https), `MfaEnabled=true`, `Security:ForwardedHeaders` `KnownProxies`/`KnownNetworks`; liste gevşetilmez (`docs/30-uretim-yayin-kontrol-listesi.md`).
+- JSON `DateTimeOffset` girdileri açık offset taşımak zorundadır ve UTC'ye normalize edilir; offset'siz değer `400` döner.
+- Public slug kuralı: küçük harf `a-z`, `0-9`, tire; 1-64 karakter; küçük harf saklanır.
+- MVP'de membership add yalnız `BusinessOwner` kabul eder; `BranchManager`/`Staff` V2'dir.
+- Approve anında staff/resource uygunluğu `IBookingTargetAvailabilityGuard` ile tekrar doğrulanır (`APPOINTMENT_TARGET_UNAVAILABLE`); bu kontrol atlanamaz.
+- Kullanıcı başına pending/günlük booking limitleri tüm işletmeler genelinde sayılır; tek izinli query-filter bypass'ı bu read-only sayımdır.
 
 ---
 

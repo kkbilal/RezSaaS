@@ -72,3 +72,13 @@
 - Yetki rol kadar kapsamı da kontrol eder: `tenant_id`, `branch_id`, gerekirse `staff_member_id`.
 - Platform destek erişimi süreli, gerekçeli ve auditli olmalıdır.
 - Kritik aksiyonlar MFA ve gerektiğinde step-up doğrulama ister.
+
+## Sertleştirme Turu Eklemeleri
+
+- `POST /api/auth/logout`: authenticated, herhangi bir rol; origin guard (Origin/Referer) zorunlu; auth ve step-up cookie'sini temizler, `204` döner. Anonim istek `401`.
+- Admin tenant provisioning ve membership add, `PlatformAdminWithStepUp` kuralı altında GUID yerine e-posta tanımlayıcı (`ownerEmail`/`userEmail`) kabul eder; ikisinden tam biri gönderilir. Yanıt yalnız maskeli e-posta döner.
+- MVP'de membership add yalnız `BusinessOwner` rolünü kabul eder; `BranchManager` ve `Staff` V2'dir.
+- Müşteri booking okuma/iptal route'ları kendi, daha gevşek rate limit politikasına sahiptir; booking create limiter yalnız `POST` create'i kapsar.
+- Panelde "Yetkinlikler" menü öğesi yoktur; `/panel/yetenekler` `/panel`'e yönlendirir.
+- İşletme talep/randevu yanıtlarında müşteri `displayName` yalnız maskeli e-posta/telefondur; GUID veya raw PII dönmez.
+
