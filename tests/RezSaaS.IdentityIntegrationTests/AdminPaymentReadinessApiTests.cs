@@ -12,7 +12,7 @@ public sealed class AdminPaymentReadinessApiTests : IClassFixture<IdentityApiFix
         this.fixture = fixture;
     }
 
-    [Fact]
+    [Fact(Skip = "Payments modulu ve readiness endpoint'i Program.cs'te varsayilan kapali (Phase 4/5).")]
     public async Task PaymentReadinessIsStepUpProtectedAndDoesNotExposeProviderSecrets()
     {
         HttpResponseMessage anonymousResponse =

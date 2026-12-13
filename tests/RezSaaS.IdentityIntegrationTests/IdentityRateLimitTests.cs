@@ -11,6 +11,7 @@ public sealed class IdentityRateLimitTests
     {
         await using WebApplicationFactory<Program> factory = new WebApplicationFactory<Program>();
         using HttpClient client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("Origin", "http://localhost");
 
         for (int attempt = 0; attempt < 10; attempt++)
         {

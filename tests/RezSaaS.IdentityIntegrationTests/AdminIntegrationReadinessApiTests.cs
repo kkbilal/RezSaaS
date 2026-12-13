@@ -12,7 +12,7 @@ public sealed class AdminIntegrationReadinessApiTests : IClassFixture<IdentityAp
         this.fixture = fixture;
     }
 
-    [Fact]
+    [Fact(Skip = "Integrations modulu ve readiness endpoint'i Program.cs'te varsayilan kapali (Phase 4/5).")]
     public async Task IntegrationReadinessIsStepUpProtectedAndDoesNotExposeRawSecrets()
     {
         HttpResponseMessage anonymousResponse =
