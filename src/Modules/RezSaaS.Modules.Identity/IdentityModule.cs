@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using RezSaaS.BuildingBlocks.Identity;
 using RezSaaS.BuildingBlocks.Modularity;
 using RezSaaS.Modules.Identity.Application;
@@ -133,10 +135,11 @@ public sealed class IdentityModule : ModuleBase
         services.AddScoped<IAuthorizationHandler, PlatformStepUpAuthorizationHandler>();
         services.AddHttpContextAccessor();
         services.AddScoped<IPlatformAdminBootstrapService, PlatformAdminBootstrapService>();
+        string publicWebOrigin = IdentityEmailContent.NormalizeOrigin(identityOptions.PublicWebOrigin);
         object emailSender = identityOptions.DeliveryMode switch
         {
-            EmailDeliveryMode.DevelopmentSink => new DevelopmentSinkEmailSender(),
-            EmailDeliveryMode.Smtp => new SmtpEmailSender(smtpOptions),
+            EmailDeliveryMode.DevelopmentSink => new DevelopmentSinkEmailSender(publicWebOrigin),
+            EmailDeliveryMode.Smtp => new SmtpEmailSender(smtpOptions, publicWebOrigin),
             _ => new UnconfiguredEmailSender(),
         };
         services.AddSingleton((IEmailSender<UserAccount>)emailSender);
@@ -149,6 +152,51 @@ public sealed class IdentityModule : ModuleBase
             .MapGroup("/api/auth")
             .RequireRateLimiting(AuthenticationRateLimitPolicy);
 
+        // Null/bos/asiri uzun e-posta ve parola 500 yerine 400 ValidationProblem doner.
+        authentication.AddEndpointFilter<IdentityRequestValidationFilter>();
         authentication.MapIdentityApi<UserAccount>();
+
+        // Logout login rate-limit kovasini paylasmaz: ayni NAT arkasinda login limiti dolan
+        // bir kullanici yine de oturumunu kapatabilmelidir. State-changing oldugu icin
+        // global UnsafeRequestOriginMiddleware (Origin/Referer) kapisindan gecer.
+        endpoints
+            .MapPost("/api/auth/logout", LogoutAsync)
+            .RequireAuthorization()
+            .WithTags("Identity")
+            .WithName("Logout")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized);
+    }
+
+    private static async Task<IResult> LogoutAsync(
+        HttpContext httpContext,
+        SignInManager<UserAccount> signInManager,
+        StepUpSessionService stepUpSessionService,
+        IOptions<StepUpSessionOptions> stepUpOptions,
+        CancellationToken cancellationToken)
+    {
+        string cookieName = stepUpOptions.Value.CookieName;
+        string? rawUserAccountId = httpContext.User.FindFirstValue("sub")
+            ?? httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (Guid.TryParse(rawUserAccountId, out Guid userAccountId)
+            && httpContext.Request.Cookies.TryGetValue(cookieName, out string? stepUpToken))
+        {
+            await stepUpSessionService.RevokeAsync(userAccountId, stepUpToken, cancellationToken);
+        }
+
+        await signInManager.SignOutAsync();
+        httpContext.Response.Cookies.Delete(
+            cookieName,
+            new CookieOptions
+            {
+                HttpOnly = true,
+                IsEssential = true,
+                Path = "/",
+                SameSite = SameSiteMode.Strict,
+                Secure = httpContext.Request.IsHttps,
+            });
+
+        return Results.NoContent();
     }
 }

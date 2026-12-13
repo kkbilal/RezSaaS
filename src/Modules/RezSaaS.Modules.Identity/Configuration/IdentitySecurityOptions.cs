@@ -20,12 +20,15 @@ public sealed class IdentitySecurityOptions
 
     public bool RequireConfirmedEmail { get; init; }
 
-    // MFA (TOTP + step-up + recovery) ana anahtari. KAPALI (false) iken: admin/isletme uclari
-    // step-up ISTEMEZ (policy gate) ve login sade sifreyle gecer (hesap 2FA'si acik degilse).
-    // Kod SILINMEDI -> tekrar acmak icin config'te "Identity:MfaEnabled": true yeter.
-    // (Kullanici karari 2026-07-18: "mfa ve recovery kaldiralim, ilerde baska seyler yapariz".)
-    // Varsayilan false; E2E gerekince Identity__MfaEnabled=true env'i ile MFA yolunu test eder.
-    public bool MfaEnabled { get; init; }
+    // MFA (TOTP + step-up + recovery) ana anahtari. Guvenli varsayilan: ACIK (true).
+    // Yalniz appsettings.Development.json yerel gelistirme icin kapatir; Production'da
+    // kapali MFA ile API baslamaz (ProductionReadinessValidator).
+    public bool MfaEnabled { get; init; } = true;
+
+    // Kimlik e-postalarindaki (dogrulama, sifre sifirlama) linklerin isaret ettigi public web
+    // origin'i (or. https://rezsaas.example). MapIdentityApi'nin API-host'lu linki kullanilmaz.
+    // Production'da zorunlu ve https olmalidir; Smtp teslimatta zorunludur.
+    public string? PublicWebOrigin { get; init; }
 
     public void Validate()
     {
@@ -41,6 +44,27 @@ public sealed class IdentitySecurityOptions
             throw new InvalidOperationException(
                 "An email provider must be configured when confirmed email is required.");
         }
+
+        if (!string.IsNullOrWhiteSpace(PublicWebOrigin) && !IsValidWebOrigin(PublicWebOrigin))
+        {
+            throw new InvalidOperationException(
+                $"Identity configuration value '{nameof(PublicWebOrigin)}' must be an absolute http(s) origin.");
+        }
+
+        if (DeliveryMode == EmailDeliveryMode.Smtp && string.IsNullOrWhiteSpace(PublicWebOrigin))
+        {
+            throw new InvalidOperationException(
+                $"Identity configuration value '{nameof(PublicWebOrigin)}' is required for SMTP delivery.");
+        }
+    }
+
+    public static bool IsValidWebOrigin(string? value)
+    {
+        return Uri.TryCreate(value?.Trim(), UriKind.Absolute, out Uri? uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            && string.IsNullOrEmpty(uri.Query)
+            && string.IsNullOrEmpty(uri.Fragment)
+            && (uri.AbsolutePath == "/" || uri.AbsolutePath.Length == 0);
     }
 
     private static void RequirePositiveValue(int value, string propertyName)

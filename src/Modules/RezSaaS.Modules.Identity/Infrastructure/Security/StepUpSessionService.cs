@@ -139,6 +139,47 @@ public sealed class StepUpSessionService
                 session.ExpiresAtUtc);
     }
 
+    public async Task<bool> RevokeAsync(
+        Guid userAccountId,
+        string? rawToken,
+        CancellationToken cancellationToken = default)
+    {
+        if (userAccountId == Guid.Empty || string.IsNullOrWhiteSpace(rawToken))
+        {
+            return false;
+        }
+
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        string tokenHash = HashToken(rawToken);
+        List<StepUpSession> sessions = await dbContext.StepUpSessions
+            .Where(entity => entity.UserAccountId == userAccountId
+                && entity.TokenHash == tokenHash
+                && entity.RevokedAtUtc == null
+                && entity.ExpiresAtUtc > now)
+            .ToListAsync(cancellationToken);
+
+        if (sessions.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (StepUpSession session in sessions)
+        {
+            session.Revoke(now);
+        }
+
+        dbContext.IdentityAuditLogEntries.Add(
+            IdentityAuditLogEntry.Create(
+                actorUserAccountId: userAccountId,
+                subjectUserAccountId: userAccountId,
+                action: "StepUpSessionRevoked",
+                detailsJson: """{"reason":"logout"}""",
+                occurredAtUtc: now));
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return true;
+    }
+
     private async Task<StepUpSessionResult> PersistSessionAsync(
         Guid userAccountId,
         string method,
