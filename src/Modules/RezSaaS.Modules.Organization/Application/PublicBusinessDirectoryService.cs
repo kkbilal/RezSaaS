@@ -47,8 +47,12 @@ public sealed class PublicBusinessDirectoryService
 
         if (searchText is not null)
         {
+            // Isletme adi TR-fold edilmis kolon uzerinden aranir (NormalizedDisplayName):
+            // "isik"/"ışık" -> "IŞIK Kuaför". Contains/StartsWith EF tarafinda LIKE joker
+            // karakterlerini kacisla cevirir.
+            string foldedSearch = TrText.Fold(searchText);
             businesses = businesses.Where(entity =>
-                EF.Functions.ILike(entity.DisplayName, $"%{searchText}%")
+                entity.NormalizedDisplayName.Contains(foldedSearch)
                 || EF.Functions.ILike(entity.CategoryKey, $"%{searchText}%"));
         }
 
@@ -112,15 +116,14 @@ public sealed class PublicBusinessDirectoryService
         }
 
         int boundedTake = Math.Clamp(take, 1, 10);
-        string prefix = normalized.Replace("%", string.Empty, StringComparison.Ordinal)
-            .Replace("_", string.Empty, StringComparison.Ordinal) + "%";
+        string foldedPrefix = TrText.Fold(normalized);
 
         return await dbContext.Businesses
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(entity => entity.Status == BusinessStatus.Active
                 && activeTenantIds.Contains(entity.TenantId))
-            .Where(entity => EF.Functions.ILike(entity.DisplayName, prefix))
+            .Where(entity => entity.NormalizedDisplayName.StartsWith(foldedPrefix))
             .OrderBy(entity => entity.DisplayName)
             .Take(boundedTake)
             .Select(entity => new PublicBusinessSuggestView(
@@ -169,6 +172,31 @@ public sealed class PublicBusinessDirectoryService
             business.CategoryKey,
             business.Description,
             branches);
+    }
+
+    /// <summary>
+    /// Hafif slug -> (tenantId, businessId) cozumlemesi. Yalnizca kimlik gereken public uclar
+    /// (ornegin yorum listesi) tam composition context'ini (sube/personel/galeri) yuklemez.
+    /// </summary>
+    public async Task<PublicBusinessTenantReference?> GetTenantReferenceBySlugAsync(
+        string slug,
+        CancellationToken cancellationToken = default)
+    {
+        string? trimmed = NormalizeOptional(slug);
+        if (trimmed is null || trimmed.Length > 64)
+        {
+            return null;
+        }
+
+        string normalizedSlug = trimmed.ToUpperInvariant();
+
+        return await dbContext.Businesses
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(entity => entity.NormalizedSlug == normalizedSlug
+                && entity.Status == BusinessStatus.Active)
+            .Select(entity => new PublicBusinessTenantReference(entity.TenantId, entity.Id))
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     public async Task<PublicBusinessCompositionContext?> GetCompositionContextBySlugAsync(

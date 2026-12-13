@@ -43,6 +43,7 @@ public sealed class OrganizationDbContext : DbContext
             business.Property(entity => entity.Slug).HasMaxLength(64).IsRequired();
             business.Property(entity => entity.NormalizedSlug).HasMaxLength(64).IsRequired();
             business.Property(entity => entity.DisplayName).HasMaxLength(200).IsRequired();
+            business.Property(entity => entity.NormalizedDisplayName).HasMaxLength(200).IsRequired();
             business.Property(entity => entity.Description).HasMaxLength(600).IsRequired();
             business.Property(entity => entity.CategoryKey).HasMaxLength(80).IsRequired();
             business.Property(entity => entity.PublicRules).HasMaxLength(1000).IsRequired();
@@ -56,6 +57,9 @@ public sealed class OrganizationDbContext : DbContext
             business.Property(entity => entity.SeoTitle).HasMaxLength(120).IsRequired();
             business.Property(entity => entity.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
             business.HasIndex(entity => entity.NormalizedSlug).IsUnique();
+            // text_pattern_ops: LIKE 'prefix%' (typeahead) collation'dan bagimsiz index kullanir.
+            business.HasIndex(entity => entity.NormalizedDisplayName)
+                .HasOperators("text_pattern_ops");
             business.HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         });
 

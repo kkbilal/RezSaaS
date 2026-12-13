@@ -35,8 +35,10 @@ public sealed class PublicReviewComposer
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        PublicBusinessCompositionContext? business =
-            await businessDirectoryService.GetCompositionContextBySlugAsync(slug, cancellationToken);
+        // Hafif lookup: yalnizca tenantId/businessId gerekli; tam composition context'i
+        // (sube/personel/yetkinlik/galeri sorgulari) anonim uc icin gereksiz DB yukuydu.
+        PublicBusinessTenantReference? business =
+            await businessDirectoryService.GetTenantReferenceBySlugAsync(slug, cancellationToken);
 
         if (business is null
             || !await tenantLifecycleQueryService.IsActiveAsync(business.TenantId, cancellationToken))

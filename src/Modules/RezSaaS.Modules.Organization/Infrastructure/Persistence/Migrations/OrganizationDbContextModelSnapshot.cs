@@ -18,7 +18,7 @@ namespace RezSaaS.Modules.Organization.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("organization")
-                .HasAnnotation("ProductVersion", "10.0.8")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -128,6 +128,11 @@ namespace RezSaaS.Modules.Organization.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("NormalizedDisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("NormalizedSlug")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -176,6 +181,10 @@ namespace RezSaaS.Modules.Organization.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("NormalizedDisplayName");
+
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("NormalizedDisplayName"), new[] { "text_pattern_ops" });
 
                     b.HasIndex("NormalizedSlug")
                         .IsUnique();
