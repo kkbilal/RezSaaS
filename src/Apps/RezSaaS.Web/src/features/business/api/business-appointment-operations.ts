@@ -196,7 +196,11 @@ export async function runAppointmentOperation(
     if (!result.response.ok) {
       return {
         kind: "rejected",
-        message: getOperationErrorCopy(result.response.status, request.kind)
+        message: getOperationErrorCopy(
+          result.response.status,
+          request.kind,
+          readOperationErrorCode(result.error)
+        )
       };
     }
 
@@ -306,10 +310,13 @@ export function describeAppointmentActions(
       destructive: false
     });
 
+    // Baslamis randevu iptal edilmez (backend APPOINTMENT_ALREADY_STARTED); Gelmedi/Tamamla kullanilir.
     descriptors.push({
       kind: "cancel",
-      label: "İptal et",
-      disabled: isSubmitting,
+      label: noShowIsOpen
+        ? "İptal et — başlamış randevu iptal edilemez"
+        : "İptal et",
+      disabled: isSubmitting || noShowIsOpen,
       destructive: true
     });
   }
@@ -329,7 +336,7 @@ export function getOperationDetails(kind: AppointmentOperationKind) {
   if (kind === "cancel") {
     return {
       helper:
-        "Kısa ve operasyonel bir sebep yaz; telefon, e-posta, gizli bilgi veya fazla kişisel detay ekleme.",
+        "İptal edilen randevu geri alınamaz ve saat yeniden boşalır. Kısa ve operasyonel bir sebep yaz; telefon, e-posta veya gizli bilgi ekleme.",
       maxLength: 500,
       placeholder: "Örn. Müşteri talebiyle iptal edildi",
       submitLabel: "Randevuyu iptal et",
@@ -353,7 +360,7 @@ export function getOperationDetails(kind: AppointmentOperationKind) {
   if (kind === "no-show") {
     return {
       helper:
-        "Gelmedi kararı slotu erken boşaltmaz; backend bu aksiyonu yalnızca başlangıçtan sonra kabul eder.",
+        "Müşteri gelmedi olarak işaretlenir ve bu kayıt müşteri geçmişinde kalır. Bu işlem yalnızca randevu başladıktan sonra yapılabilir.",
       maxLength: 500,
       placeholder: "Örn. Müşteri randevu saatinde gelmedi",
       submitLabel: "Gelmedi olarak işaretle",
@@ -365,7 +372,7 @@ export function getOperationDetails(kind: AppointmentOperationKind) {
   if (kind === "rebook") {
     return {
       helper:
-        "Yeni zamanı şube saatine göre gir. Frontend UTC'ye çevirir; backend aynı personel ve iç kaynak için çakışmayı tekrar doğrular.",
+        "Yeni zamanı şube saatine göre gir. Eski randevu kapanır ve yeni bir randevu oluşur; personel veya kaynak çakışması kaydederken yeniden kontrol edilir.",
       maxLength: 500,
       placeholder: "Örn. Müşteri talebiyle yeni saate alındı",
       submitLabel: "Yeniden planla",
@@ -399,16 +406,41 @@ export function getOperationSuccessCopy(kind: AppointmentOperationKind) {
   }
 
   if (kind === "rebook") {
-    return "Randevu yeniden planlandı; yeni confirmed kayıt listeye yenilemeyle düşecek.";
+    return "Randevu yeniden planlandı; yeni randevu liste yenilenince görünür.";
   }
 
   return "Randevu notu güncellendi.";
 }
 
+function readOperationErrorCode(error: unknown): string | null {
+  if (error && typeof error === "object" && "errorCode" in error) {
+    const code = (error as { errorCode?: unknown }).errorCode;
+    return typeof code === "string" ? code : null;
+  }
+
+  return null;
+}
+
 export function getOperationErrorCopy(
   status: number,
-  kind: AppointmentOperationKind
+  kind: AppointmentOperationKind,
+  errorCode: string | null = null
 ) {
+  switch (errorCode) {
+    case "APPOINTMENT_ALREADY_STARTED":
+      return "Randevu başladı; artık iptal edilemez veya yeniden planlanamaz. Gerekirse Tamamlandı ya da Gelmedi olarak işaretle.";
+    case "APPOINTMENT_ALREADY_CLOSED":
+      return "Bu randevu zaten kapanmış. Liste yenileniyor.";
+    case "APPOINTMENT_TARGET_UNAVAILABLE":
+      return "Seçilen personel veya kaynak artık uygun değil.";
+    case "APPOINTMENT_CONFLICT":
+      return "Bu saat başka bir randevuyla çakışıyor.";
+    case "APPOINTMENT_INVALID_REASON":
+      return "Sebep metni geçerli değil. Kısa ve operasyonel bir sebep yaz.";
+    default:
+      break;
+  }
+
   if (status === 401) {
     return "Oturum doğrulanamadı; tekrar giriş yapmak gerekebilir.";
   }

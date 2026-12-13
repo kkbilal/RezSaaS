@@ -1,12 +1,17 @@
 "use client";
 
+import { AlertTriangle, Clock } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import type {
   BusinessAppointmentInboxState,
-  BusinessAppointmentRequest
+  BusinessAppointmentRequest,
+  BusinessAppointmentRequestPage,
+  InboxView
 } from "@/features/business/api/get-appointment-inbox";
+import { routes } from "@/shared/config/routes";
 import {
   hasPendingApprovalConflict,
   shouldOptimisticallySupersede
@@ -61,15 +66,7 @@ import {
   type IdempotencyKeyCache
 } from "@/shared/lib/idempotency";
 
-type AppointmentRequestStatus =
-  | "PendingApproval"
-  | "Approved"
-  | "Declined"
-  | "Expired"
-  | "Superseded"
-  | "CancelledByCustomer";
-
-type AppointmentFilter = "all" | "urgent" | AppointmentRequestStatus;
+type AppointmentFilter = "all" | "urgent";
 type AppointmentDecision = "approve" | "decline";
 type AbuseReportReasonCode =
   | "SlotSpam"
@@ -171,10 +168,20 @@ export function BusinessRequestInboxPage({
   tenantId
 }: BusinessRequestInboxPageProps) {
   const router = useRouter();
-  const inboxRequests = useMemo(
-    () => (inbox.kind === "ready" ? inbox.requests : []),
+  const view = inbox.view;
+  const isPendingView = view === "PendingApproval";
+  /** Cakisma ve "dusecek rakipler" hesabi her zaman onay kuyrugu uzerinden yapilir. */
+  const pendingRequests = useMemo(
+    () => (inbox.kind === "ready" ? inbox.pending.requests : []),
     [inbox]
   );
+  const currentPage: BusinessAppointmentRequestPage | null =
+    inbox.kind !== "ready"
+      ? null
+      : isPendingView
+        ? inbox.pending
+        : inbox.history;
+  const pendingTotal = inbox.kind === "ready" ? inbox.pending.totalCount : 0;
 
   const nowUtc = useNowUtc();
   const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>(
@@ -183,6 +190,8 @@ export function BusinessRequestInboxPage({
   const [activeFilter, setActiveFilter] = useState<AppointmentFilter>("all");
   const [search, setSearch] = useState("");
   const [conflictCandidate, setConflictCandidate] =
+    useState<BusinessAppointmentRequest | null>(null);
+  const [declineCandidate, setDeclineCandidate] =
     useState<BusinessAppointmentRequest | null>(null);
   const [reportDraft, setReportDraft] = useState<AbuseReportDraft | null>(null);
   const [actingRequestId, setActingRequestId] = useState<string | null>(null);
@@ -196,7 +205,7 @@ export function BusinessRequestInboxPage({
 
   const requests = useMemo(
     () =>
-      inboxRequests.map((request) => {
+      (isPendingView ? pendingRequests : currentPage?.requests ?? []).map((request) => {
         const override =
           request.id === undefined ? undefined : statusOverrides[request.id];
 
@@ -207,12 +216,18 @@ export function BusinessRequestInboxPage({
             }
           : request;
       }),
-    [inboxRequests, statusOverrides]
+    [currentPage, isPendingView, pendingRequests, statusOverrides]
   );
 
-  const pendingCount = requests.filter(
-    (request) => getRequestStatus(request) === "PendingApproval"
-  ).length;
+  const pendingCount = isPendingView
+    ? Math.max(
+        0,
+        pendingTotal -
+          requests.filter(
+            (request) => getRequestStatus(request) !== "PendingApproval"
+          ).length
+      )
+    : pendingTotal;
 
   const urgentCount = useMemo(
     () =>
@@ -232,10 +247,8 @@ export function BusinessRequestInboxPage({
       const matchesFilter =
         activeFilter === "all"
           ? true
-          : activeFilter === "urgent"
-            ? requestStatus === "PendingApproval" &&
-              isRequestUrgent(request.expiresAtUtc, nowUtc ?? "")
-            : requestStatus === activeFilter;
+          : requestStatus === "PendingApproval" &&
+            isRequestUrgent(request.expiresAtUtc, nowUtc ?? "");
       const haystack = [
         request.id,
         request.branchDisplayName,
@@ -284,8 +297,17 @@ export function BusinessRequestInboxPage({
     await decideRequest(request, "approve");
   }
 
-  async function declineRequest(request: BusinessAppointmentRequest) {
-    await decideRequest(request, "decline");
+  function declineRequest(request: BusinessAppointmentRequest) {
+    setDeclineCandidate(request);
+  }
+
+  async function confirmDecline() {
+    if (!declineCandidate) {
+      return;
+    }
+
+    await decideRequest(declineCandidate, "decline");
+    setDeclineCandidate(null);
   }
 
   function openAbuseReport(request: BusinessAppointmentRequest) {
@@ -423,7 +445,9 @@ export function BusinessRequestInboxPage({
             );
 
       if (!result.response.ok) {
-        toast.error(getDecisionErrorCopy(result.response.status));
+        toast.error(
+          getDecisionErrorCopy(result.response.status, readErrorCode(result.error))
+        );
         router.refresh();
         return;
       }
@@ -517,7 +541,9 @@ export function BusinessRequestInboxPage({
         onSearchChange={setSearch}
         pendingCount={pendingCount}
         search={search}
+        tenantId={tenantId}
         urgentCount={urgentCount}
+        view={view}
       />
 
       {inbox.kind === "unavailable" ? (
@@ -534,7 +560,10 @@ export function BusinessRequestInboxPage({
       ) : null}
 
       {groups.length === 0 ? (
-        <EmptyInbox hasFilter={activeFilter !== "all" || search.length > 0} />
+        <EmptyInbox
+          hasFilter={activeFilter !== "all" || search.length > 0}
+          view={view}
+        />
       ) : (
         <div className="space-y-4">
           {groups.map((group) => {
@@ -554,7 +583,7 @@ export function BusinessRequestInboxPage({
                   key={getRequestKey(request)}
                   nowUtc={nowUtc}
                   onApprove={() => void approveRequest(request)}
-                  onDecline={() => void declineRequest(request)}
+                  onDecline={() => declineRequest(request)}
                   onReport={() => openAbuseReport(request)}
                   request={request}
                   rivalCount={getSupersededRivals(request).length}
@@ -575,7 +604,7 @@ export function BusinessRequestInboxPage({
                     key={getRequestKey(request)}
                     nowUtc={nowUtc}
                     onApprove={() => void approveRequest(request)}
-                    onDecline={() => void declineRequest(request)}
+                    onDecline={() => declineRequest(request)}
                     onReport={() => openAbuseReport(request)}
                     request={request}
                     rivalCount={getSupersededRivals(request).length}
@@ -586,6 +615,10 @@ export function BusinessRequestInboxPage({
           })}
         </div>
       )}
+
+      {currentPage ? (
+        <InboxPager page={currentPage} tenantId={tenantId} view={view} />
+      ) : null}
 
       <ConflictConfirmModal
         isSubmitting={
@@ -599,6 +632,15 @@ export function BusinessRequestInboxPage({
         }}
         request={conflictCandidate}
         rivals={conflictRivals}
+      />
+
+      <DeclineConfirmModal
+        isSubmitting={
+          declineCandidate !== null && actingRequestId === declineCandidate.id
+        }
+        onCancel={() => setDeclineCandidate(null)}
+        onConfirm={() => void confirmDecline()}
+        request={declineCandidate}
       />
 
       <AbuseReportModal
@@ -623,11 +665,11 @@ function SlotMechanicCard({ pendingCount }: { pendingCount: number }) {
     <Card className="border-dashed">
       <CardHeader>
         <CardTitle className="text-base">
-          Onay bekleyen talep koltuğu tutmaz
+          Onay bekleyen talep saati tutmaz
         </CardTitle>
         <CardDescription className="leading-6">
           Aynı saate birden fazla talep düşebilir; bekleyen talep o saati kimseye
-          kapatmaz. Birini onayladığında aynı personel veya aynı koltuk için
+          kapatmaz. Birini onayladığında aynı personel veya aynı kaynak için
           bekleyen diğer talepler otomatik olarak{" "}
           <strong className="font-medium text-foreground">
             &quot;Başka talep seçildi&quot;
@@ -650,62 +692,102 @@ function SlotMechanicCard({ pendingCount }: { pendingCount: number }) {
   );
 }
 
+const inboxViewTabs: Array<{ label: string; value: InboxView }> = [
+  { label: "Onay bekleyen", value: "PendingApproval" },
+  { label: "Onaylanan", value: "Approved" },
+  { label: "Reddedilen", value: "Declined" },
+  { label: "Süresi dolan", value: "Expired" },
+  { label: "Başka talep seçilen", value: "Superseded" },
+  { label: "Müşteri iptal etti", value: "CancelledByCustomer" }
+];
+
+function buildInboxHref(
+  view: InboxView,
+  page: number,
+  tenantId: string | null
+): string {
+  const params = new URLSearchParams();
+
+  if (view !== "PendingApproval") {
+    params.set("durum", view);
+  }
+
+  if (page > 1) {
+    params.set("sayfa", String(page));
+  }
+
+  if (tenantId) {
+    params.set("tenantId", tenantId);
+  }
+
+  const query = params.toString();
+  return query ? `${routes.business.requests}?${query}` : routes.business.requests;
+}
+
 function InboxToolbar({
   activeFilter,
   onFilterChange,
   onSearchChange,
   pendingCount,
   search,
-  urgentCount
+  tenantId,
+  urgentCount,
+  view
 }: {
   activeFilter: AppointmentFilter;
   onFilterChange: (value: AppointmentFilter) => void;
   onSearchChange: (value: string) => void;
   pendingCount: number;
   search: string;
+  tenantId: string | null;
   urgentCount: number;
+  view: InboxView;
 }) {
-  const filters: Array<{ label: string; value: AppointmentFilter }> = [
-    { label: "Hepsi", value: "all" },
-    { label: `Onay bekleyen${pendingCount > 0 ? ` (${pendingCount})` : ""}`, value: "PendingApproval" },
-    { label: "Onaylanan", value: "Approved" },
-    { label: "Reddedilen", value: "Declined" },
-    { label: "Süresi dolan", value: "Expired" },
-    { label: "Başka talep seçilen", value: "Superseded" }
-  ];
-
   return (
     <Card>
       <CardContent className="space-y-4">
-        <Input
-          aria-label="Talep, hizmet, personel veya koltuk ara"
-          className="h-11 min-h-11"
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Talep, hizmet, personel veya koltuk ara"
-          type="search"
-          value={search}
-        />
+        <nav aria-label="Talep durumları" className="flex flex-wrap gap-2">
+          {inboxViewTabs.map((tab) => {
+            const isActive = view === tab.value;
+            const label =
+              tab.value === "PendingApproval" && pendingCount > 0
+                ? `${tab.label} (${pendingCount})`
+                : tab.label;
 
-        <div className="flex flex-wrap gap-2">
-          {filters.map((filter) => (
-            <Button
-              aria-pressed={activeFilter === filter.value}
-              className="min-h-11"
-              key={filter.value}
-              onClick={() => onFilterChange(filter.value)}
-              size="sm"
-              type="button"
-              variant={activeFilter === filter.value ? "default" : "outline"}
-            >
-              {filter.label}
-            </Button>
-          ))}
+            return (
+              <Button
+                asChild
+                className="min-h-11"
+                key={tab.value}
+                size="sm"
+                variant={isActive ? "default" : "outline"}
+              >
+                <Link
+                  aria-current={isActive ? "page" : undefined}
+                  href={buildInboxHref(tab.value, 1, tenantId)}
+                >
+                  {label}
+                </Link>
+              </Button>
+            );
+          })}
+        </nav>
 
-          {urgentCount > 0 ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Input
+            aria-label="Hizmet, personel, kaynak veya müşteri ara"
+            className="h-11 min-h-11"
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder="Bu sayfada hizmet, personel, kaynak veya müşteri ara"
+            type="search"
+            value={search}
+          />
+
+          {view === "PendingApproval" && urgentCount > 0 ? (
             <Button
               aria-pressed={activeFilter === "urgent"}
               className={cn(
-                "min-h-11",
+                "min-h-11 shrink-0",
                 activeFilter === "urgent"
                   ? undefined
                   : "border-rose-300 text-rose-700 dark:border-rose-800 dark:text-rose-300"
@@ -717,12 +799,52 @@ function InboxToolbar({
               type="button"
               variant={activeFilter === "urgent" ? "destructive" : "outline"}
             >
-              Süresi bitmek üzere ({urgentCount})
+              <AlertTriangle aria-hidden="true" className="size-4" />
+              2 saatten az kalan ({urgentCount})
             </Button>
           ) : null}
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function InboxPager({
+  page,
+  tenantId,
+  view
+}: {
+  page: BusinessAppointmentRequestPage;
+  tenantId: string | null;
+  view: InboxView;
+}) {
+  const pageCount = Math.max(1, Math.ceil(page.totalCount / Math.max(1, page.pageSize)));
+
+  if (pageCount <= 1) {
+    return null;
+  }
+
+  return (
+    <nav
+      aria-label="Talep sayfaları"
+      className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"
+    >
+      <span>
+        Sayfa {page.page} / {pageCount} · toplam {page.totalCount} talep
+      </span>
+      <div className="flex gap-2">
+        {page.page > 1 ? (
+          <Button asChild className="min-h-11" size="sm" variant="outline">
+            <Link href={buildInboxHref(view, page.page - 1, tenantId)}>Önceki</Link>
+          </Button>
+        ) : null}
+        {page.page < pageCount ? (
+          <Button asChild className="min-h-11" size="sm" variant="outline">
+            <Link href={buildInboxHref(view, page.page + 1, tenantId)}>Sonraki</Link>
+          </Button>
+        ) : null}
+      </div>
+    </nav>
   );
 }
 
@@ -802,7 +924,7 @@ function RequestCard({
       <CardContent className="space-y-4">
         <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
           <DetailRow label="Personel" value={request.staffMemberDisplayName ?? "Belirtilmemiş"} />
-          <DetailRow label="Koltuk" value={request.resourceDisplayName ?? "Belirtilmemiş"} />
+          <DetailRow label="Kaynak" value={request.resourceDisplayName ?? "Belirtilmemiş"} />
           <DetailRow label="Şube" value={request.branchDisplayName ?? "Belirtilmemiş"} />
           <DetailRow label="Müşteri" value={getCustomerHandle(request)} />
           <DetailRow label="Telefon" value={request.customer?.maskedPhone ?? "Paylaşılmadı"} />
@@ -889,29 +1011,41 @@ function RequestStatusBadge({ status }: { status: string }) {
 function TtlBadge({ status }: { status: RequestTtlStatus }) {
   const toneByLevel: Record<RequestTtlStatus["level"], string> = {
     critical:
-      "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200",
+      "border-rose-300 bg-rose-50 font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200",
     expired: "border-border bg-muted text-muted-foreground",
     normal: "border-border bg-muted text-muted-foreground",
     warning:
       "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
   };
+  const Icon = status.level === "critical" ? AlertTriangle : Clock;
 
   return (
-    <Badge className={cn("border", toneByLevel[status.level])} variant="outline">
-      {status.level === "expired" ? status.label : `Otomatik düşmesine ${status.label}`}
+    <Badge className={cn("gap-1 border", toneByLevel[status.level])} variant="outline">
+      <Icon aria-hidden="true" className="size-3.5" />
+      {status.level === "expired" ? status.label : `Kalan süre: ${status.label}`}
     </Badge>
   );
 }
 
-function EmptyInbox({ hasFilter }: { hasFilter: boolean }) {
+function EmptyInbox({ hasFilter, view }: { hasFilter: boolean; view: InboxView }) {
+  const isPendingView = view === "PendingApproval";
+
   return (
     <div className="rounded-xl border border-dashed border-border bg-card">
       <EmptyState
-        title={hasFilter ? "Bu filtrede talep yok" : "Bekleyen talep yok"}
+        title={
+          hasFilter
+            ? "Bu filtrede talep yok"
+            : isPendingView
+              ? "Henüz bekleyen talep yok"
+              : "Bu durumda talep yok"
+        }
         description={
           hasFilter
-            ? "Aramayı veya durum filtresini değiştirerek diğer talepleri inceleyebilirsin."
-            : "Müşterilerden yeni randevu talebi geldiğinde burada görünür ve kararını bekler."
+            ? "Aramayı veya filtreyi değiştirerek diğer talepleri inceleyebilirsin."
+            : isPendingView
+              ? "Yeni talep geldiğinde burada görünür ve kararını bekler."
+              : "Bu durumdaki talepler oluştukça burada listelenir."
         }
       />
     </div>
@@ -1003,7 +1137,7 @@ function ConflictConfirmModal({
             <p className="text-sm text-muted-foreground">
               {formatRequestStart(request)} ·{" "}
               {request.staffMemberDisplayName ?? "Personel belirtilmemiş"} ·{" "}
-              {request.resourceDisplayName ?? "Koltuk belirtilmemiş"}
+              {request.resourceDisplayName ?? "Kaynak belirtilmemiş"}
             </p>
           </div>
 
@@ -1052,6 +1186,62 @@ function ConflictConfirmModal({
               {isSubmitting
                 ? "İşleniyor"
                 : `Onayla, ${rivals.length} talep düşsün`}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </ResponsiveModal>
+  );
+}
+
+function DeclineConfirmModal({
+  isSubmitting,
+  onCancel,
+  onConfirm,
+  request
+}: {
+  isSubmitting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+  request: BusinessAppointmentRequest | null;
+}) {
+  return (
+    <ResponsiveModal
+      description="Reddettiğin talep müşteriye kapanır ve geri alınamaz. Müşteri yeni bir talep göndermek zorunda kalır."
+      onOpenChange={(open) => {
+        if (!open) {
+          onCancel();
+        }
+      }}
+      open={request !== null}
+      title="Talep reddedilsin mi?"
+    >
+      {request ? (
+        <div className="space-y-4">
+          <div className="rounded-md border border-border bg-muted/60 p-3">
+            <p className="font-medium text-foreground">{getServiceSummary(request)}</p>
+            <p className="text-sm text-muted-foreground">
+              {formatRequestStart(request)} · {getCustomerHandle(request)}
+            </p>
+          </div>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button
+              className="min-h-11"
+              disabled={isSubmitting}
+              onClick={onCancel}
+              type="button"
+              variant="outline"
+            >
+              Vazgeç
+            </Button>
+            <Button
+              className="min-h-11"
+              disabled={isSubmitting}
+              onClick={onConfirm}
+              type="button"
+              variant="destructive"
+            >
+              {isSubmitting ? "İşleniyor" : "Reddet"}
             </Button>
           </div>
         </div>
@@ -1319,19 +1509,38 @@ function formatRequestStart(request: BusinessAppointmentRequest) {
   return formatBranchDateTime(request.requestedStartUtc, request.branchTimeZoneId);
 }
 
+/** Musteri asla GUID ile gosterilmez; yalniz maskeli iletisim bilgisi kullanilir. */
 function getCustomerHandle(request: BusinessAppointmentRequest) {
-  return shortGuid(request.customerUserAccountId ?? request.customer?.userAccountId);
+  return (
+    request.customer?.maskedEmail ??
+    request.customer?.maskedPhone ??
+    "Müşteri bilgisi paylaşılmadı"
+  );
 }
 
-function shortGuid(value?: string | null) {
-  if (!value) {
-    return "Bilgi yok";
+function readErrorCode(error: unknown): string | null {
+  if (error && typeof error === "object" && "errorCode" in error) {
+    const code = (error as { errorCode?: unknown }).errorCode;
+    return typeof code === "string" ? code : null;
   }
 
-  return `${value.slice(0, 8)}…`;
+  return null;
 }
 
-function getDecisionErrorCopy(status: number) {
+function getDecisionErrorCopy(status: number, errorCode: string | null) {
+  switch (errorCode) {
+    case "APPOINTMENT_CONFLICT":
+      return "Bu saat başka bir randevuyla çakışıyor. Başka bir talep seçebilirsin.";
+    case "APPOINTMENT_REQUEST_EXPIRED":
+      return "Talebin süresi dolmuş; artık onaylanamaz.";
+    case "APPOINTMENT_TARGET_UNAVAILABLE":
+      return "Personel veya kaynak artık uygun değil. Talebi reddedebilir ya da başka bir talep seçebilirsin.";
+    case "APPOINTMENT_ALREADY_CLOSED":
+      return "Bu talep zaten sonuçlanmış. Liste yenileniyor.";
+    default:
+      break;
+  }
+
   if (status === 401) {
     return "Oturum doğrulanamadı; tekrar giriş yapmak gerekebilir.";
   }
@@ -1345,7 +1554,11 @@ function getDecisionErrorCopy(status: number) {
   }
 
   if (status === 409) {
-    return "Bu talep artık aynı şekilde sonuçlandırılamıyor. Liste yenileniyor.";
+    return "Bu saat başka bir randevuyla çakışıyor ya da talep zaten sonuçlanmış. Liste yenileniyor.";
+  }
+
+  if (status === 422) {
+    return "Talebin süresi dolmuş veya artık karar verilemez durumda.";
   }
 
   return "İşlem uygulanamadı. Lütfen listeyi yenileyip tekrar dene.";

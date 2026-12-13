@@ -1,9 +1,10 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { accessContextFromCapabilities } from "@/shared/auth/access-context";
+import { LogoutButton } from "@/features/session/components/logout-button";
 import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/cn";
 import { PANEL_NAV, pruneNav } from "@/shared/navigation/nav-manifest";
@@ -210,12 +211,10 @@ function PanelShellInner({
               ☰
             </button>
             <Breadcrumb pathname={pathname} />
-            <Link
-              href={routes.public.home}
+            <LogoutButton
               className="text-sm font-medium text-[var(--rs-muted)] hover:text-[var(--rs-ink)]"
-            >
-              Çıkış
-            </Link>
+              label="Çıkış yap"
+            />
           </header>
 
           {mobileOpen ? (
@@ -254,7 +253,9 @@ function PanelShellInner({
             </nav>
           ) : null}
 
-          <div className="fade-up flex-1">{children}</div>
+          <main className="fade-up flex-1" id="main-content">
+            {children}
+          </main>
         </div>
       </div>
     </div>
@@ -337,17 +338,17 @@ function resolveBreadcrumbLabel(pathname: string): string {
     [routes.business.panel]: "Genel bakış",
     [routes.business.requests]: "Talepler",
     [routes.business.calendar]: "Takvim",
+    [routes.business.appointments]: "Randevular",
     [routes.business.staff]: "Personel",
     [routes.business.services]: "Hizmetler",
     [routes.business.branches]: "Şubeler",
     [routes.business.resources]: "Kaynaklar",
-    [routes.business.skills]: "Yetenekler",
     [routes.business.resourceTypes]: "Kaynak türleri",
     [routes.business.workingHours]: "Çalışma saatleri",
     [routes.business.settings]: "Ayarlar"
   };
 
-  return byPath[pathname] ?? "Panel";
+  return byPath[pathname] ?? "Genel bakış";
 }
 
 function isActiveRoute(pathname: string, href: string): boolean {

@@ -106,12 +106,8 @@ export async function updateService(
 }
 
 /**
- * "Arsivler" -- ama gercekte KALICI SILER.
- *
- * ServiceManagementService.ArchiveAsync domaindeki Service.Archive()'i cagirmaz,
- * `Services.Remove(...)` yapar. Ayrica varyanti olan hizmeti 409 SERVICE_HAS_VARIANTS
- * ile reddeder. Cagiran taraf bunu kullaniciya oldugu gibi anlatmali
- * (bkz. canArchiveService ve ArchiveServiceDialog).
+ * Hizmeti yumusak arsivler (status=Archived). Secenekler ve gecmis randevular korunur;
+ * arsivlenen hizmet musterilere gosterilmez.
  */
 export async function archiveService(
   tenantId: string,

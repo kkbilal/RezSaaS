@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo } from "react";
+import Link from "next/link";
+import { useMemo } from "react";
 import {
   describeAppointmentActions,
   getAppointmentStatus,
@@ -32,10 +32,10 @@ import {
   TableHeader,
   TableRow
 } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { StatusBadge } from "@/shared/ui/status-badge";
+import { routes } from "@/shared/config/routes";
 
 /**
  * /panel/randevular -- kesinlesmis randevularin LISTE gorunumu.
@@ -49,74 +49,97 @@ import { StatusBadge } from "@/shared/ui/status-badge";
  * sessiz bir yanlistir; sube baska sehirde olabilir.
  */
 
-type StatusTab = "yaklasan" | "tamamlanan" | "kapanan";
+export type AppointmentListTab = "yaklasan" | "acik" | "gecmis";
 
-type StatusTabDefinition = {
+type TabDefinition = {
   description: string;
   label: string;
-  matches: (status: string) => boolean;
-  value: StatusTab;
+  value: AppointmentListTab;
 };
 
-// Varsayilan sekme AYRI bir sabit: dizinin ilk elemanina indeksle erismek
-// (noUncheckedIndexedAccess altinda) gereksiz bir "undefined olabilir" dali acar.
-const upcomingStatusTab: StatusTabDefinition = {
-  description: "Onaylanmış, henüz kapanmamış randevular.",
-  label: "Yaklaşan",
-  matches: (status) => status === "Confirmed",
-  value: "yaklasan"
-};
-
-const statusTabs: ReadonlyArray<StatusTabDefinition> = [
-  upcomingStatusTab,
+const appointmentListTabs: ReadonlyArray<TabDefinition> = [
   {
-    description: "Hizmeti verilmiş ve tamamlandı olarak işaretlenmiş randevular.",
-    label: "Tamamlanan",
-    matches: (status) => status === "Completed",
-    value: "tamamlanan"
+    description: "Şu andan itibaren 90 gün içindeki onaylı randevular.",
+    label: "Yaklaşan",
+    value: "yaklasan"
   },
   {
     description:
-      "İptal edilen, müşterinin gelmediği veya yeni bir saate taşınan randevular.",
-    label: "İptal/Gelmedi",
-    matches: (status) =>
-      status === "Cancelled" || status === "NoShow" || status === "Rebooked",
-    value: "kapanan"
+      "Saati geçmiş ama henüz Tamamlandı veya Gelmedi olarak işaretlenmemiş randevular.",
+    label: "Açık kalan",
+    value: "acik"
+  },
+  {
+    description:
+      "Son 90 gündeki tüm randevular: tamamlanan, gelinmeyen, iptal edilen ve açık kalanlar.",
+    label: "Geçmiş",
+    value: "gecmis"
   }
 ];
 
-type BusinessAppointmentListPageProps = {
-  appointments: ReadonlyArray<BusinessAppointment>;
-  tenantId: string | null;
-};
-
-export function BusinessAppointmentListPage(
-  props: BusinessAppointmentListPageProps
-) {
-  // useSearchParams Suspense sinirinda okunur (PanelShell ile ayni desen).
-  return (
-    <Suspense>
-      <BusinessAppointmentListPageInner {...props} />
-    </Suspense>
-  );
+/** Bilinmeyen/eksik ?durum= degeri sessizce "Yaklasan" sekmesine duser. */
+export function parseAppointmentListTab(
+  value: string | null | undefined
+): AppointmentListTab {
+  return appointmentListTabs.some((tab) => tab.value === value)
+    ? (value as AppointmentListTab)
+    : "yaklasan";
 }
 
-function BusinessAppointmentListPageInner({
+type BusinessAppointmentListPageProps = {
+  appointments: ReadonlyArray<BusinessAppointment>;
+  openPastCount: number | null;
+  page: number;
+  pageSize: number;
+  tab: AppointmentListTab;
+  tenantId: string | null;
+  totalCount: number;
+};
+
+function buildListHref(
+  tab: AppointmentListTab,
+  page: number,
+  tenantId: string | null
+): string {
+  const params = new URLSearchParams();
+
+  if (tab !== "yaklasan") {
+    params.set("durum", tab);
+  }
+
+  if (page > 1) {
+    params.set("sayfa", String(page));
+  }
+
+  if (tenantId) {
+    params.set("tenantId", tenantId);
+  }
+
+  const query = params.toString();
+  return query
+    ? `${routes.business.appointments}?${query}`
+    : routes.business.appointments;
+}
+
+export function BusinessAppointmentListPage({
   appointments,
-  tenantId
+  openPastCount,
+  page,
+  pageSize,
+  tab,
+  tenantId,
+  totalCount
 }: BusinessAppointmentListPageProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const isMobile = useIsMobile();
 
   // Randevu operasyonlari (taslak/gonderim/statu override) ortak kancada.
   const ops = useAppointmentOperations(tenantId);
+  const activeTab =
+    appointmentListTabs.find((candidate) => candidate.value === tab) ??
+    appointmentListTabs[0];
+  const pageCount = Math.max(1, Math.ceil(totalCount / Math.max(1, pageSize)));
 
-  // Sekme URL'de tutulur: tablet kullanicisi sekmeyi paylasabilir/geri tusunu kullanabilir.
-  const tab = readStatusTab(searchParams?.get("durum"));
-  const activeTab = tab.value;
-
-  const rows = useMemo(
+  const visibleRows = useMemo(
     () =>
       appointments.map((appointment) => {
         const override = appointment.appointmentId
@@ -127,36 +150,6 @@ function BusinessAppointmentListPageInner({
       }),
     [appointments, ops.statusOverrides]
   );
-
-  const countByTab = useMemo(() => {
-    const counts: Record<StatusTab, number> = {
-      kapanan: 0,
-      tamamlanan: 0,
-      yaklasan: 0
-    };
-
-    for (const appointment of rows) {
-      const status = getAppointmentStatus(appointment);
-      const tab = statusTabs.find((candidate) => candidate.matches(status));
-
-      if (tab) {
-        counts[tab.value] += 1;
-      }
-    }
-
-    return counts;
-  }, [rows]);
-
-  const visibleRows = useMemo(
-    () => rows.filter((row) => tab.matches(getAppointmentStatus(row))),
-    [rows, tab]
-  );
-
-  function changeTab(next: string) {
-    const params = new URLSearchParams(searchParams?.toString() ?? "");
-    params.set("durum", next);
-    router.replace(`?${params.toString()}`, { scroll: false });
-  }
 
   return (
     <div className="space-y-6">
@@ -172,32 +165,60 @@ function BusinessAppointmentListPageInner({
         }
       />
 
-      {/* Durum filtresi: liste ustunde tutarli serit. Sekme URL'de tutulur. */}
+      {/* Sekmeler URL'de tutulur ve her biri sunucuya kendi filtresiyle sorulur. */}
       <div className="space-y-3">
-        <Tabs onValueChange={changeTab} value={activeTab}>
-          <TabsList className="h-auto w-full flex-wrap justify-start sm:w-fit">
-            {statusTabs.map((candidate) => (
-              <TabsTrigger
-                // min-h-11 = 44px dokunma hedefi (birincil cihaz: resepsiyon tableti).
+        <nav
+          aria-label="Randevu görünümleri"
+          className="flex w-full flex-wrap gap-2 sm:w-fit"
+        >
+          {appointmentListTabs.map((candidate) => {
+            const isActive = candidate.value === tab;
+            const label =
+              candidate.value === "acik" && openPastCount
+                ? `${candidate.label} (${openPastCount})`
+                : candidate.value === tab
+                  ? `${candidate.label} (${totalCount})`
+                  : candidate.label;
+
+            return (
+              <Button
+                asChild
                 className="min-h-11 flex-1 px-4 sm:flex-none"
                 key={candidate.value}
-                value={candidate.value}
+                variant={isActive ? "default" : "outline"}
               >
-                {candidate.label} ({countByTab[candidate.value]})
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+                <Link
+                  aria-current={isActive ? "page" : undefined}
+                  href={buildListHref(candidate.value, 1, tenantId)}
+                >
+                  {label}
+                </Link>
+              </Button>
+            );
+          })}
+        </nav>
 
-        <p className="text-sm text-muted-foreground">{tab.description}</p>
+        <p className="text-sm text-muted-foreground">{activeTab?.description}</p>
       </div>
 
       {visibleRows.length === 0 ? (
         <Card>
           <CardContent>
             <EmptyState
-              title="Bu sekmede randevu yok"
-              description="Başka bir durum sekmesine geçerek diğer randevuları görebilirsin."
+              title={
+                tab === "acik"
+                  ? "Açık kalan randevu yok"
+                  : tab === "yaklasan"
+                    ? "Yaklaşan randevu yok"
+                    : "Bu dönemde randevu yok"
+              }
+              description={
+                tab === "acik"
+                  ? "Saati geçen tüm randevular sonuçlandırılmış."
+                  : tab === "yaklasan"
+                    ? "Bir talebi onayladığında randevu burada görünür."
+                    : "Son 90 günde kayıtlı randevu bulunmuyor."
+              }
             />
           </CardContent>
         </Card>
@@ -292,6 +313,29 @@ function BusinessAppointmentListPageInner({
           </div>
         </>
       )}
+
+      {pageCount > 1 ? (
+        <nav
+          aria-label="Randevu sayfaları"
+          className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"
+        >
+          <span>
+            Sayfa {page} / {pageCount} · toplam {totalCount} randevu
+          </span>
+          <div className="flex gap-2">
+            {page > 1 ? (
+              <Button asChild className="min-h-11" size="sm" variant="outline">
+                <Link href={buildListHref(tab, page - 1, tenantId)}>Önceki</Link>
+              </Button>
+            ) : null}
+            {page < pageCount ? (
+              <Button asChild className="min-h-11" size="sm" variant="outline">
+                <Link href={buildListHref(tab, page + 1, tenantId)}>Sonraki</Link>
+              </Button>
+            ) : null}
+          </div>
+        </nav>
+      ) : null}
 
       {ops.draft ? (
         <OperationSurface
@@ -408,13 +452,6 @@ function AppointmentStatusBadge({
   // StatusBadge renk + Turkce metin birlikte verir; renk tek sinyal degildir.
   // Bilinmeyen statu de metin olarak yazilir (statusCopy fallback), sessizce bos rozet cizilmez.
   return <StatusBadge status={status} />;
-}
-
-/** Bilinmeyen/eksik ?durum= degeri sessizce "Yaklasan" sekmesine duser. */
-function readStatusTab(value: string | null | undefined): StatusTabDefinition {
-  return (
-    statusTabs.find((candidate) => candidate.value === value) ?? upcomingStatusTab
-  );
 }
 
 function rowKey(appointment: BusinessAppointment, index: number): string {

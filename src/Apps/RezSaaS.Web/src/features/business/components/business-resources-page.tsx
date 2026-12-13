@@ -13,8 +13,9 @@ import {
   TriangleAlert
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { foldTr } from "@/shared/lib/tr-text";
 import {
   createResource,
   createResourceType,
@@ -91,10 +92,10 @@ import { EmptyState } from "@/shared/ui/empty-state";
  * /panel/kaynak-turleri buraya redirect eder.
  *
  * IKI SEVIYE:
- *  - Ekipman turleri (tenant): "koltuk", "oda", "cihaz" gibi TURLER.
+ *  - Kaynak turleri (tenant): "koltuk", "oda", "cihaz" gibi TURLER.
  *  - Kaynaklar (sube altinda): o turlerden somut orneklar ("1 numaralı koltuk").
  *
- * Bir kaynak eklemek icin ONCE en az bir ekipman turu gerekir (resourceTypeId zorunlu).
+ * Bir kaynak eklemek icin ONCE en az bir kaynak turu gerekir (resourceTypeId zorunlu).
  * Bu yuzden turler ust seviyede yuklenir ve iki sekme de paylasir.
  */
 
@@ -116,37 +117,43 @@ export function BusinessResourcesPage({
 }: BusinessResourcesPageProps) {
   const router = useRouter();
 
-  // Ekipman turleri TENANT seviyesinde -- iki sekme de paylasir.
+  // Kaynak turleri TENANT seviyesinde -- iki sekme de paylasir.
   const [resourceTypes, setResourceTypes] = useState<BusinessResourceType[]>([]);
   const [typesStatus, setTypesStatus] = useState<LoadStatus>("loading");
 
-  const loadTypes = useCallback(async () => {
-    setTypesStatus("loading");
-    const result = await listResourceTypes(tenantId);
-
-    if (result.kind !== "success") {
-      setTypesStatus("error");
-      toast.error(result.message);
-      return;
-    }
-
-    setResourceTypes(result.data ?? []);
-    setTypesStatus("ready");
-  }, [tenantId]);
-
+  // Ilk durum zaten "loading"; state yalnizca yanit geldiginde (callback'te) guncellenir.
   useEffect(() => {
-    void loadTypes();
-  }, [loadTypes]);
+    let cancelled = false;
+
+    void listResourceTypes(tenantId).then((result) => {
+      if (cancelled) {
+        return;
+      }
+
+      if (result.kind !== "success") {
+        setTypesStatus("error");
+        toast.error(result.message);
+        return;
+      }
+
+      setResourceTypes(result.data ?? []);
+      setTypesStatus("ready");
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId]);
 
   return (
     <div className="space-y-8">
       <PageHeader
         eyebrow="İşletme paneli"
-        title="Koltuklar ve ekipman"
+        title="Kaynaklar"
         description={
           <>
             Salonundaki koltuk, oda ve cihazları yönet. Önce bir{" "}
-            <strong className="font-medium text-foreground">ekipman türü</strong>{" "}
+            <strong className="font-medium text-foreground">kaynak türü</strong>{" "}
             tanımlarsın (ör. &quot;Koltuk&quot;, &quot;Oda&quot;), sonra her şubede o
             türden somut kaynaklar (ör. &quot;1 numaralı koltuk&quot;) eklersin.
           </>
@@ -161,7 +168,7 @@ export function BusinessResourcesPage({
           </TabsTrigger>
           <TabsTrigger value="turler">
             <Tags aria-hidden className="size-4" />
-            Ekipman türleri
+            Kaynak türleri
           </TabsTrigger>
         </TabsList>
 
@@ -232,11 +239,13 @@ function ResourcesTab({
 }) {
   const isMobile = useIsMobile();
 
-  const [selectedBranchId, setSelectedBranchId] = useState<string>(
-    branches.length === 1 ? (branches[0]?.id ?? "") : ""
-  );
+  // Tek sube varsa otomatik secilir; ilk yukleme mount effect'inden yapilir.
+  const initialBranchId = branches.length === 1 ? (branches[0]?.id ?? "") : "";
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(initialBranchId);
   const [resources, setResources] = useState<BusinessResource[]>([]);
-  const [status, setStatus] = useState<LoadStatus>("idle");
+  const [status, setStatus] = useState<LoadStatus>(initialBranchId ? "loading" : "idle");
+  // Hizli sube degisiminde gec gelen eski yanit yeni subenin listesini ezmesin.
+  const latestBranchRef = useRef(initialBranchId);
   const [dialog, setDialog] = useState<ResourceDialogState>(null);
   const [blockTarget, setBlockTarget] = useState<BusinessResource | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -244,30 +253,40 @@ function ResourcesTab({
   const selectedBranch = branches.find((branch) => branch.id === selectedBranchId);
 
   const load = useCallback(
-    async (branchId: string) => {
-      setStatus("loading");
-      const result = await listResources(tenantId, branchId);
+    (branchId: string) =>
+      listResources(tenantId, branchId).then((result) => {
+        if (latestBranchRef.current !== branchId) {
+          return;
+        }
 
-      if (result.kind !== "success") {
-        setStatus("error");
-        toast.error(result.message);
-        return;
-      }
+        if (result.kind !== "success") {
+          setStatus("error");
+          toast.error(result.message);
+          return;
+        }
 
-      setResources(result.data ?? []);
-      setStatus("ready");
-    },
+        setResources(result.data ?? []);
+        setStatus("ready");
+      }),
     [tenantId]
   );
 
   useEffect(() => {
-    if (!selectedBranchId) {
-      setStatus("idle");
-      setResources([]);
-      return;
+    if (initialBranchId) {
+      void load(initialBranchId);
     }
-    void load(selectedBranchId);
-  }, [selectedBranchId, load]);
+  }, [initialBranchId, load]);
+
+  function changeBranch(branchId: string) {
+    latestBranchRef.current = branchId;
+    setSelectedBranchId(branchId);
+    setResources([]);
+    setStatus(branchId ? "loading" : "idle");
+
+    if (branchId) {
+      void load(branchId);
+    }
+  }
 
   function typeName(resourceTypeId: string | null | undefined): string {
     const found = resourceTypes.find((entry) => entry.id === resourceTypeId);
@@ -309,6 +328,7 @@ function ResourcesTab({
       }
     } else if (dialog.mode === "create") {
       // Govde eksik -> yerel yamayi atla, sunucudan tazele.
+      setStatus("loading");
       void load(selectedBranchId);
     }
 
@@ -370,7 +390,7 @@ function ResourcesTab({
   const dialogDescription =
     dialog?.mode === "rename"
       ? "Bu koltuğun/odanın/cihazın görünen adını değiştir."
-      : "Bir ekipman türü seç ve bu kaynağa bir ad ver (ör. “1 numaralı koltuk”).";
+      : "Bir kaynak türü seç ve bu kaynağa bir ad ver (ör. “1 numaralı koltuk”).";
 
   if (branches.length === 0) {
     return <NoBranch />;
@@ -384,7 +404,7 @@ function ResourcesTab({
         {branches.length > 1 ? (
           <div className="flex flex-1 flex-col gap-2 sm:max-w-sm">
             <Label htmlFor="kaynak-sube-secici">Şube</Label>
-            <Select onValueChange={setSelectedBranchId} value={selectedBranchId}>
+            <Select onValueChange={changeBranch} value={selectedBranchId}>
               <SelectTrigger className="min-h-11" id="kaynak-sube-secici">
                 <SelectValue placeholder="Kaynaklarını görmek için bir şube seç" />
               </SelectTrigger>
@@ -426,7 +446,7 @@ function ResourcesTab({
               <Tags aria-hidden className="size-5 text-muted-foreground" />
             </span>
             <p className="max-w-md text-sm text-muted-foreground">
-              Henüz ekipman türü yok. Kaynak eklemeden önce &quot;Ekipman türleri&quot;
+              Henüz kaynak türü yok. Kaynak eklemeden önce &quot;Kaynak türleri&quot;
               sekmesinden en az bir tür (ör. &quot;Koltuk&quot;) tanımla.
             </p>
           </CardContent>
@@ -698,7 +718,7 @@ function ResourceForm({
     <form className="space-y-5" onSubmit={handleSubmit}>
       {mode === "create" ? (
         <div className="space-y-2">
-          <Label htmlFor="kaynak-tur">Ekipman türü</Label>
+          <Label htmlFor="kaynak-tur">Kaynak türü</Label>
           <Select onValueChange={setTypeId} value={typeId}>
             <SelectTrigger className="min-h-11" id="kaynak-tur">
               <SelectValue placeholder="Bir tür seç" />
@@ -847,7 +867,7 @@ function ResourceTypesTab({
     if (result.data !== null) {
       onCreated(result.data);
     }
-    toast.success("Ekipman türü eklendi.");
+    toast.success("Kaynak türü eklendi.");
     setShowForm(false);
     router.refresh();
   }
@@ -868,7 +888,7 @@ function ResourceTypesTab({
     }
 
     onDeleted(deleteTarget.id ?? "");
-    toast.success("Ekipman türü silindi.");
+    toast.success("Kaynak türü silindi.");
     setDeleteTarget(null);
     router.refresh();
   }
@@ -910,7 +930,7 @@ function ResourceTypesTab({
           <EmptyState
             className="py-14"
             icon={<TriangleAlert aria-hidden className="size-6" />}
-            title="Ekipman türleri yüklenemedi"
+            title="Kaynak türleri yüklenemedi"
             description="Sayfayı yenileyip tekrar dene."
           />
         </Card>
@@ -919,7 +939,7 @@ function ResourceTypesTab({
           <EmptyState
             className="py-14"
             icon={<Tags aria-hidden className="size-6" />}
-            title="Henüz ekipman türü yok"
+            title="Henüz kaynak türü yok"
             description="İlk türünü ekle (ör. &quot;Koltuk&quot;); sonra kaynak ekleyebilirsin."
           />
         </Card>
@@ -967,7 +987,7 @@ function ResourceTypesTab({
         <Sheet onOpenChange={(open) => !open && setShowForm(false)} open={showForm}>
           <SheetContent className="overflow-y-auto" side="bottom">
             <SheetHeader>
-              <SheetTitle>Ekipman türü ekle</SheetTitle>
+              <SheetTitle>Kaynak türü ekle</SheetTitle>
               <SheetDescription>
                 Bir görünen ad ve kısa bir anahtar gir (ör. &quot;Koltuk&quot; / &quot;koltuk&quot;).
               </SheetDescription>
@@ -979,7 +999,7 @@ function ResourceTypesTab({
         <Dialog onOpenChange={(open) => !open && setShowForm(false)} open={showForm}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Ekipman türü ekle</DialogTitle>
+              <DialogTitle>Kaynak türü ekle</DialogTitle>
               <DialogDescription>
                 Bir görünen ad ve kısa bir anahtar gir (ör. &quot;Koltuk&quot; / &quot;koltuk&quot;).
               </DialogDescription>
@@ -1024,6 +1044,16 @@ function ResourceTypesTab({
   );
 }
 
+/** "Saç Kesim Koltuğu" -> "sac-kesim-koltugu" (Turkce katlama + ascii slug). */
+function slugifyTypeKey(value: string): string {
+  return foldTr(value)
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, KEY_MAX);
+}
+
 function ResourceTypeForm({
   onCancel,
   onSubmit,
@@ -1034,7 +1064,9 @@ function ResourceTypeForm({
   onSubmit: (input: { key: string; displayName: string }) => void;
 }) {
   const [displayName, setDisplayName] = useState("");
-  const [key, setKey] = useState("");
+  // Anahtar, kullanici elle duzenleyene kadar gorunen addan otomatik uretilir.
+  const [manualKey, setManualKey] = useState<string | null>(null);
+  const key = manualKey ?? slugifyTypeKey(displayName);
 
   const trimmedName = displayName.trim();
   const trimmedKey = key.trim();
@@ -1076,12 +1108,13 @@ function ResourceTypeForm({
           className="min-h-11"
           id="tur-anahtar"
           maxLength={KEY_MAX}
-          onChange={(event) => setKey(event.target.value)}
+          onChange={(event) => setManualKey(event.target.value)}
           placeholder="Örn. koltuk"
           value={key}
         />
         <p className="text-sm text-muted-foreground">
-          Kısa, benzersiz bir kod. En az {KEY_MIN} karakter. Sonradan değiştirilemez.
+          Görünen addan otomatik oluşur; istersen düzenleyebilirsin. Kısa ve benzersiz
+          olmalı (en az {KEY_MIN} karakter), sonradan değiştirilemez.
         </p>
       </div>
 

@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   robots: { index: false },
-  title: "Koltuklar ve Ekipman — İşletme Paneli"
+  title: "Kaynaklar — İşletme Paneli"
 };
 
 type Props = {

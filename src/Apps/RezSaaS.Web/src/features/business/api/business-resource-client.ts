@@ -41,16 +41,16 @@ function describeError(errorCode: string | null | undefined, status: number): st
     case "RESOURCE_NOT_FOUND":
       return "Kaynak bulunamadı. Sayfayı yenileyip tekrar dene.";
     case "RESOURCE_TYPE_NOT_FOUND":
-      return "Seçilen ekipman türü bulunamadı. Sayfayı yenileyip tekrar dene.";
+      return "Seçilen kaynak türü bulunamadı. Sayfayı yenileyip tekrar dene.";
     case "RESOURCE_TYPE_INACTIVE":
-      return "Seçilen ekipman türü artık kullanılamıyor.";
+      return "Seçilen kaynak türü artık kullanılamıyor.";
     // Ekipman turu
     case "RESOURCE_TYPE_INVALID_REQUEST":
       return "Anahtar ve görünen ad 2 ile 160 karakter arasında olmalı.";
     case "RESOURCE_TYPE_KEY_CONFLICT":
       return "Bu anahtar zaten kullanımda. Farklı bir anahtar gir.";
     case "RESOURCE_TYPE_IN_USE":
-      return "Bu türe bağlı kaynaklar var. Önce o kaynakları sil, sonra türü sil.";
+      return "Bu türe bağlı kaynaklar var. Önce o kaynakları başka bir türe taşı veya sil, sonra türü sil.";
     default:
       if (status === 403) return "Bu işlem için yetkin yok.";
       if (status === 401) return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";

@@ -9,17 +9,55 @@ import type {
 export type BusinessAppointmentRequest =
   ApiSchema<"BusinessAppointmentRequestResponse">;
 
+/** Talep kutusunda sunucuya acik status filtresiyle sorulan sekmeler. */
+export const inboxHistoryStatuses = [
+  "Approved",
+  "Declined",
+  "Expired",
+  "Superseded",
+  "CancelledByCustomer"
+] as const;
+
+export type InboxHistoryStatus = (typeof inboxHistoryStatuses)[number];
+export type InboxView = "PendingApproval" | InboxHistoryStatus;
+
+export type BusinessAppointmentRequestPage = {
+  page: number;
+  pageSize: number;
+  requests: BusinessAppointmentRequest[];
+  totalCount: number;
+};
+
 export type BusinessAppointmentInboxState =
   | {
       kind: "ready";
-      requests: BusinessAppointmentRequest[];
+      /** Onay kuyrugu: her zaman status=PendingApproval ile sorulur. */
+      pending: BusinessAppointmentRequestPage;
+      /** Gecmis sekmesi secildiyse o status'un sayfasi; aksi halde null. */
+      history: BusinessAppointmentRequestPage | null;
       tenant: BusinessTenantContext;
+      view: InboxView;
     }
   | {
       kind: "unavailable";
       reason: string;
-      requests: [];
+      view: InboxView;
     };
+
+/** Backend PageRequest ust siniri. */
+export const maxInboxPageSize = 100;
+const historyPageSize = 20;
+
+export function parseInboxView(value: string | undefined): InboxView {
+  return (inboxHistoryStatuses as readonly string[]).includes(value ?? "")
+    ? (value as InboxHistoryStatus)
+    : "PendingApproval";
+}
+
+export function parsePageNumber(value: string | undefined): number {
+  const parsed = Number.parseInt(value ?? "", 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
 
 export function getPrimaryBusinessTenant(
   context: BusinessContextState
@@ -27,53 +65,112 @@ export function getPrimaryBusinessTenant(
   return context.kind === "ready" ? context.tenants[0] ?? null : null;
 }
 
+async function fetchRequestPage(
+  tenantId: string,
+  status: string,
+  page: number,
+  pageSize: number
+): Promise<BusinessAppointmentRequestPage | null> {
+  const cookieHeader = (await cookies()).toString();
+  const { data, response } = await createServerApiClient(
+    cookieHeader,
+    tenantId
+  ).GET("/api/business/appointment-requests", {
+    params: { query: { page, pageSize, status } }
+  });
+
+  if (!response.ok) {
+    return null;
+  }
+
+  return {
+    page: data?.page ?? page,
+    pageSize: data?.pageSize ?? pageSize,
+    requests: data?.requests ?? [],
+    totalCount: data?.totalCount ?? 0
+  };
+}
+
+/**
+ * Onay bekleyen talepleri (PendingApproval) toplamini dondurur. Panel rozeti ve dashboard
+ * sayaci bu totalCount'u kullanir; istemcide filtrelenmis bir calisma kumesine guvenilmez.
+ */
+export async function getPendingRequestCount(
+  tenant: BusinessTenantContext
+): Promise<number | null> {
+  if (!tenant.tenantId) {
+    return null;
+  }
+
+  try {
+    const page = await fetchRequestPage(tenant.tenantId, "PendingApproval", 1, 1);
+    return page?.totalCount ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getBusinessAppointmentInbox(
   tenant: BusinessTenantContext,
-  // Talep kutusu client tarafinda filtreleyip (sekmeler/arama) iyimser guncelleme yapan bir
-  // CALISMA KUMESI'dir -- basit paginated liste degil. Bu yuzden buyuk bir sayfa (50) cekilir
-  // ve UI istemcide filtreler. Backend artik offset-paged (page/pageSize) -> ileride gercek
-  // sayfa gezinme gerekirse totalCount/page/pageSize kullanilabilir.
-  pageSize: number = 50
+  options: { page?: number; view?: InboxView } = {}
 ): Promise<BusinessAppointmentInboxState> {
+  const view = options.view ?? "PendingApproval";
+  const page = options.page ?? 1;
+
   if (!tenant.tenantId) {
     return {
       kind: "unavailable",
       reason: "İşletme bilgisi doğrulanamadı.",
-      requests: []
+      view
     };
   }
 
   try {
-    const cookieHeader = (await cookies()).toString();
-    const { data, response } = await createServerApiClient(
-      cookieHeader,
-      tenant.tenantId
-    ).GET("/api/business/appointment-requests", {
-      params: {
-        query: {
-          pageSize
-        }
-      }
-    });
+    const [pending, history] = await Promise.all([
+      fetchRequestPage(
+        tenant.tenantId,
+        "PendingApproval",
+        view === "PendingApproval" ? page : 1,
+        maxInboxPageSize
+      ),
+      view === "PendingApproval"
+        ? Promise.resolve(null)
+        : fetchRequestPage(tenant.tenantId, view, page, historyPageSize)
+    ]);
 
-    if (!response.ok) {
+    if (!pending || (view !== "PendingApproval" && !history)) {
       return {
         kind: "unavailable",
         reason: "Rezervasyon talepleri şu anda alınamadı.",
-        requests: []
+        view
       };
     }
 
     return {
+      history,
       kind: "ready",
-      requests: data?.requests ?? [],
-      tenant
+      pending: {
+        ...pending,
+        // Triage sirasi: suresi en once dolacak talep en ustte.
+        requests: [...pending.requests].sort(compareByExpiry)
+      },
+      tenant,
+      view
     };
   } catch {
     return {
       kind: "unavailable",
       reason: "Rezervasyon talepleri şu anda yüklenemedi.",
-      requests: []
+      view
     };
   }
+}
+
+function compareByExpiry(
+  left: BusinessAppointmentRequest,
+  right: BusinessAppointmentRequest
+) {
+  const leftTime = left.expiresAtUtc ? Date.parse(left.expiresAtUtc) : Infinity;
+  const rightTime = right.expiresAtUtc ? Date.parse(right.expiresAtUtc) : Infinity;
+  return leftTime - rightTime;
 }

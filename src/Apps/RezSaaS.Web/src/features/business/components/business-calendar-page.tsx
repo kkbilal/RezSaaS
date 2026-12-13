@@ -1,14 +1,25 @@
 "use client";
 
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  CalendarDays,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Repeat,
+  UserX,
+  XCircle,
+  type LucideIcon
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import {
   describeAppointmentActions,
   getAppointmentStatus,
   type AppointmentOperationKind
 } from "@/features/business/api/business-appointment-operations";
 import type { BusinessAppointment } from "@/features/business/api/get-business-appointments";
-import type { BusinessTenantContext } from "@/features/business/api/get-business-context";
 import { OperationSurface } from "@/features/business/components/appointment-operation-surface";
 import { useAppointmentOperations } from "@/features/business/hooks/use-appointment-operations";
 import {
@@ -16,14 +27,10 @@ import {
   getDurationMinutes,
   getServiceSummary
 } from "@/features/business/lib/appointment-format";
+import { shiftDayKey } from "@/features/business/lib/branch-day";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -33,19 +40,25 @@ import {
 } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from "@/components/ui/select";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle
 } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
-import { createTenantApiClient } from "@/shared/api/client";
+import { routes, withTenant } from "@/shared/config/routes";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
+import { cn } from "@/shared/lib/cn";
 import {
   formatBranchDateLabel,
   formatBranchTimeLabel,
-  getBranchTimeParts,
   parseBranchDateTimeLocalValue
 } from "@/shared/lib/date-time";
 import { EmptyState } from "@/shared/ui/empty-state";
@@ -54,135 +67,140 @@ import { StatusBadge } from "@/shared/ui/status-badge";
 /**
  * /panel/takvim -- kesinlesmis randevularin GUN takvimi.
  *
- * MVP: TEK EKSEN (personel), GUN gorunumu. Iki eksenli / surukle-birak / premium takvim YOK.
- * Randevu operasyonlari (tamamla / iptal / gelmedi / not / yeniden planla) ORTAK
- * useAppointmentOperations + OperationSurface uzerinden kosar -- yeni operasyon YAZILMAZ.
+ * MVP: TEK EKSEN (personel), GUN gorunumu. Randevu operasyonlari ortak
+ * useAppointmentOperations + OperationSurface uzerinden kosar.
  *
- * SAAT DILIMI: her randevu SUBE saat diliminde gosterilir; tarayici saatine SESSIZCE
- * cevrilmez (sube baska sehirde olabilir).
+ * VERI SUNUCUDA cekilir: secili sube (?sube=) ve gun (?gun=YYYY-MM-DD) URL'de durur;
+ * sunucu o subenin saat dilimindeki gun araligini pageSize 100 ile totalCount'a kadar
+ * sayfalayarak getirir. Operasyon sonrasi router.refresh() listeyi tazeler.
  *
- * VERI: gorunen gun icin GET /api/business/appointments?fromUtc&toUtc ile o gunun
- * araligi cekilir (acik UTC araligi -- parametresiz cagri gecmiste 500 veriyordu).
- * Ilk gun, sunucudan gelen on-yukleme ile aninda cizilir; gun degisince tazelenir.
+ * SAAT DILIMI: gun sinirlari ve saatler SECILI SUBENIN saat diliminde; tarayici saatine
+ * sessizce cevrilmez.
  */
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const UNASSIGNED_STAFF_KEY = "__unassigned__";
+const clockTickMs = 30 * 1000;
+
+export type CalendarBranch = {
+  displayName: string;
+  id: string;
+  timeZoneId: string;
+};
 
 type BusinessCalendarPageProps = {
-  initialAppointments: ReadonlyArray<BusinessAppointment>;
-  branchTimeZoneId: string;
-  tenant: BusinessTenantContext | null;
+  appointments: ReadonlyArray<BusinessAppointment>;
+  branches: ReadonlyArray<CalendarBranch>;
+  dayKey: string | null;
+  pendingCount: number | null;
+  selectedBranchId: string | null;
+  tenantId: string | null;
+  todayKey: string | null;
 };
 
 /**
- * Statu -> sol kenar vurgusu. RENK TEK SINYAL DEGILDIR: rozet metni (StatusBadge)
- * her zaman durum adini yazar; kenar cizgisi yalnizca ikincil bir ipucudur.
+ * Statu gorunumu. RENK TEK SINYAL DEGILDIR: ikon + rozet metni her zaman durum adini
+ * tasir; Gelmedi ayrica capraz desenle ayrisir.
  */
-const statusAccent: Record<string, string> = {
-  Confirmed: "border-l-primary",
-  Completed: "border-l-muted-foreground",
-  Cancelled: "border-l-destructive",
-  NoShow: "border-l-destructive",
-  Rebooked: "border-l-muted-foreground"
+const statusVisual: Record<string, { accent: string; icon: LucideIcon; extra?: string }> = {
+  Confirmed: { accent: "border-l-primary", icon: Clock },
+  Completed: { accent: "border-l-emerald-600", extra: "opacity-80", icon: CheckCircle2 },
+  Cancelled: { accent: "border-l-destructive", extra: "opacity-70", icon: XCircle },
+  NoShow: {
+    accent: "border-l-amber-600",
+    extra:
+      "bg-[repeating-linear-gradient(135deg,transparent_0_8px,color-mix(in_oklab,var(--muted)_80%,transparent)_8px_11px)]",
+    icon: UserX
+  },
+  Rebooked: { accent: "border-l-muted-foreground", extra: "opacity-70", icon: Repeat }
 };
 
-function accentFor(status: string): string {
-  return statusAccent[status] ?? "border-l-border";
+function visualFor(status: string) {
+  return statusVisual[status] ?? { accent: "border-l-border", icon: Clock };
+}
+
+function subscribeToClock(onStoreChange: () => void) {
+  const intervalId = window.setInterval(onStoreChange, clockTickMs);
+  return () => window.clearInterval(intervalId);
+}
+
+function getClockSnapshot() {
+  return Math.floor(Date.now() / clockTickMs) * clockTickMs;
+}
+
+function getServerClockSnapshot(): number | null {
+  return null;
+}
+
+function buildCalendarHref(
+  dayKey: string | null,
+  branchId: string | null,
+  tenantId: string | null
+) {
+  const params = new URLSearchParams();
+
+  if (dayKey) {
+    params.set("gun", dayKey);
+  }
+
+  if (branchId) {
+    params.set("sube", branchId);
+  }
+
+  if (tenantId) {
+    params.set("tenantId", tenantId);
+  }
+
+  const query = params.toString();
+  return query ? `${routes.business.calendar}?${query}` : routes.business.calendar;
 }
 
 export function BusinessCalendarPage({
-  initialAppointments,
-  branchTimeZoneId,
-  tenant
+  appointments,
+  branches,
+  dayKey,
+  pendingCount,
+  selectedBranchId,
+  tenantId,
+  todayKey
 }: BusinessCalendarPageProps) {
   const isMobile = useIsMobile();
-  const tenantId = tenant?.tenantId ?? null;
+  const router = useRouter();
+  const [isNavigating, startNavigation] = useTransition();
   const ops = useAppointmentOperations(tenantId);
-
-  const [selectedDateUtc, setSelectedDateUtc] = useState<string>(() =>
-    new Date().toISOString()
+  // Mount sonrasi baslayan duvar saati (hydration uyusmazligi olmasin diye sunucuda null).
+  const nowMs = useSyncExternalStore(
+    subscribeToClock,
+    getClockSnapshot,
+    getServerClockSnapshot
   );
-  // Gun -> o gunun randevulari. Ilk paint'te bosluk olmamasi icin on-yukleme ile tohumlanir.
-  const [dayCache, setDayCache] = useState<Record<string, BusinessAppointment[]>>(
-    () => bucketByBranchDay(initialAppointments, branchTimeZoneId)
-  );
-  // Ilk fetch effect'ten once "randevu yok" yanip sonmemesi icin: tenant varsa yukleniyor say.
-  const [loadingDay, setLoadingDay] = useState(() => Boolean(tenant?.tenantId));
-  const [loadError, setLoadError] = useState<string | null>(null);
   // Detay yuzeyinde acik olan randevunun kimligi (operasyon secimi buradan yapilir).
   const [detailAppointmentId, setDetailAppointmentId] = useState<string | null>(
     null
   );
 
-  const dayKey = getBranchDayKey(selectedDateUtc, branchTimeZoneId);
-  const operationRevision = ops.operationRevision;
+  const selectedBranch =
+    branches.find((branch) => branch.id === selectedBranchId) ?? null;
+  const timeZoneId = selectedBranch?.timeZoneId ?? null;
+  const isToday = dayKey !== null && dayKey === todayKey;
+  const dayStartUtc =
+    dayKey && timeZoneId
+      ? parseBranchDateTimeLocalValue(`${dayKey}T12:00`, timeZoneId)
+      : null;
 
-  // Gorunen gunun randevularini backend'den cek. Gun degisince VE her basarili
-  // operasyondan sonra (operationRevision) tazelenir; yeniden planlama YENI kayit yaratir.
-  useEffect(() => {
-    if (!tenantId) {
-      return;
-    }
-
-    let cancelled = false;
-    const { fromUtc, toUtc } = branchDayRangeUtc(selectedDateUtc, branchTimeZoneId);
-
-    setLoadingDay(true);
-    setLoadError(null);
-
-    createTenantApiClient(tenantId)
-      .GET("/api/business/appointments", {
-        params: { query: { fromUtc, toUtc, take: 200 } }
-      })
-      .then(({ data, response }) => {
-        if (cancelled) {
-          return;
-        }
-
-        if (!response.ok) {
-          setLoadError("Bu günün randevuları alınamadı. Tekrar dene.");
-          return;
-        }
-
-        setDayCache((current) => ({
-          ...current,
-          [dayKey]: data?.appointments ?? []
-        }));
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLoadError("Bu günün randevuları yüklenemedi. Tekrar dene.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadingDay(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [dayKey, selectedDateUtc, branchTimeZoneId, tenantId, operationRevision]);
-
-  // O gunun randevulari: statu override'lari uygulanir (backend yaniti gelene kadar
-  // rozetin bayat gorunmemesi icin), baslangica gore siralanir.
-  const dayAppointments = useMemo(() => {
-    const source = dayCache[dayKey] ?? [];
-
-    return source
-      .map((appointment) => {
-        const override = appointment.appointmentId
-          ? ops.statusOverrides[appointment.appointmentId]
-          : undefined;
-        return override ? { ...appointment, status: override } : appointment;
-      })
-      .slice()
-      .sort((left, right) =>
-        (left.startUtc ?? "").localeCompare(right.startUtc ?? "")
-      );
-  }, [dayCache, dayKey, ops.statusOverrides]);
+  const dayAppointments = useMemo(
+    () =>
+      appointments
+        .map((appointment) => {
+          const override = appointment.appointmentId
+            ? ops.statusOverrides[appointment.appointmentId]
+            : undefined;
+          return override ? { ...appointment, status: override } : appointment;
+        })
+        .sort((left, right) =>
+          (left.startUtc ?? "").localeCompare(right.startUtc ?? "")
+        ),
+    [appointments, ops.statusOverrides]
+  );
 
   // TEK EKSEN: personel. Her personel bir sutun; atanmamislar sona.
   const staffColumns = useMemo(
@@ -198,10 +216,12 @@ export function BusinessCalendarPage({
     [dayAppointments, detailAppointmentId]
   );
 
-  function shiftDay(days: number) {
-    setSelectedDateUtc((current) =>
-      new Date(new Date(current).getTime() + days * DAY_MS).toISOString()
-    );
+  function navigate(nextDayKey: string | null, nextBranchId: string | null) {
+    startNavigation(() => {
+      router.push(buildCalendarHref(nextDayKey, nextBranchId, tenantId), {
+        scroll: false
+      });
+    });
   }
 
   function selectOperation(
@@ -213,18 +233,42 @@ export function BusinessCalendarPage({
     ops.openOperation(appointment, kind);
   }
 
-  const isEmpty = !loadingDay && dayAppointments.length === 0 && !loadError;
+  if (!selectedBranch || !timeZoneId || !dayKey) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow="Gün takvimi" title="Takvim" />
+        <Card>
+          <CardContent className="px-0">
+            <EmptyState
+              action={
+                <Button asChild className="min-h-11">
+                  <Link href={withTenant(routes.business.branches, tenantId)}>Şube ekle</Link>
+                </Button>
+              }
+              description="Takvim, şubenin saat dilimine göre çizilir. Önce saat dilimi tanımlı bir şube ekle."
+              icon={<CalendarDays aria-hidden className="size-6" />}
+              title="Henüz şube yok"
+            />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const nowUtc = nowMs === null ? null : new Date(nowMs).toISOString();
+  const nowLabel = nowUtc ? formatBranchTimeLabel(nowUtc, timeZoneId) : null;
+  const showNowLine = isToday && nowUtc !== null;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Gün takvimi"
-        title={formatBranchDateLabel(selectedDateUtc, branchTimeZoneId)}
+        eyebrow={isToday ? "Bugün" : "Gün takvimi"}
+        title={formatBranchDateLabel(dayStartUtc ?? `${dayKey}T12:00:00Z`, timeZoneId)}
         description={
           <>
-            Randevular{" "}
+            {selectedBranch.displayName} · saatler{" "}
             <strong className="font-medium text-foreground">şube saatine</strong> (
-            {branchTimeZoneId}) göre gösterilir — cihazının saatine çevrilmez.
+            {timeZoneId}) göre gösterilir — cihazının saatine çevrilmez.
           </>
         }
         actions={
@@ -232,15 +276,16 @@ export function BusinessCalendarPage({
             <Button
               aria-label="Önceki gün"
               className="min-h-11"
-              onClick={() => shiftDay(-1)}
+              onClick={() => navigate(shiftDayKey(dayKey, -1), selectedBranch.id)}
               variant="outline"
             >
               <ChevronLeft aria-hidden className="size-4" />
               Önceki gün
             </Button>
             <Button
+              aria-pressed={isToday}
               className="min-h-11"
-              onClick={() => setSelectedDateUtc(new Date().toISOString())}
+              onClick={() => navigate(todayKey, selectedBranch.id)}
               variant="secondary"
             >
               Bugün
@@ -248,7 +293,7 @@ export function BusinessCalendarPage({
             <Button
               aria-label="Sonraki gün"
               className="min-h-11"
-              onClick={() => shiftDay(1)}
+              onClick={() => navigate(shiftDayKey(dayKey, 1), selectedBranch.id)}
               variant="outline"
             >
               Sonraki gün
@@ -258,90 +303,96 @@ export function BusinessCalendarPage({
         }
       />
 
-      {loadError ? (
-        <Card className="border-destructive/40">
-          <CardHeader>
-            <CardTitle className="text-base text-foreground">{loadError}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Button
-              className="min-h-11"
-              onClick={() => shiftDay(0)}
-              variant="outline"
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {branches.length > 1 ? (
+          <div className="flex items-center gap-2">
+            <label className="text-sm text-muted-foreground" htmlFor="calendar-branch">
+              Şube
+            </label>
+            <Select
+              onValueChange={(value) => navigate(null, value)}
+              value={selectedBranch.id}
             >
-              Yeniden dene
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {loadingDay && dayAppointments.length === 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, index) => (
-            <Skeleton className="h-28 w-full rounded-xl" key={index} />
-          ))}
-        </div>
-      ) : null}
-
-      {isEmpty ? (
-        <Card>
-          <CardContent className="px-0">
-            <EmptyState
-              description="Başka bir güne geçmek için önceki veya sonraki gün düğmelerini kullan."
-              icon={<CalendarDays aria-hidden className="size-6" />}
-              title="Bu günde kesinleşmiş randevu yok"
-            />
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {dayAppointments.length > 0 ? (
-        <>
-          {/* Masaustu/tablet: personel sutunlari (tek eksen). Cok personelde yatay kaydirir. */}
-          <div className="hidden overflow-x-auto pb-2 md:block">
-            <div className="flex gap-4">
-              {staffColumns.map((column) => (
-                <section
-                  className="flex w-72 shrink-0 flex-col gap-3"
-                  key={column.key}
-                >
-                  <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
-                    <h2 className="truncate text-sm font-semibold text-foreground">
-                      {column.name}
-                    </h2>
-                    <Badge variant="outline">{column.appointments.length}</Badge>
-                  </div>
-                  {column.appointments.map((appointment, index) => (
-                    <AppointmentBlock
-                      appointment={appointment}
-                      branchTimeZoneId={branchTimeZoneId}
-                      key={blockKey(appointment, index)}
-                      onOpen={() =>
-                        setDetailAppointmentId(appointment.appointmentId ?? null)
-                      }
-                    />
-                  ))}
-                </section>
-              ))}
-            </div>
+              <SelectTrigger className="min-h-11 w-64" id="calendar-branch">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {branches.map((branch) => (
+                  <SelectItem key={branch.id} value={branch.id}>
+                    {branch.displayName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
+        ) : (
+          <span />
+        )}
+        {pendingCount ? (
+          <Button asChild className="min-h-11" variant="outline">
+            <Link href={withTenant(routes.business.requests, tenantId)}>
+              Bekleyen talepler ({pendingCount})
+            </Link>
+          </Button>
+        ) : null}
+      </div>
 
-          {/* <768px: tek gun, dikey liste (personel etiketi blok icinde). */}
-          <div className="grid gap-3 md:hidden">
-            {dayAppointments.map((appointment, index) => (
-              <AppointmentBlock
-                appointment={appointment}
-                branchTimeZoneId={branchTimeZoneId}
-                key={blockKey(appointment, index)}
-                onOpen={() =>
-                  setDetailAppointmentId(appointment.appointmentId ?? null)
-                }
-                showStaff
+      <div
+        aria-busy={isNavigating}
+        className={cn("space-y-6 transition-opacity", isNavigating && "opacity-60")}
+      >
+        {dayAppointments.length === 0 ? (
+          <Card>
+            <CardContent className="px-0">
+              <EmptyState
+                description="Başka bir güne geçmek için önceki veya sonraki gün düğmelerini kullan."
+                icon={<CalendarDays aria-hidden className="size-6" />}
+                title="Bu günde kesinleşmiş randevu yok"
               />
-            ))}
-          </div>
-        </>
-      ) : null}
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            {/* Masaustu/tablet: personel sutunlari (tek eksen). Cok personelde yatay kaydirir. */}
+            <div className="hidden overflow-x-auto pb-2 md:block">
+              <div className="flex gap-4">
+                {staffColumns.map((column) => (
+                  <section
+                    className="flex w-72 shrink-0 flex-col gap-3"
+                    key={column.key}
+                  >
+                    <div className="sticky top-0 flex items-center justify-between gap-2 border-t border-border bg-background pt-3">
+                      <h2 className="truncate text-sm font-semibold text-foreground">
+                        {column.name}
+                      </h2>
+                      <Badge variant="outline">{column.appointments.length}</Badge>
+                    </div>
+                    <BlockList
+                      appointments={column.appointments}
+                      nowLabel={nowLabel}
+                      nowUtc={showNowLine ? nowUtc : null}
+                      onOpen={setDetailAppointmentId}
+                      timeZoneId={timeZoneId}
+                    />
+                  </section>
+                ))}
+              </div>
+            </div>
+
+            {/* <768px: tek gun, dikey ajanda listesi (personel etiketi blok icinde). */}
+            <div className="grid gap-3 md:hidden">
+              <BlockList
+                appointments={dayAppointments}
+                nowLabel={nowLabel}
+                nowUtc={showNowLine ? nowUtc : null}
+                onOpen={setDetailAppointmentId}
+                showStaff
+                timeZoneId={timeZoneId}
+              />
+            </div>
+          </>
+        )}
+      </div>
 
       {detailAppointment ? (
         <AppointmentDetail
@@ -371,7 +422,62 @@ export function BusinessCalendarPage({
   );
 }
 
-/** Takvim blogu: dokunma hedefi min 44px, statu rozeti METIN tasir. */
+/** Bloklari sirayla cizer; bugunse "Simdi" cizgisini dogru araya yerlestirir. */
+function BlockList({
+  appointments,
+  nowLabel,
+  nowUtc,
+  onOpen,
+  showStaff = false,
+  timeZoneId
+}: {
+  appointments: ReadonlyArray<BusinessAppointment>;
+  nowLabel: string | null;
+  nowUtc: string | null;
+  onOpen: (appointmentId: string | null) => void;
+  showStaff?: boolean;
+  timeZoneId: string;
+}) {
+  const nowIndex =
+    nowUtc === null
+      ? -1
+      : (() => {
+          const index = appointments.findIndex(
+            (appointment) => (appointment.startUtc ?? "") > nowUtc
+          );
+          return index === -1 ? appointments.length : index;
+        })();
+
+  const items: React.ReactNode[] = appointments.map((appointment, index) => (
+    <AppointmentBlock
+      appointment={appointment}
+      branchTimeZoneId={timeZoneId}
+      key={blockKey(appointment, index)}
+      onOpen={() => onOpen(appointment.appointmentId ?? null)}
+      showStaff={showStaff}
+    />
+  ));
+
+  if (nowIndex >= 0) {
+    items.splice(nowIndex, 0, <NowLine key="now-line" label={nowLabel} />);
+  }
+
+  return <>{items}</>;
+}
+
+function NowLine({ label }: { label: string | null }) {
+  return (
+    <div aria-label={`Şimdi ${label ?? ""}`} className="flex items-center gap-2" role="separator">
+      <span aria-hidden className="size-2 rounded-full bg-[#B4532A]" />
+      <span className="h-0.5 flex-1 bg-[#B4532A]" />
+      <span className="text-xs font-semibold tabular-nums text-[#B4532A]">
+        Şimdi {label}
+      </span>
+    </div>
+  );
+}
+
+/** Takvim blogu: dokunma hedefi min 44px, statu ikon + rozet METNI tasir. */
 function AppointmentBlock({
   appointment,
   branchTimeZoneId,
@@ -384,6 +490,8 @@ function AppointmentBlock({
   showStaff?: boolean;
 }) {
   const status = getAppointmentStatus(appointment);
+  const visual = visualFor(status);
+  const Icon = visual.icon;
   const start = appointment.startUtc
     ? formatBranchTimeLabel(appointment.startUtc, branchTimeZoneId)
     : "--:--";
@@ -393,12 +501,17 @@ function AppointmentBlock({
 
   return (
     <button
-      className={`flex min-h-11 w-full flex-col gap-1.5 rounded-xl border border-l-4 border-border bg-card p-3 text-left shadow-xs transition hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${accentFor(status)}`}
+      className={cn(
+        "flex min-h-14 w-full flex-col gap-1.5 rounded-xl border border-l-4 border-border bg-card p-3 text-left shadow-xs transition hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        visual.accent,
+        visual.extra
+      )}
       onClick={onOpen}
       type="button"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold tabular-nums text-foreground">
+        <span className="flex items-center gap-1.5 text-sm font-semibold tabular-nums text-foreground">
+          <Icon aria-hidden className="size-4 shrink-0" />
           {start} – {end}
         </span>
         <StatusBadge status={status} />
@@ -561,83 +674,7 @@ function groupByStaff(
   });
 }
 
-/** Randevulari SUBE-gun anahtarina gore gruplar (on-yukleme tohumu). */
-function bucketByBranchDay(
-  appointments: ReadonlyArray<BusinessAppointment>,
-  branchTimeZoneId: string
-): Record<string, BusinessAppointment[]> {
-  const buckets: Record<string, BusinessAppointment[]> = {};
-
-  for (const appointment of appointments) {
-    if (!appointment.startUtc) {
-      continue;
-    }
-
-    const key = getBranchDayKey(appointment.startUtc, branchTimeZoneId);
-    (buckets[key] ??= []).push(appointment);
-  }
-
-  return buckets;
-}
-
-/** "YYYY-MM-DD" -- SUBE saat diliminde takvim gunu. */
-function getBranchDayKey(valueUtc: string, branchTimeZoneId: string): string {
-  const parts = getBranchTimeParts(valueUtc, branchTimeZoneId);
-
-  if (!parts) {
-    return valueUtc;
-  }
-
-  return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`;
-}
-
-/** Secili gunun SUBE saatindeki 00:00 ile ertesi gun 00:00 arasi UTC araligi. */
-function branchDayRangeUtc(
-  valueUtc: string,
-  branchTimeZoneId: string
-): { fromUtc: string; toUtc: string } {
-  const parts = getBranchTimeParts(valueUtc, branchTimeZoneId);
-
-  if (!parts) {
-    // Saat dilimi cozulemezse en azindan gecerli bir aralik gonder (500'e dusme).
-    const start = new Date(valueUtc);
-    return {
-      fromUtc: start.toISOString(),
-      toUtc: new Date(start.getTime() + DAY_MS).toISOString()
-    };
-  }
-
-  const from = branchMidnightUtc(parts.year, parts.month, parts.day, branchTimeZoneId);
-  // Ertesi takvim gununu ay/yil sinirindan bagimsiz bul (UTC oglenden +24s).
-  const nextNoon = new Date(Date.UTC(parts.year, parts.month - 1, parts.day, 12) + DAY_MS);
-  const to = branchMidnightUtc(
-    nextNoon.getUTCFullYear(),
-    nextNoon.getUTCMonth() + 1,
-    nextNoon.getUTCDate(),
-    branchTimeZoneId
-  );
-
-  return { fromUtc: from, toUtc: to };
-}
-
-/** Verilen SUBE takvim gununun 00:00'inin UTC ISO karsiligi. */
-function branchMidnightUtc(
-  year: number,
-  month: number,
-  day: number,
-  branchTimeZoneId: string
-): string {
-  const local = `${year}-${pad(month)}-${pad(day)}T00:00`;
-  return (
-    parseBranchDateTimeLocalValue(local, branchTimeZoneId) ??
-    new Date(Date.UTC(year, month - 1, day)).toISOString()
-  );
-}
 
 function blockKey(appointment: BusinessAppointment, index: number): string {
   return appointment.appointmentId ?? `${appointment.branchId ?? "sube"}-${index}`;
-}
-
-function pad(value: number): string {
-  return value.toString().padStart(2, "0");
 }

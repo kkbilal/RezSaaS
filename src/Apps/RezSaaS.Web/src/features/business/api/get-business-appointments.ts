@@ -5,11 +5,23 @@ import type { BusinessTenantContext } from "./get-business-context";
 
 export type BusinessAppointment = ApiSchema<"BusinessAppointmentResponse">;
 
+export type BusinessAppointmentQuery = {
+  branchId?: string;
+  fromUtc?: string;
+  page?: number;
+  pageSize?: number;
+  status?: string;
+  toUtc?: string;
+};
+
 export type BusinessAppointmentScheduleState =
   | {
       appointments: BusinessAppointment[];
       kind: "ready";
+      page: number;
+      pageSize: number;
       tenant: BusinessTenantContext;
+      totalCount: number;
     }
   | {
       appointments: [];
@@ -17,9 +29,16 @@ export type BusinessAppointmentScheduleState =
       reason: string;
     };
 
+/** Backend PageRequest ust siniri. */
+export const maxAppointmentPageSize = 100;
+
+/**
+ * Tek sayfa randevu getirir. Aralik (fromUtc/toUtc) ve status her zaman ACIK gonderilir;
+ * backend'in varsayilan penceresine guvenilmez.
+ */
 export async function getBusinessAppointments(
   tenant: BusinessTenantContext,
-  take: number = 75
+  query: BusinessAppointmentQuery = {}
 ): Promise<BusinessAppointmentScheduleState> {
   if (!tenant.tenantId) {
     return {
@@ -29,6 +48,9 @@ export async function getBusinessAppointments(
     };
   }
 
+  const page = query.page ?? 1;
+  const pageSize = Math.min(query.pageSize ?? 20, maxAppointmentPageSize);
+
   try {
     const cookieHeader = (await cookies()).toString();
     const { data, response } = await createServerApiClient(
@@ -37,9 +59,12 @@ export async function getBusinessAppointments(
     ).GET("/api/business/appointments", {
       params: {
         query: {
-          // Randevular sayfasi client-side sekmelerle filtreleyen bir CALISMA KUMESI; buyuk bir
-          // sayfa cekilir (backend offset-paged, working-set korunur).
-          pageSize: take
+          branchId: query.branchId,
+          fromUtc: query.fromUtc,
+          page,
+          pageSize,
+          status: query.status,
+          toUtc: query.toUtc
         }
       }
     });
@@ -55,7 +80,10 @@ export async function getBusinessAppointments(
     return {
       appointments: data?.appointments ?? [],
       kind: "ready",
-      tenant
+      page: data?.page ?? page,
+      pageSize: data?.pageSize ?? pageSize,
+      tenant,
+      totalCount: data?.totalCount ?? 0
     };
   } catch {
     return {
@@ -64,4 +92,53 @@ export async function getBusinessAppointments(
       reason: "Kesinleşmiş randevular şu anda yüklenemedi."
     };
   }
+}
+
+/** Guvenlik siniri: tek gunluk takvim icin 10 x 100 kayit fazlasiyla yeterli. */
+const maxCalendarPages = 10;
+
+/**
+ * Bir araliktaki TUM randevulari sayfa sayfa toplar (pageSize 100, totalCount'a kadar).
+ * Takvim gibi "hepsi gorunmeli" yuzeyler icindir; yogun gunde kayit kaybolmaz.
+ */
+export async function getAllBusinessAppointments(
+  tenant: BusinessTenantContext,
+  query: Omit<BusinessAppointmentQuery, "page" | "pageSize">
+): Promise<BusinessAppointmentScheduleState> {
+  const first = await getBusinessAppointments(tenant, {
+    ...query,
+    page: 1,
+    pageSize: maxAppointmentPageSize
+  });
+
+  if (first.kind !== "ready") {
+    return first;
+  }
+
+  const appointments = [...first.appointments];
+  let page = 1;
+
+  while (
+    appointments.length < first.totalCount &&
+    page < maxCalendarPages
+  ) {
+    page += 1;
+    const next = await getBusinessAppointments(tenant, {
+      ...query,
+      page,
+      pageSize: maxAppointmentPageSize
+    });
+
+    if (next.kind !== "ready") {
+      return next;
+    }
+
+    if (next.appointments.length === 0) {
+      break;
+    }
+
+    appointments.push(...next.appointments);
+  }
+
+  return { ...first, appointments, page: 1 };
 }

@@ -5,9 +5,14 @@ import type {
 } from "@/features/business/api/get-business-appointments";
 import type { BusinessAppointmentInboxState } from "@/features/business/api/get-appointment-inbox";
 import type {
+  BusinessReadinessState,
+  ReadinessItemKey
+} from "@/features/business/api/get-business-readiness";
+import type {
   BusinessContextState,
   BusinessTenantContext
 } from "@/features/business/api/get-business-context";
+import { CheckCircle2, CircleDashed, HelpCircle } from "lucide-react";
 import { isRequestUrgent } from "@/features/business/lib/request-ttl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,21 +51,22 @@ type BusinessPanelProps = {
   appointmentSchedule: BusinessAppointmentScheduleState;
   context: BusinessContextState;
   inbox: BusinessAppointmentInboxState;
+  nowUtc: string;
+  readiness: BusinessReadinessState;
 };
 
 export function BusinessPanel({
   appointmentSchedule,
   context,
-  inbox
+  inbox,
+  nowUtc,
+  readiness
 }: BusinessPanelProps) {
   const tenant = getPanelTenant(context, inbox);
   const tenantId = tenant?.tenantId ?? null;
-  const nowUtc = new Date().toISOString();
 
-  const requests = inbox.kind === "ready" ? inbox.requests : [];
-  const pendingRequests = requests.filter(
-    (request) => (request.status ?? "Unknown") === "PendingApproval"
-  );
+  const pendingRequests = inbox.kind === "ready" ? inbox.pending.requests : [];
+  const pendingTotal = inbox.kind === "ready" ? inbox.pending.totalCount : 0;
   const urgentRequests = pendingRequests.filter((request) =>
     isRequestUrgent(request.expiresAtUtc, nowUtc)
   );
@@ -101,11 +107,11 @@ export function BusinessPanel({
           href={requestsHref}
           label="Bekleyen talep"
           linkLabel="Talep kutusunu aç"
-          tone={pendingRequests.length > 0 ? "attention" : "default"}
-          value={pendingRequests.length}
+          tone={pendingTotal > 0 ? "attention" : "default"}
+          value={pendingTotal}
         />
         <SummaryTile
-          description="15 dakikadan az süresi kalan talepler; süre dolunca otomatik düşer."
+          description="2 saatten az süresi kalan talepler; süre dolunca otomatik düşer."
           href={urgentRequests.length > 0 ? requestsHref : undefined}
           label="Süresi bitmek üzere"
           linkLabel="Hemen karar ver"
@@ -126,6 +132,8 @@ export function BusinessPanel({
           </CardHeader>
         </Card>
       ) : null}
+
+      <ReadinessCard readiness={readiness} tenantId={tenantId} />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
         <Card>
@@ -219,6 +227,132 @@ function SummaryTile({
   );
 }
 
+const readinessCopy: Record<
+  ReadinessItemKey,
+  { href: string; label: string; missing: string }
+> = {
+  branch: {
+    href: routes.business.branches,
+    label: "Şube ve saat dilimi",
+    missing: "Saat dilimi tanımlı en az bir şube ekle."
+  },
+  workingHours: {
+    href: routes.business.workingHours,
+    label: "Çalışma saatleri",
+    missing: "Şubenin açık olduğu en az bir gün ve saat tanımla."
+  },
+  resource: {
+    href: routes.business.resources,
+    label: "Kaynak",
+    missing: "Şubeye aktif en az bir kaynak (koltuk, oda, cihaz) ekle."
+  },
+  staff: {
+    href: routes.business.staff,
+    label: "Personel",
+    missing: "Şubeye aktif en az bir personel ekle."
+  },
+  service: {
+    href: routes.business.services,
+    label: "Hizmet ve seçenek",
+    missing: "Süresi ve fiyatı olan en az bir seçeneğe sahip aktif bir hizmet ekle."
+  }
+};
+
+/**
+ * "Yayina hazir mi?" -- mevcut liste uclarindan hesaplanan durust kontrol listesi.
+ * Yuzde/skor YOK; her madde ilgili sayfaya gider. Hepsi tamamsa kart sessizce kuculur.
+ */
+function ReadinessCard({
+  readiness,
+  tenantId
+}: {
+  readiness: BusinessReadinessState;
+  tenantId: string | null;
+}) {
+  if (readiness.kind === "unavailable") {
+    return null;
+  }
+
+  const missing = readiness.items.filter((item) => item.done !== true);
+
+  if (missing.length === 0) {
+    return (
+      <p className="flex items-center gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <CheckCircle2 aria-hidden="true" className="size-4 text-emerald-700" />
+        Yayına hazır: müşteriler şube, personel, kaynak ve hizmet seçerek talep
+        gönderebilir.
+      </p>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Yayına hazır mı?</CardTitle>
+        <CardDescription>
+          Müşterilerin senden randevu talep edebilmesi için aşağıdaki adımların
+          tamamlanması gerekir. Eksik adım varsa müşteri uygun saat göremez.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y divide-border">
+          {readiness.items.map((item) => {
+            const copy = readinessCopy[item.key];
+            const Icon =
+              item.done === true
+                ? CheckCircle2
+                : item.done === null
+                  ? HelpCircle
+                  : CircleDashed;
+
+            return (
+              <li
+                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                key={item.key}
+              >
+                <div className="flex items-start gap-3">
+                  <Icon
+                    aria-hidden="true"
+                    className={
+                      item.done === true
+                        ? "mt-0.5 size-5 text-emerald-700"
+                        : "mt-0.5 size-5 text-amber-700"
+                    }
+                  />
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {copy.label}
+                      <span className="sr-only">
+                        {item.done === true
+                          ? " (tamam)"
+                          : item.done === null
+                            ? " (kontrol edilemedi)"
+                            : " (eksik)"}
+                      </span>
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {item.done === true
+                        ? "Tamam."
+                        : item.done === null
+                          ? "Şu anda kontrol edilemedi."
+                          : copy.missing}
+                    </p>
+                  </div>
+                </div>
+                {item.done !== true ? (
+                  <Button asChild className="min-h-11" size="sm" variant="outline">
+                    <Link href={withTenant(copy.href, tenantId)}>Düzenle</Link>
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
 function UpcomingAppointmentRow({
   appointment
 }: {
@@ -232,7 +366,7 @@ function UpcomingAppointmentRow({
         </p>
         <p className="truncate text-sm text-muted-foreground">
           {appointment.staffMemberDisplayName ?? "Personel belirtilmemiş"} ·{" "}
-          {appointment.resourceDisplayName ?? "Koltuk belirtilmemiş"}
+          {appointment.resourceDisplayName ?? "Kaynak belirtilmemiş"}
         </p>
       </div>
       <p className="shrink-0 text-sm font-medium text-foreground sm:text-right">

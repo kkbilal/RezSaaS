@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import {
   CATALOG_CURRENCY,
@@ -103,7 +103,7 @@ export function ServiceVariantForm({
     resolver: zodResolver(variantSchema)
   });
 
-  const selectedResourceTypeId = form.watch("resourceTypeId");
+  const selectedResourceTypeId = useWatch({ control: form.control, name: "resourceTypeId" });
 
   // Kaynak turleri cekilemediyse (ya da tur sonradan silindiyse) varyantin tasidigi id
   // listede olmayabilir. Onu ATMAYIZ: secenek olarak geri ekleyip kaydederken aynen
@@ -213,7 +213,7 @@ export function ServiceVariantForm({
           name="resourceTypeId"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Gerekli ekipman türü</FormLabel>
+              <FormLabel>Gerekli kaynak türü</FormLabel>
               <Select
                 onValueChange={field.onChange}
                 value={field.value}
@@ -233,7 +233,7 @@ export function ServiceVariantForm({
                 </SelectContent>
               </Select>
               <FormDescription>
-                Bu seçenek belirli bir koltuk/ekipman gerektiriyorsa seç.
+                Bu seçenek belirli bir kaynak türü (koltuk, oda, cihaz) gerektiriyorsa seç.
               </FormDescription>
               <FormMessage />
             </FormItem>

@@ -8,8 +8,9 @@ export type RequestTtlStatus = {
   label: string;
 };
 
-const criticalThresholdSeconds = 5 * 60;
-const warningThresholdSeconds = 15 * 60;
+// Triage esikleri: < 30 dk kirmizi + ikon, < 2 sa amber, ustu notr.
+const criticalThresholdSeconds = 30 * 60;
+const warningThresholdSeconds = 2 * 60 * 60;
 
 export function getRequestTtlStatus(
   expiresAtUtc: string | null | undefined,

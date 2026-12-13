@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getBusinessAppointments } from "@/features/business/api/get-business-appointments";
+import { getPendingRequestCount } from "@/features/business/api/get-appointment-inbox";
+import { getAllBusinessAppointments } from "@/features/business/api/get-business-appointments";
+import { getBusinessBranchesServer } from "@/features/business/api/get-business-branches-server";
 import { getBusinessContext } from "@/features/business/api/get-business-context";
 import { BusinessCalendarPage } from "@/features/business/components/business-calendar-page";
 import { PanelShell } from "@/features/business/components/panel-shell";
@@ -8,6 +10,11 @@ import {
   firstSearchParam,
   selectBusinessTenant
 } from "@/features/business/lib/business-tenant-selection";
+import {
+  branchDayRangeUtc,
+  getBranchDayKey,
+  parseDayKey
+} from "@/features/business/lib/branch-day";
 import { buildPanelTenants } from "@/features/business/lib/panel-tenants";
 import { PrivateRouteState } from "@/features/session/components/private-route-state";
 import { requireBusinessSession } from "@/features/session/lib/guards";
@@ -60,10 +67,8 @@ export default async function BusinessCalendarRoute({
     );
   }
 
-  const tenant = selectBusinessTenant(
-    context,
-    firstSearchParam((await searchParams).tenantId)
-  );
+  const query = await searchParams;
+  const tenant = selectBusinessTenant(context, firstSearchParam(query.tenantId));
 
   if (!tenant) {
     return (
@@ -77,9 +82,58 @@ export default async function BusinessCalendarRoute({
     );
   }
 
-  const appointmentSchedule = await getBusinessAppointments(tenant);
+  const branchesState = await getBusinessBranchesServer(tenant);
 
-  if (appointmentSchedule.kind !== "ready") {
+  if (branchesState.kind !== "ready") {
+    return (
+      <PrivateRouteState
+        actionHref={routes.business.panel}
+        actionLabel="Panele dön"
+        description={branchesState.reason}
+        eyebrow="İşletme paneli"
+        title="Takvim yüklenemedi"
+      />
+    );
+  }
+
+  // Gun sinirlari ve saat gosterimi SECILI SUBENIN saat diliminden gelir.
+  const branches = branchesState.branches.flatMap((branch) =>
+    branch.id && branch.timeZoneId
+      ? [
+          {
+            displayName: branch.displayName ?? "Şube",
+            id: branch.id,
+            timeZoneId: branch.timeZoneId
+          }
+        ]
+      : []
+  );
+  const requestedBranchId = firstSearchParam(query.sube);
+  const selectedBranch =
+    branches.find((branch) => branch.id === requestedBranchId) ?? branches[0] ?? null;
+  const nowUtc = new Date().toISOString();
+  const todayKey = selectedBranch
+    ? getBranchDayKey(nowUtc, selectedBranch.timeZoneId)
+    : null;
+  const requestedDay = firstSearchParam(query.gun);
+  const dayKey = parseDayKey(requestedDay) ? requestedDay ?? null : todayKey;
+  const range =
+    selectedBranch && dayKey
+      ? branchDayRangeUtc(dayKey, selectedBranch.timeZoneId)
+      : null;
+
+  const [appointmentSchedule, pendingCount] = await Promise.all([
+    selectedBranch && range
+      ? getAllBusinessAppointments(tenant, {
+          branchId: selectedBranch.id,
+          fromUtc: range.fromUtc,
+          toUtc: range.toUtc
+        })
+      : Promise.resolve(null),
+    getPendingRequestCount(tenant)
+  ]);
+
+  if (appointmentSchedule && appointmentSchedule.kind !== "ready") {
     return (
       <PrivateRouteState
         actionHref={routes.business.panel}
@@ -91,22 +145,22 @@ export default async function BusinessCalendarRoute({
     );
   }
 
-  const branchTimeZoneId =
-    appointmentSchedule.appointments.find(
-      (appointment) => Boolean(appointment.branchTimeZoneId)
-    )?.branchTimeZoneId ?? "Europe/Istanbul";
-
   return (
     <PanelShell
       capabilities={tenant.capabilities ?? []}
       currentTenantId={tenant.tenantId}
+      pendingRequestCount={pendingCount ?? undefined}
       sessionEmail={sessionState.session.account?.email ?? "Oturum"}
       tenants={buildPanelTenants(context.tenants)}
     >
       <BusinessCalendarPage
-        branchTimeZoneId={branchTimeZoneId}
-        initialAppointments={appointmentSchedule.appointments}
-        tenant={appointmentSchedule.tenant}
+        appointments={appointmentSchedule?.appointments ?? []}
+        branches={branches}
+        dayKey={dayKey}
+        pendingCount={pendingCount}
+        selectedBranchId={selectedBranch?.id ?? null}
+        tenantId={tenant.tenantId ?? null}
+        todayKey={todayKey}
       />
     </PanelShell>
   );

@@ -10,7 +10,6 @@ import {
   Settings,
   ShieldAlert,
   Sofa,
-  Tags,
   User,
   Users,
   type LucideIcon
@@ -133,21 +132,14 @@ export const PANEL_NAV: readonly NavGroup[] = [
         permission: BUSINESS_CAPABILITIES.manageSettings
       },
       {
-        // Kullanicinin dili: salon sahibi "kaynak" degil KOLTUK dusunur.
-        // Kaynaklar VE ekipman turleri TEK sayfada iki sekme (docs/29). Eski
+        // Domain terimi "Kaynak" (koltuk, oda, cihaz...). Kaynaklar VE kaynak turleri
+        // TEK sayfada iki sekme (docs/29). Eski
         // /panel/kaynak-turleri ogesi KALDIRILDI; o rota artik buraya redirect eder
         // (nav-manifest'te HIDDEN_ROUTES icinde gizli kayitli).
         icon: Sofa,
         id: "panel-koltuklar",
-        label: "Koltuklar ve ekipman",
+        label: "Kaynaklar",
         path: routes.business.resources,
-        permission: BUSINESS_CAPABILITIES.manageSettings
-      },
-      {
-        icon: Tags,
-        id: "panel-yetenekler",
-        label: "Yetkinlikler",
-        path: routes.business.skills,
         permission: BUSINESS_CAPABILITIES.manageSettings
       },
       {
@@ -252,11 +244,16 @@ export const HIDDEN_ROUTES: readonly NavNode[] = [
   { hidden: true, id: "auth-sifremi-unuttum", label: "Şifremi unuttum", path: routes.auth.forgotPassword, permission: "public" },
   { hidden: true, id: "auth-sifre-sifirla", label: "Şifre sıfırla", path: routes.auth.resetPassword, permission: "public" },
   { hidden: true, id: "auth-gelis", label: "Rol dağıtıcı", path: routes.auth.dispatch, permission: "auth" },
+  { hidden: true, id: "auth-e-posta-dogrula", label: "E-posta doğrulama", path: routes.auth.emailConfirm, permission: "public" },
 
   // Panel -- /panel/kaynak-turleri artik /panel/kaynaklar'in bir sekmesine yonlenen
   // bir redirect. Sayfa dosyasi durdugu icin (routes.resourceTypes) izin tablosunda
   // KAYITLI olmali; menude GORUNMEZ (koltuklar sayfasiyla birlesti).
-  { hidden: true, id: "panel-kaynak-turleri-stub", label: "Ekipman türleri", path: routes.business.resourceTypes, permission: BUSINESS_CAPABILITIES.manageSettings },
+  { hidden: true, id: "panel-kaynak-turleri-stub", label: "Kaynak türleri", path: routes.business.resourceTypes, permission: BUSINESS_CAPABILITIES.manageSettings },
+
+  // Yetkinlik yonetimi MVP disi: /panel/yetenekler panele yonlenen bir redirect.
+  // Sayfa dosyasi durdugu icin izin tablosunda KAYITLI, menude GORUNMEZ.
+  { hidden: true, id: "panel-yetenekler-stub", label: "Yetkinlikler", path: routes.business.skills, permission: BUSINESS_CAPABILITIES.manageSettings },
 
   // Musteri -- /hesabim randevu listesine yonlenen bir redirect.
   { hidden: true, id: "hesabim-kok", label: "Hesabım", path: routes.customer.dashboard, permission: "auth" },

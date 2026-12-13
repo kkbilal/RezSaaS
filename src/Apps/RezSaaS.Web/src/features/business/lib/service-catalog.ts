@@ -254,17 +254,12 @@ export function mapDefined<TIn, TOut>(
    --------------------------------------------------------------------------- */
 
 /**
- * DIKKAT -- ucun adi "archive" ama davranisi KALICI SILME.
- *
- * ServiceManagementService.ArchiveAsync, domaindeki Service.Archive() metodunu
- * CAGIRMAZ; dogrudan `dbContext.Services.Remove(service)` yapar. Ayrica varyanti olan
- * hizmeti reddeder (409 SERVICE_HAS_VARIANTS).
- *
- * Sonuc: hizmet "arsivlenmis" olarak listede kalmaz, TAMAMEN kaybolur ve geri alinamaz.
- * UI bunu gizlemez: onay metni gercegi soyler, varyant varsa islem hic baslatilmaz.
+ * Arsivleme YUMUSAKTIR: backend Service.Archive() ile hizmeti Archived durumuna alir,
+ * secenekleri (fiyat/sure) silinmez. Hizmet musterilere gosterilmez; alinmis randevular
+ * etkilenmez. Secenek sayisi arsivlemeyi engellemez.
  */
 export function canArchiveService(variantCount: number): boolean {
-  return variantCount === 0;
+  return variantCount >= 0;
 }
 
 /* ---------------------------------------------------------------------------

@@ -498,9 +498,14 @@ export function BusinessServicesPage({
       return;
     }
 
-    // Uc "archive" deniyor ama backend satiri KALDIRIYOR -> listeden de dusuyoruz.
+    // Yumusak arsiv: satir listede kalir, durumu "Arşivlendi" olur.
+    const archived = result.data;
     setServices((current) =>
-      current.filter((service) => service.id !== archiveTarget.id)
+      archived
+        ? current.map((service) =>
+            service.id === archiveTarget.id ? { ...service, ...archived } : service
+          )
+        : current.filter((service) => service.id !== archiveTarget.id)
     );
     toast.success("Hizmet arşivlendi.");
     setArchiveTarget(null);
@@ -886,12 +891,8 @@ function ServiceActions({
 }
 
 /**
- * ARSIVLEME ONAYI.
- *
- * Uc "archive" adini tasir ama backend hizmeti KALICI OLARAK SILER ve varyanti olani
- * 409 ile reddeder. Onay metni bu gercegi soyler; on kosul saglanmiyorsa YIKICI BUTON
- * HIC GOSTERILMEZ (pasif buton + tooltip degil -- dokunmatikte tooltip okunmaz,
- * bilgi gorunur metinde durur).
+ * ARSIVLEME ONAYI. Arsiv yumusaktir: hizmet musterilere gosterilmez, secenekleri ve
+ * alinmis randevulari korunur.
  */
 function ArchiveServiceDialog({
   onCancel,
@@ -926,8 +927,9 @@ function ArchiveServiceDialog({
               </>
             ) : allowed ? (
               <>
-                Bu hizmet kalıcı olarak kaldırılır ve <strong>geri alınamaz</strong>.
-                Alınmış randevular etkilenmez.
+                Arşivlenen hizmet artık <strong>müşterilere gösterilmez</strong> ve
+                yeni talep alamaz. Seçenekleri ({variantCount}) silinmez; alınmış
+                randevular etkilenmez.
               </>
             ) : (
               <>
@@ -979,7 +981,7 @@ function VariantPanel({
 }) {
   function resourceTypeLabel(variant: CatalogVariant) {
     if (!variant.requiredResourceTypeId) {
-      return "Ekipman gerekmiyor";
+      return "Belirli bir kaynak türü gerekmiyor";
     }
 
     const match = resourceTypes.find(

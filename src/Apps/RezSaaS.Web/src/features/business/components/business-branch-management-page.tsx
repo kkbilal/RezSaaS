@@ -13,6 +13,9 @@ import {
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
+import { Combobox } from "@/components/ui/combobox";
+import { TR_PROVINCES } from "@/shared/data/tr-provinces";
+import { foldTr } from "@/shared/lib/tr-text";
 import {
   archiveBranch,
   BRANCH_TIME_ZONE_OPTIONS,
@@ -129,7 +132,7 @@ export function BusinessBranchManagementPage({
       slug: draft.slug.trim(),
       displayName: draft.displayName.trim(),
       timeZoneId: draft.timeZoneId,
-      city: draft.city.trim() || undefined,
+      city: canonicalProvince(draft.city) || undefined,
       district: draft.district.trim() || undefined,
       addressLine: draft.addressLine.trim() || undefined
     });
@@ -152,7 +155,7 @@ export function BusinessBranchManagementPage({
     setSubmitting(true);
     const result = await updateBranch(tenantId, branchId, {
       displayName: draft.displayName.trim(),
-      city: draft.city.trim() || undefined,
+      city: canonicalProvince(draft.city) || undefined,
       district: draft.district.trim() || undefined,
       addressLine: draft.addressLine.trim() || undefined
     });
@@ -462,7 +465,8 @@ function BranchCreateForm({
   const nameTrimmed = draft.displayName.trim();
   const slugInvalid = slugTrimmed.length < SLUG_MIN || slugTrimmed.length > SLUG_MAX;
   const nameInvalid = nameTrimmed.length < NAME_MIN || nameTrimmed.length > NAME_MAX;
-  const invalid = slugInvalid || nameInvalid || !draft.timeZoneId;
+  const invalid =
+    slugInvalid || nameInvalid || !draft.timeZoneId || !isKnownProvinceOrEmpty(draft.city);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -576,7 +580,10 @@ function BranchEditForm({
   });
 
   const nameTrimmed = draft.displayName.trim();
-  const invalid = nameTrimmed.length < NAME_MIN || nameTrimmed.length > NAME_MAX;
+  const invalid =
+    nameTrimmed.length < NAME_MIN ||
+    nameTrimmed.length > NAME_MAX ||
+    !isKnownProvinceOrEmpty(draft.city);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -770,6 +777,31 @@ function ArchiveBranchDialog({
    PAYLASILAN FORM PARCALARI
    --------------------------------------------------------------------------- */
 
+// shadcn Input ile ayni gorunum (Combobox ic input'una uygulanir).
+const COMBOBOX_INPUT_CLASS =
+  "h-11 min-h-11 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30";
+
+const PROVINCE_OPTIONS = TR_PROVINCES.map((province) => ({
+  label: province,
+  value: province
+}));
+
+/** Yazilan il adini (buyuk/kucuk harf, Turkce karakter farki gozetmeden) listedeki ada esler. */
+function canonicalProvince(value: string): string {
+  const folded = foldTr(value);
+
+  if (!folded) {
+    return "";
+  }
+
+  return TR_PROVINCES.find((province) => foldTr(province) === folded) ?? value.trim();
+}
+
+function isKnownProvinceOrEmpty(value: string): boolean {
+  const folded = foldTr(value);
+  return !folded || TR_PROVINCES.some((province) => foldTr(province) === folded);
+}
+
 function LocationFields({
   draft,
   onChange
@@ -781,14 +813,25 @@ function LocationFields({
     <>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field htmlFor="sube-il" label="İl">
-          <Input
-            className="min-h-11"
+          {/* Il, musterinin kesif filtresindeki 81 il listesinden secilir; boylece
+              kaydedilen deger filtreyle birebir eslesir. */}
+          <Combobox
+            ariaLabel="İl"
+            className={COMBOBOX_INPUT_CLASS}
+            defaultValue={draft.city}
+            emptyText="İl bulunamadı"
             id="sube-il"
-            maxLength={CITY_MAX}
-            onChange={(event) => onChange({ city: event.target.value })}
-            placeholder="İstanbul"
-            value={draft.city}
+            mode="static"
+            name="city"
+            onQueryChange={(value) => onChange({ city: value })}
+            options={PROVINCE_OPTIONS}
+            placeholder="İl seç veya yaz"
           />
+          {isKnownProvinceOrEmpty(draft.city) ? null : (
+            <p className="text-sm text-destructive" role="alert">
+              Listeden bir il seç (ör. İstanbul).
+            </p>
+          )}
         </Field>
         <Field htmlFor="sube-ilce" label="İlçe">
           <Input

@@ -137,13 +137,13 @@ test("hizmetler ekrani ham API cagrisi YAPMAZ (tum mutasyonlar client modulunden
 });
 
 /* ===========================================================================
-   3) ARSIVLEME ON KOSULU (uc "archive" diyor, gercekte KALICI SILME)
+   3) ARSIVLEME (yumusak arsiv; secenekler korunur)
    =========================================================================== */
 
-test("varyanti olan hizmet arsivlenemez (backend 409 SERVICE_HAS_VARIANTS)", () => {
+test("secenekleri olan hizmet de arsivlenebilir (yumusak arsiv)", () => {
   assert.equal(canArchiveService(0), true);
-  assert.equal(canArchiveService(1), false);
-  assert.equal(canArchiveService(7), false);
+  assert.equal(canArchiveService(1), true);
+  assert.equal(canArchiveService(7), true);
 });
 
 /* ===========================================================================

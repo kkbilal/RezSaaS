@@ -16,6 +16,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useRef,
   useState,
   type FormEvent
 } from "react";
@@ -140,14 +141,15 @@ export function BusinessStaffPage({ branches, tenantId }: BusinessStaffPageProps
   const isMobile = useIsMobile();
 
   // Tek sube varsa OTOMATIK sec (Tuzak 1). Birden fazlaysa kullanici secer.
-  const [selectedBranchId, setSelectedBranchId] = useState<string>(
-    branches.length === 1 ? (branches[0]?.id ?? "") : ""
-  );
+  const initialBranchId = branches.length === 1 ? (branches[0]?.id ?? "") : "";
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(initialBranchId);
 
   const [staff, setStaff] = useState<BusinessStaff[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">(
-    "idle"
+    initialBranchId ? "loading" : "idle"
   );
+  // Hizli sube degisiminde gec gelen eski yanit yeni subenin listesini ezmesin.
+  const latestBranchRef = useRef(initialBranchId);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
 
@@ -177,9 +179,12 @@ export function BusinessStaffPage({ branches, tenantId }: BusinessStaffPageProps
   );
 
   const loadStaff = useCallback(
-    async (branchId: string) => {
-      setStatus("loading");
-      const result = await listStaff(tenantId, branchId);
+    (branchId: string) =>
+      listStaff(tenantId, branchId).then((result) => {
+
+      if (latestBranchRef.current !== branchId) {
+        return;
+      }
 
       if (result.kind !== "success") {
         setStatus("error");
@@ -190,19 +195,26 @@ export function BusinessStaffPage({ branches, tenantId }: BusinessStaffPageProps
       setStaff(result.data ?? []);
       setExpanded(new Set());
       setStatus("ready");
-    },
+      }),
     [tenantId]
   );
 
   useEffect(() => {
-    if (!selectedBranchId) {
-      setStatus("idle");
-      setStaff([]);
-      return;
+    if (initialBranchId) {
+      void loadStaff(initialBranchId);
     }
+  }, [initialBranchId, loadStaff]);
 
-    void loadStaff(selectedBranchId);
-  }, [selectedBranchId, loadStaff]);
+  function changeBranch(branchId: string) {
+    latestBranchRef.current = branchId;
+    setSelectedBranchId(branchId);
+    setStaff([]);
+    setStatus(branchId ? "loading" : "idle");
+
+    if (branchId) {
+      void loadStaff(branchId);
+    }
+  }
 
   function toggle(staffId: string) {
     setExpanded((current) => {
@@ -344,7 +356,7 @@ export function BusinessStaffPage({ branches, tenantId }: BusinessStaffPageProps
       {branches.length > 1 ? (
         <div className="flex flex-col gap-2 sm:max-w-sm">
           <Label htmlFor="sube-secici">Şube</Label>
-          <Select onValueChange={setSelectedBranchId} value={selectedBranchId}>
+          <Select onValueChange={changeBranch} value={selectedBranchId}>
             <SelectTrigger className="min-h-11" id="sube-secici">
               <SelectValue placeholder="Ekibini görmek için bir şube seç" />
             </SelectTrigger>
@@ -876,18 +888,20 @@ function StaffLeavePanel({
   const [endLocal, setEndLocal] = useState("");
   const [reason, setReason] = useState("");
 
-  const load = useCallback(async () => {
-    setStatus("loading");
-    const result = await listUnavailable(tenantId, staffMemberId);
+  // Ilk durum "loading"; state yalnizca yanit geldiginde (callback'te) guncellenir.
+  const load = useCallback(
+    () =>
+      listUnavailable(tenantId, staffMemberId).then((result) => {
+        if (result.kind !== "success") {
+          setStatus("error");
+          return;
+        }
 
-    if (result.kind !== "success") {
-      setStatus("error");
-      return;
-    }
-
-    setItems(result.data ?? []);
-    setStatus("ready");
-  }, [tenantId, staffMemberId]);
+        setItems(result.data ?? []);
+        setStatus("ready");
+      }),
+    [tenantId, staffMemberId]
+  );
 
   // Panel yalnizca satir ACILINCA mount olur -> burada tembel yukleme dogru yer.
   useEffect(() => {
@@ -944,6 +958,7 @@ function StaffLeavePanel({
         )
       );
     } else {
+      setStatus("loading");
       void load();
     }
 

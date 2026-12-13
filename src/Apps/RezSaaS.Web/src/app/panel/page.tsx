@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getBusinessAppointments } from "@/features/business/api/get-business-appointments";
 import { getBusinessAppointmentInbox } from "@/features/business/api/get-appointment-inbox";
 import { getBusinessContext } from "@/features/business/api/get-business-context";
+import { getBusinessReadiness } from "@/features/business/api/get-business-readiness";
 import { BusinessPanel } from "@/features/business/components/business-panel";
 import { PanelShell } from "@/features/business/components/panel-shell";
 import {
@@ -71,14 +72,20 @@ export default async function PanelPage({ searchParams }: PanelPageProps) {
     );
   }
 
-  const [inbox, appointmentSchedule] = await Promise.all([
+  // Ozet penceresi: dunden (sube gunu farklarini kapsamak icin) 7 gun ilerisine kadar.
+  const nowMs = new Date().getTime();
+  const [inbox, appointmentSchedule, readiness] = await Promise.all([
     getBusinessAppointmentInbox(tenant),
-    getBusinessAppointments(tenant)
+    getBusinessAppointments(tenant, {
+      fromUtc: new Date(nowMs - 24 * 60 * 60 * 1000).toISOString(),
+      pageSize: 100,
+      status: "Confirmed",
+      toUtc: new Date(nowMs + 7 * 24 * 60 * 60 * 1000).toISOString()
+    }),
+    getBusinessReadiness(tenant)
   ]);
 
-  const pendingCount = inbox.kind === "ready"
-    ? inbox.requests.filter((r) => (r.status ?? "Unknown") === "PendingApproval").length
-    : 0;
+  const pendingCount = inbox.kind === "ready" ? inbox.pending.totalCount : 0;
 
   return (
     <PanelShell
@@ -92,6 +99,8 @@ export default async function PanelPage({ searchParams }: PanelPageProps) {
         appointmentSchedule={appointmentSchedule}
         context={context}
         inbox={inbox}
+        nowUtc={new Date(nowMs).toISOString()}
+        readiness={readiness}
       />
     </PanelShell>
   );

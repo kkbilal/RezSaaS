@@ -2,7 +2,7 @@
 
 import { Clock, Copy, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   WEEK_DAYS,
@@ -102,23 +102,27 @@ export function BusinessWorkingHoursPage({
   const router = useRouter();
 
   // Tek sube OTOMATIK secilir (Tuzak 1). Coksa kullanici secer.
-  const [selectedBranchId, setSelectedBranchId] = useState<string>(
-    branches.length === 1 ? (branches[0]?.id ?? "") : ""
-  );
+  const initialBranchId = branches.length === 1 ? (branches[0]?.id ?? "") : "";
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(initialBranchId);
+  // Hizli sube degisiminde gec gelen eski yanit yeni subenin taslagini ezmesin.
+  const latestBranchRef = useRef(initialBranchId);
 
   const [baseline, setBaseline] = useState<WeekState>(emptyWeek);
   const [draft, setDraft] = useState<WeekState>(emptyWeek);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">(
-    "idle"
+    initialBranchId ? "loading" : "idle"
   );
   const [saving, setSaving] = useState(false);
 
   const selectedBranch = branches.find((branch) => branch.id === selectedBranchId);
 
   const load = useCallback(
-    async (branchId: string) => {
-      setStatus("loading");
-      const result = await listWorkingHours(tenantId, branchId);
+    (branchId: string) =>
+      listWorkingHours(tenantId, branchId).then((result) => {
+
+      if (latestBranchRef.current !== branchId) {
+        return;
+      }
 
       if (result.kind !== "success") {
         setStatus("error");
@@ -143,17 +147,25 @@ export function BusinessWorkingHoursPage({
       setBaseline(week);
       setDraft(week);
       setStatus("ready");
-    },
+      }),
     [tenantId]
   );
 
   useEffect(() => {
-    if (!selectedBranchId) {
-      setStatus("idle");
-      return;
+    if (initialBranchId) {
+      void load(initialBranchId);
     }
-    void load(selectedBranchId);
-  }, [selectedBranchId, load]);
+  }, [initialBranchId, load]);
+
+  function changeBranch(branchId: string) {
+    latestBranchRef.current = branchId;
+    setSelectedBranchId(branchId);
+    setStatus(branchId ? "loading" : "idle");
+
+    if (branchId) {
+      void load(branchId);
+    }
+  }
 
   function patchDay(key: DayKey, patch: Partial<DayState>) {
     setDraft((current) => ({ ...current, [key]: { ...current[key], ...patch } }));
@@ -233,6 +245,7 @@ export function BusinessWorkingHoursPage({
     if (firstFailure && firstFailure.kind !== "success") {
       toast.error(firstFailure.message);
       if (firstFailure.kind === "rejected") {
+        setStatus("loading");
         void load(selectedBranchId);
       }
     }
@@ -263,7 +276,7 @@ export function BusinessWorkingHoursPage({
       {branches.length > 1 ? (
         <div className="flex flex-col gap-1.5 sm:max-w-sm">
           <Label htmlFor="sube-secici">Şube</Label>
-          <Select onValueChange={setSelectedBranchId} value={selectedBranchId}>
+          <Select onValueChange={changeBranch} value={selectedBranchId}>
             <SelectTrigger className="min-h-11" id="sube-secici">
               <SelectValue placeholder="Saatlerini görmek için bir şube seç" />
             </SelectTrigger>

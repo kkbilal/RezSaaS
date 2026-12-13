@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getBusinessAppointmentInbox } from "@/features/business/api/get-appointment-inbox";
+import {
+  getBusinessAppointmentInbox,
+  parseInboxView,
+  parsePageNumber
+} from "@/features/business/api/get-appointment-inbox";
 import { getBusinessContext } from "@/features/business/api/get-business-context";
 import { BusinessRequestInboxPage } from "@/features/business/components/business-request-inbox-page";
 import { PanelShell } from "@/features/business/components/panel-shell";
@@ -56,10 +60,8 @@ export default async function BusinessRequestsRoute({ searchParams }: Props) {
     );
   }
 
-  const tenant = selectBusinessTenant(
-    context,
-    firstSearchParam((await searchParams).tenantId)
-  );
+  const query = await searchParams;
+  const tenant = selectBusinessTenant(context, firstSearchParam(query.tenantId));
 
   if (!tenant) {
     return (
@@ -73,16 +75,13 @@ export default async function BusinessRequestsRoute({ searchParams }: Props) {
     );
   }
 
-  const inbox = await getBusinessAppointmentInbox(tenant);
+  const inbox = await getBusinessAppointmentInbox(tenant, {
+    page: parsePageNumber(firstSearchParam(query.sayfa)),
+    view: parseInboxView(firstSearchParam(query.durum))
+  });
 
-  // Rozet sunucudaki taze veriden gelir; istemcideki iyimser durum degisiklikleri
-  // router.refresh() ile bu sayiyi da tazeler.
-  const pendingCount =
-    inbox.kind === "ready"
-      ? inbox.requests.filter(
-          (request) => (request.status ?? "Unknown") === "PendingApproval"
-        ).length
-      : 0;
+  // Rozet, sunucudaki PendingApproval totalCount'undan gelir (istemci filtresinden degil).
+  const pendingCount = inbox.kind === "ready" ? inbox.pending.totalCount : 0;
 
   return (
     <PanelShell
