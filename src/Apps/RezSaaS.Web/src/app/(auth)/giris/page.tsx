@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AuthShell } from "@/features/auth/components/auth-shell";
 import { LoginForm } from "@/features/auth/components/login-form";
+import { getSessionState } from "@/features/session/api/get-session-bootstrap";
 import { normalizeReturnTo, routes } from "@/shared/config/routes";
 
 type LoginPageProps = {
@@ -17,14 +19,22 @@ export const metadata: Metadata = {
   title: "Giriş"
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
-  // Only pass returnTo to the login form when it was explicitly provided by
-  // the caller (e.g. redirect after trying to access a protected page).
-  // When absent, the form will determine the destination from the session.
+  // returnTo yalnız açıkça verildiyse ve aynı origin içinde kalıyorsa kullanılır; aksi halde
+  // giriş sonrası /gelis rolü belirler.
   const returnTo = params.returnTo
-    ? normalizeReturnTo(params.returnTo, undefined)
+    ? normalizeReturnTo(params.returnTo, routes.auth.dispatch)
     : undefined;
+
+  // Yönlendirme döngüsü koruması: yalnız cookie varlığına değil, backend'in DOĞRULADIĞI oturuma
+  // bakılır. Geçersiz/erişilemeyen oturumda giriş formu gösterilir (bkz. middleware.ts).
+  const state = await getSessionState();
+  if (state.kind === "authenticated") {
+    redirect(returnTo ?? routes.auth.dispatch);
+  }
 
   return (
     <AuthShell

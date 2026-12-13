@@ -1,7 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { FormNotice } from "@/features/auth/components/form-notice";
+import { PasswordRules } from "@/features/auth/components/password-rules";
+import {
+  getIdentityErrorMessages,
+  getUnmetPasswordRules,
+  readProblem
+} from "@/features/auth/lib/auth-errors";
 import { apiClient } from "@/shared/api/client";
+import { routes } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
 import { FormField, TextInput } from "@/shared/ui/form-field";
 
@@ -17,40 +26,74 @@ export function ResetPasswordForm({
   const [email, setEmail] = useState(defaultEmail);
   const [resetCode, setResetCode] = useState(defaultCode);
   const [newPassword, setNewPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [codeInvalid, setCodeInvalid] = useState(false);
+  const [done, setDone] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const codeFromLink = Boolean(defaultCode);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-    setMessage(null);
+    setErrors([]);
+    setCodeInvalid(false);
+
+    const unmet = getUnmetPasswordRules(newPassword);
+    if (unmet.length > 0) {
+      setErrors([
+        `Yeni parolan şu kuralları karşılamıyor: ${unmet
+          .map((rule) => rule.label.toLocaleLowerCase("tr-TR"))
+          .join(", ")}.`
+      ]);
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      const { response } = await apiClient.POST("/api/auth/resetPassword", {
+      const { error, response } = await apiClient.POST("/api/auth/resetPassword", {
         body: {
-          email,
+          email: email.trim(),
           newPassword,
-          resetCode
+          resetCode: resetCode.trim()
         }
       });
 
       if (!response.ok) {
-        setError("Şifre sıfırlanamadı. Kodun süresini ve parola gereksinimlerini kontrol et.");
+        setCodeInvalid(Boolean(readProblem(error).errors?.InvalidToken));
+        setErrors(
+          getIdentityErrorMessages(
+            response.status,
+            error,
+            "Parola güncellenemedi. Bilgilerini kontrol edip tekrar dene."
+          )
+        );
         return;
       }
 
-      setMessage("Parola güncellendi. Şimdi giriş yapabilirsin.");
+      setDone(true);
     } catch {
-      setError("Parola şu anda güncellenemedi. Lütfen kısa süre sonra tekrar dene.");
+      setErrors(["Parola şu anda güncellenemedi. Bağlantını kontrol edip biraz sonra tekrar dene."]);
     } finally {
       setIsSubmitting(false);
     }
   }
 
+  if (done) {
+    return (
+      <div className="space-y-5">
+        <FormNotice title="Parolan güncellendi" tone="success">
+          Yeni parolanla giriş yapabilirsin. Güvenliğin için diğer cihazlardaki oturumların
+          kapanmış olabilir.
+        </FormNotice>
+        <Button asChild className="w-full" size="lg">
+          <Link href={routes.auth.login}>Giriş yap</Link>
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <form className="space-y-6" onSubmit={handleSubmit}>
+    <form className="space-y-6" noValidate onSubmit={handleSubmit}>
       <div className="space-y-5">
         <FormField label="E-posta">
           <TextInput
@@ -63,54 +106,61 @@ export function ResetPasswordForm({
           />
         </FormField>
 
-        <FormField
-          hint="Sana e-posta ile iletilen tek kullanımlık kod."
-          label="Sıfırlama kodu"
-        >
-          <TextInput
-            autoComplete="one-time-code"
-            onChange={(event) => setResetCode(event.target.value)}
-            required
-            type="text"
-            value={resetCode}
-          />
-        </FormField>
+        {codeFromLink ? null : (
+          <FormField
+            hint="Şifre sıfırlama e-postasındaki kodu buraya yapıştır."
+            label="Sıfırlama kodu"
+          >
+            <TextInput
+              autoComplete="one-time-code"
+              onChange={(event) => setResetCode(event.target.value)}
+              required
+              type="text"
+              value={resetCode}
+            />
+          </FormField>
+        )}
 
-        <FormField hint="En az 12 karakter." label="Yeni parola">
-          <TextInput
-            autoComplete="new-password"
-            minLength={12}
-            onChange={(event) => setNewPassword(event.target.value)}
-            required
-            type="password"
-            value={newPassword}
-          />
-        </FormField>
+        <div className="space-y-2">
+          <FormField label="Yeni parola">
+            <TextInput
+              aria-describedby="reset-password-rules"
+              autoComplete="new-password"
+              minLength={12}
+              onChange={(event) => setNewPassword(event.target.value)}
+              required
+              type="password"
+              value={newPassword}
+            />
+          </FormField>
+          <PasswordRules id="reset-password-rules" value={newPassword} />
+        </div>
       </div>
 
-      {/* Renk tek sinyal degil: her callout ikon + metin de tasir (rule 8). */}
-      <div aria-live="polite" className="empty:hidden space-y-3">
-        {error ? (
-          <p
-            className="flex items-start gap-2 rounded-xl border border-[rgba(239,68,68,0.24)] bg-[var(--rs-danger-soft)] px-3.5 py-3 text-sm leading-6 text-[var(--rs-danger)]"
-            role="alert"
-          >
-            <span aria-hidden className="mt-px shrink-0 font-semibold">
-              !
-            </span>
-            <span>{error}</span>
-          </p>
-        ) : null}
-        {message ? (
-          <p
-            className="flex items-start gap-2 rounded-xl border border-[rgba(16,185,129,0.24)] bg-[var(--rs-success-soft)] px-3.5 py-3 text-sm leading-6 text-[var(--rs-success)]"
-            role="status"
-          >
-            <span aria-hidden className="mt-px shrink-0 font-semibold">
-              ✓
-            </span>
-            <span>{message}</span>
-          </p>
+      <div aria-live="polite" className="space-y-3 empty:hidden">
+        {errors.length > 0 ? (
+          <FormNotice title="Parola güncellenemedi" tone="error">
+            {errors.length === 1 ? (
+              errors[0]
+            ) : (
+              <ul className="list-disc space-y-1 pl-4">
+                {errors.map((message) => (
+                  <li key={message}>{message}</li>
+                ))}
+              </ul>
+            )}
+            {codeInvalid ? (
+              <>
+                {" "}
+                <Link
+                  className="font-medium underline underline-offset-4"
+                  href={routes.auth.forgotPassword}
+                >
+                  Yeni sıfırlama bağlantısı iste
+                </Link>
+              </>
+            ) : null}
+          </FormNotice>
         ) : null}
       </div>
 

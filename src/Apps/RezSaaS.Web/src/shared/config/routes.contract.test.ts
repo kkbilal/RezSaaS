@@ -4,7 +4,7 @@ import { dirname, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { routes } from "./routes.ts";
+import { normalizeReturnTo, routes } from "./routes.ts";
 
 // routes.ts TEK DOGRULUK KAYNAGIDIR: buradaki her rotanin src/app altinda bir page.tsx'i olmali.
 //
@@ -85,4 +85,32 @@ test("routes.ts'teki her rotanin bir page.tsx'i vardir (canli 404 yasak)", () =>
       missing.map(({ key, route }) => `  routes.${key} -> ${route}`).join("\n") +
       "\n\nYa sayfayi yaz, ya rotayi routes.ts'ten sil."
   );
+});
+
+test("normalizeReturnTo acik yonlendirmeyi reddeder", () => {
+  const fallback = "/fallback";
+  const hostile = [
+    "/\\evil.com",
+    "/%5Cevil.com",
+    "/%5cevil.com",
+    "//evil.com",
+    "/\\\t/evil.com",
+    "/\t/evil.com",
+    "/\n/evil.com",
+    "https://evil.com",
+    "javascript:alert(1)",
+    "/api/auth/logout",
+    "",
+    undefined
+  ];
+
+  for (const value of hostile) {
+    assert.equal(normalizeReturnTo(value, fallback), fallback, `kabul edilmemeli: ${JSON.stringify(value)}`);
+  }
+});
+
+test("normalizeReturnTo ayni origin yolunu korur", () => {
+  assert.equal(normalizeReturnTo("/panel/talepler?durum=bekleyen#ust", "/x"), "/panel/talepler?durum=bekleyen#ust");
+  assert.equal(normalizeReturnTo(["/hesabim", "/panel"], "/x"), "/hesabim");
+  assert.equal(normalizeReturnTo("/panel/../hesabim", "/x"), "/hesabim");
 });

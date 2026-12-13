@@ -1,45 +1,81 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { FormNotice } from "@/features/auth/components/form-notice";
+import { RATE_LIMIT_COPY } from "@/features/auth/lib/auth-errors";
 import { apiClient } from "@/shared/api/client";
+import { routes } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
 import { FormField, TextInput } from "@/shared/ui/form-field";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setMessage(null);
     setIsSubmitting(true);
+    const trimmedEmail = email.trim();
 
     try {
       const { response } = await apiClient.POST("/api/auth/forgotPassword", {
         body: {
-          email
+          email: trimmedEmail
         }
       });
 
-      if (!response.ok) {
-        setError("Şifre sıfırlama isteği alınamadı. E-posta formatını kontrol et.");
+      if (response.status === 429) {
+        setError(RATE_LIMIT_COPY);
         return;
       }
 
-      setMessage("Eğer hesap uygunsa şifre sıfırlama yönergesi gönderildi.");
+      if (!response.ok) {
+        setError("İstek alınamadı. E-posta adresini kontrol edip tekrar dene.");
+        return;
+      }
+
+      setSentTo(trimmedEmail);
     } catch {
-      setError("Şifre sıfırlama şu anda başlatılamadı. Lütfen kısa süre sonra tekrar dene.");
+      setError("İstek şu anda gönderilemedi. Bağlantını kontrol edip biraz sonra tekrar dene.");
     } finally {
       setIsSubmitting(false);
     }
   }
 
+  if (sentTo) {
+    const resetHref = `${routes.auth.resetPassword}?email=${encodeURIComponent(sentTo)}`;
+
+    return (
+      <div className="space-y-5">
+        <FormNotice title="E-postanı kontrol et" tone="success">
+          <span className="font-medium">{sentTo}</span> adresiyle bir hesap varsa birkaç dakika
+          içinde şifre sıfırlama e-postası gelir. E-postadaki bağlantıya tıkla ya da içindeki
+          kodu sıfırlama ekranına gir. Gelmezse gereksiz klasörünü kontrol et.
+        </FormNotice>
+        <Button asChild className="min-h-11 w-full">
+          <Link href={resetHref}>Kodu aldım, şifremi sıfırla</Link>
+        </Button>
+        <button
+          className="w-full text-center text-sm font-medium text-[var(--rs-ink)] underline underline-offset-4"
+          onClick={() => setSentTo(null)}
+          type="button"
+        >
+          Farklı bir e-posta dene
+        </button>
+      </div>
+    );
+  }
+
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
-      <FormField hint="Bu ekran hesap varlığını açık etmez." label="E-posta">
+      <FormField
+        hint="Güvenliğin için bu adrese kayıtlı bir hesap olup olmadığını göstermeyiz."
+        label="E-posta"
+      >
         <TextInput
           autoComplete="email"
           inputMode="email"
@@ -50,50 +86,12 @@ export function ForgotPasswordForm() {
         />
       </FormField>
 
-      {error ? (
-        <p
-          className="flex items-start gap-2.5 rounded-xl border border-[var(--rs-danger)]/25 bg-[var(--rs-danger)]/5 px-3.5 py-3 text-sm leading-6 text-[var(--rs-danger)]"
-          role="alert"
-        >
-          <svg
-            aria-hidden
-            className="mt-0.5 size-4 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            viewBox="0 0 24 24"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 8v5" strokeLinecap="round" />
-            <path d="M12 16h.01" strokeLinecap="round" />
-          </svg>
-          <span>{error}</span>
-        </p>
-      ) : null}
-
-      {message ? (
-        <p
-          aria-live="polite"
-          className="flex items-start gap-2.5 rounded-xl border border-[var(--rs-success)]/25 bg-[var(--rs-success)]/5 px-3.5 py-3 text-sm leading-6 text-[var(--rs-success)]"
-          role="status"
-        >
-          <svg
-            aria-hidden
-            className="mt-0.5 size-4 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            viewBox="0 0 24 24"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <path d="m8.5 12 2.5 2.5 4.5-5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          <span>{message}</span>
-        </p>
-      ) : null}
+      <div aria-live="polite" className="space-y-3 empty:hidden">
+        {error ? <FormNotice tone="error">{error}</FormNotice> : null}
+      </div>
 
       <Button className="min-h-11 w-full" disabled={isSubmitting} type="submit">
-        {isSubmitting ? "Gönderiliyor..." : "Sıfırlama iste"}
+        {isSubmitting ? "Gönderiliyor..." : "Sıfırlama bağlantısı gönder"}
       </Button>
     </form>
   );

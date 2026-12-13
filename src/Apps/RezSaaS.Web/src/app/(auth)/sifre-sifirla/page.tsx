@@ -17,6 +17,7 @@ function first(value?: string | string[]) {
 }
 
 export const metadata: Metadata = {
+  referrer: "no-referrer",
   robots: {
     index: false
   },
@@ -30,7 +31,7 @@ export default async function ResetPasswordPage({
 
   return (
     <AuthShell
-      description="Sana iletilen kodla yeni parolanı belirle."
+      description="E-postadaki bağlantı ya da kodla yeni parolanı belirle."
       footer={
         <Link
           className="font-medium text-[var(--rs-ink)] underline underline-offset-4"

@@ -4,6 +4,7 @@
 export const routes = {
   auth: {
     dispatch: "/gelis",
+    emailConfirm: "/e-posta-dogrula",
     forgotPassword: "/sifremi-unuttum",
     login: "/giris",
     register: "/kayit",
@@ -55,6 +56,11 @@ export const routes = {
   }
 } as const;
 
+const RETURN_TO_PROBE_ORIGIN = "https://returnto.invalid";
+
+// Açık yönlendirme (open redirect) koruması: yalnızca AYNI origin içinde kalan göreli yol kabul
+// edilir. Ters eğik çizgi ("/\\evil.com" WHATWG parser'da "//evil.com" olur), kontrol/boşluk
+// karakterleri (tarayıcı tab/newline'ı siler), protokol-göreli ve mutlak URL'ler reddedilir.
 export function normalizeReturnTo(
   value: string | string[] | undefined,
   fallback: string = routes.business.panel
@@ -65,11 +71,29 @@ export function normalizeReturnTo(
     return fallback;
   }
 
-  if (candidate.startsWith("/api/")) {
+  // Ham ya da yüzde-kodlu ters eğik çizgi ve kontrol/boşluk karakterleri.
+  if (/[\\\s\p{Cc}]/u.test(candidate) || /%5c/i.test(candidate)) {
     return fallback;
   }
 
-  return candidate;
+  let resolved: URL;
+  try {
+    resolved = new URL(candidate, RETURN_TO_PROBE_ORIGIN);
+  } catch {
+    return fallback;
+  }
+
+  if (resolved.origin !== RETURN_TO_PROBE_ORIGIN || !resolved.pathname.startsWith("/")) {
+    return fallback;
+  }
+
+  const normalized = `${resolved.pathname}${resolved.search}${resolved.hash}`;
+
+  if (normalized.startsWith("//") || normalized.startsWith("/api/")) {
+    return fallback;
+  }
+
+  return normalized;
 }
 
 export function withReturnTo(path: string, returnTo: string) {

@@ -1,72 +1,46 @@
 "use client";
 
-import { CircleAlert, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FormNotice } from "@/features/auth/components/form-notice";
+import { ResendConfirmationForm } from "@/features/auth/components/resend-confirmation-form";
+import { getLoginFailure, type LoginFailure } from "@/features/auth/lib/auth-errors";
 import { apiClient } from "@/shared/api/client";
 import { routes } from "@/shared/config/routes";
 import { Button } from "@/shared/ui/button";
-
-type RoleTarget = "platform" | "business" | "customer" | "default";
-
-function resolveRoleTarget(session: {
-  platformRoles?: string[] | null;
-  tenantMemberships?:
-    | { role?: string | null }[]
-    | null;
-}): RoleTarget {
-  const isPlatformAdmin =
-    session.platformRoles?.some((role) =>
-      ["PlatformAdmin", "PlatformSupport"].includes(role)
-    ) ?? false;
-  if (isPlatformAdmin) return "platform";
-
-  const isBusiness =
-    session.tenantMemberships?.some((m) =>
-      m.role ? ["BusinessOwner", "BranchManager", "Staff"].includes(m.role) : false
-    ) ?? false;
-  if (isBusiness) return "business";
-
-  return "customer";
-}
-
-function routeForRole(target: RoleTarget): string {
-  switch (target) {
-    case "platform":
-      return routes.platform.tenants;
-    case "business":
-      return routes.business.panel;
-    case "customer":
-      return routes.customer.appointments;
-    default:
-      return routes.business.panel;
-  }
-}
 
 export function LoginForm({ returnTo }: { returnTo?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // İki adımlı doğrulama alanları yalnız sunucu "RequiresTwoFactor" dediğinde açılır.
+  const [twoFactorRequired, setTwoFactorRequired] = useState(false);
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState("");
   const [twoFactorRecoveryCode, setTwoFactorRecoveryCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<LoginFailure | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
+    setFailure(null);
     setIsSubmitting(true);
 
+    const recovery = twoFactorRequired && useRecoveryCode ? twoFactorRecoveryCode.trim() : "";
+    const code = twoFactorRequired && !useRecoveryCode ? twoFactorCode.trim() : "";
+    const twoFactorAttempted = Boolean(recovery || code);
+
     try {
-      const { response } = await apiClient.POST("/api/auth/login", {
+      const { error, response } = await apiClient.POST("/api/auth/login", {
         body: {
-          email,
+          email: email.trim(),
           password,
-          twoFactorCode: twoFactorCode || null,
-          twoFactorRecoveryCode: twoFactorRecoveryCode || null
+          twoFactorCode: code || null,
+          twoFactorRecoveryCode: recovery || null
         },
         params: {
           query: {
@@ -77,138 +51,147 @@ export function LoginForm({ returnTo }: { returnTo?: string }) {
       });
 
       if (!response.ok) {
-        setError(getLoginErrorCopy(response.status));
+        const result = getLoginFailure(response.status, error, twoFactorAttempted);
+        if (result.kind === "requiresTwoFactor") {
+          setTwoFactorRequired(true);
+        }
+        setFailure(result);
         return;
       }
 
-      // If an explicit returnTo was provided (e.g. user tried to access a
-      // specific page), honor it. Otherwise determine the destination based
-      // on the authenticated user's roles/memberships.
-      if (returnTo) {
-        router.replace(returnTo);
-        router.refresh();
-        return;
-      }
-
-      // Fetch the session to determine role-based redirect.
-      const { data: session, response: sessionResponse } =
-        await apiClient.GET("/api/session/bootstrap");
-
-      if (!sessionResponse.ok || !session?.account) {
-        // Session lookup failed; fall back to the business panel.
-        router.replace(routes.business.panel);
-        router.refresh();
-        return;
-      }
-
-      router.replace(routeForRole(resolveRoleTarget(session)));
+      // Rol bazlı hedefi /gelis sunucu tarafında belirler (role-target.ts tek kaynak).
+      router.replace(returnTo ?? routes.auth.dispatch);
       router.refresh();
     } catch {
-      setError("Giriş şu anda tamamlanamadı. Lütfen kısa süre sonra tekrar dene.");
+      setFailure({
+        kind: "unknown",
+        message: "Giriş şu anda tamamlanamadı. Bağlantını kontrol edip biraz sonra tekrar dene."
+      });
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <form className="space-y-6" onSubmit={handleSubmit} noValidate>
-      {error ? (
-        <Alert variant="destructive" aria-live="polite">
-          <CircleAlert aria-hidden />
-          <AlertTitle>Giriş yapılamadı</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+    <div className="space-y-6">
+      <form className="space-y-6" noValidate onSubmit={handleSubmit}>
+        <div aria-live="polite" className="space-y-3 empty:hidden">
+          {failure ? (
+            <FormNotice
+              title={failure.kind === "requiresTwoFactor" ? "Doğrulama gerekli" : "Giriş yapılamadı"}
+              tone={failure.kind === "requiresTwoFactor" ? "info" : "error"}
+            >
+              {failure.message}
+              {failure.kind === "lockedOut" || failure.kind === "invalidCredentials" ? (
+                <>
+                  {" "}
+                  <Link
+                    className="font-medium underline underline-offset-4"
+                    href={routes.auth.forgotPassword}
+                  >
+                    Şifremi unuttum
+                  </Link>
+                </>
+              ) : null}
+            </FormNotice>
+          ) : null}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="login-email">E-posta</Label>
+          <Input
+            aria-invalid={failure?.kind === "invalidCredentials" ? true : undefined}
+            autoComplete="email"
+            className="min-h-11"
+            id="login-email"
+            inputMode="email"
+            onChange={(event) => setEmail(event.target.value)}
+            readOnly={twoFactorRequired}
+            required
+            type="email"
+            value={email}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="login-password">Parola</Label>
+          <Input
+            aria-invalid={failure?.kind === "invalidCredentials" ? true : undefined}
+            autoComplete="current-password"
+            className="min-h-11"
+            id="login-password"
+            onChange={(event) => setPassword(event.target.value)}
+            readOnly={twoFactorRequired}
+            required
+            type="password"
+            value={password}
+          />
+        </div>
+
+        {twoFactorRequired ? (
+          <section className="space-y-4 rounded-xl border border-border bg-muted/40 p-4 sm:p-5">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium text-foreground">İki adımlı doğrulama</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  {useRecoveryCode
+                    ? "Doğrulama uygulamana erişemiyorsan kurtarma kodlarından birini gir. Her kod bir kez kullanılır."
+                    : "Doğrulama uygulamandaki 6 haneli kodu gir."}
+                </p>
+              </div>
+            </div>
+
+            {useRecoveryCode ? (
+              <div className="space-y-2">
+                <Label htmlFor="login-recovery-code">Kurtarma kodu</Label>
+                <Input
+                  autoComplete="one-time-code"
+                  autoFocus
+                  className="min-h-11"
+                  id="login-recovery-code"
+                  onChange={(event) => setTwoFactorRecoveryCode(event.target.value)}
+                  value={twoFactorRecoveryCode}
+                />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Label htmlFor="login-mfa-code">Doğrulama kodu</Label>
+                <Input
+                  autoComplete="one-time-code"
+                  autoFocus
+                  className="min-h-11"
+                  id="login-mfa-code"
+                  inputMode="numeric"
+                  onChange={(event) => setTwoFactorCode(event.target.value)}
+                  value={twoFactorCode}
+                />
+              </div>
+            )}
+
+            <button
+              className="text-sm font-medium text-[var(--rs-ink)] underline underline-offset-4"
+              onClick={() => setUseRecoveryCode((value) => !value)}
+              type="button"
+            >
+              {useRecoveryCode ? "Doğrulama kodu kullan" : "Kurtarma kodu kullan"}
+            </button>
+          </section>
+        ) : null}
+
+        <Button className="w-full" disabled={isSubmitting} size="lg" type="submit">
+          {isSubmitting ? "Giriş yapılıyor..." : twoFactorRequired ? "Doğrula ve giriş yap" : "Giriş yap"}
+        </Button>
+      </form>
+
+      {failure?.kind === "notAllowed" ? (
+        <section className="space-y-3 border-t border-[var(--rs-border)] pt-5">
+          <p className="text-sm font-medium text-[var(--rs-ink)]">
+            Doğrulama e-postası gelmedi mi?
+          </p>
+          <ResendConfirmationForm defaultEmail={email.trim()} />
+        </section>
       ) : null}
-
-      <div className="space-y-2">
-        <Label htmlFor="login-email">E-posta</Label>
-        <Input
-          aria-invalid={error ? true : undefined}
-          autoComplete="email"
-          className="min-h-11"
-          id="login-email"
-          inputMode="email"
-          onChange={(event) => setEmail(event.target.value)}
-          required
-          type="email"
-          value={email}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="login-password">Parola</Label>
-        <Input
-          aria-invalid={error ? true : undefined}
-          autoComplete="current-password"
-          className="min-h-11"
-          id="login-password"
-          onChange={(event) => setPassword(event.target.value)}
-          required
-          type="password"
-          value={password}
-        />
-      </div>
-
-      <section className="space-y-4 rounded-xl border border-border bg-muted/40 p-4 sm:p-5">
-        <div className="flex items-start gap-2.5">
-          <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <div className="space-y-0.5">
-            <p className="text-sm font-medium text-foreground">İki adımlı doğrulama</p>
-            <p className="text-xs leading-5 text-muted-foreground">
-              MFA açık hesaplarda gerekli. Kapalıysa bu alanları boş bırakabilirsin.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="login-mfa-code">MFA kodu</Label>
-            <Input
-              aria-describedby="login-mfa-code-hint"
-              autoComplete="one-time-code"
-              className="min-h-11"
-              id="login-mfa-code"
-              inputMode="numeric"
-              onChange={(event) => setTwoFactorCode(event.target.value)}
-              value={twoFactorCode}
-            />
-            <p id="login-mfa-code-hint" className="text-xs leading-5 text-muted-foreground">
-              Authenticator uygulamasındaki kodu gir.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="login-recovery-code">Recovery code</Label>
-            <Input
-              aria-describedby="login-recovery-code-hint"
-              autoComplete="one-time-code"
-              className="min-h-11"
-              id="login-recovery-code"
-              onChange={(event) => setTwoFactorRecoveryCode(event.target.value)}
-              value={twoFactorRecoveryCode}
-            />
-            <p id="login-recovery-code-hint" className="text-xs leading-5 text-muted-foreground">
-              Authenticator yerine kurtarma kodu kullanılabilir.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <Button className="w-full" disabled={isSubmitting} size="lg" type="submit">
-        {isSubmitting ? "Giriş yapılıyor..." : "Giriş yap"}
-      </Button>
-    </form>
+    </div>
   );
-}
-
-function getLoginErrorCopy(status: number) {
-  if (status === 401) {
-    return "Giriş başarısız. E-posta, parola veya MFA/recovery kodunu kontrol et.";
-  }
-
-  if (status === 429) {
-    return "Çok fazla giriş denemesi yapıldı. Lütfen kısa süre sonra tekrar dene.";
-  }
-
-  return "Giriş başarısız. Hesap durumunu ve bilgileri kontrol et.";
 }

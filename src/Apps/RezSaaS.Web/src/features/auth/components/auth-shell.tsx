@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { routes } from "@/shared/config/routes";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";

@@ -7,7 +7,6 @@ const AUTH_COOKIE_NAMES = [
 ];
 
 const PROTECTED_PREFIXES = ["/panel", "/platform", "/hesabim", "/gelis"];
-const AUTH_PREFIXES = ["/giris", "/kayit", "/sifremi-unuttum", "/sifre-sifirla"];
 
 function hasAuthCookie(request: NextRequest): boolean {
   return AUTH_COOKIE_NAMES.some(
@@ -25,23 +24,16 @@ export function middleware(request: NextRequest) {
     (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
   );
 
-  const isAuthRoute = AUTH_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
-  );
-
   // Unauthenticated user trying to access a protected route → redirect to login
   if (isProtectedRoute && !isAuthed) {
     const loginUrl = new URL("/giris", request.url);
-    loginUrl.searchParams.set("returnTo", pathname);
+    loginUrl.searchParams.set("returnTo", `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(loginUrl);
   }
 
-  // Already authenticated user on an auth page (login/register) → redirect
-  // to the dispatch page. The dispatch page will determine the correct
-  // destination based on roles/memberships.
-  if (isAuthRoute && isAuthed) {
-    return NextResponse.redirect(new URL("/gelis", request.url));
-  }
+  // Auth sayfalarında (giriş/kayıt/şifre) cookie VARLIĞINA göre yönlendirme YAPILMAZ:
+  // cookie geçersizse (askıya alınmış hesap, süresi dolmuş bilet, backend erişilemiyor)
+  // /giris <-> /gelis sonsuz döngüsü oluşuyordu. /giris oturumu sunucu tarafında doğrular.
 
   return NextResponse.next();
 }
