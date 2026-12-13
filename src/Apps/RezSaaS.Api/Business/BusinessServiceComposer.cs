@@ -31,14 +31,14 @@ public sealed class BusinessServiceComposer
         return await authorizationService.CanManageBusinessSettingsAsync(tenantId, uid, ct);
     }
 
-    public async Task<BusinessServiceResult> ListAsync(ClaimsPrincipal user, CancellationToken ct = default)
+    public async Task<BusinessServiceResult> ListAsync(ClaimsPrincipal user, int? page, int? pageSize, CancellationToken ct = default)
     {
         if (!TryGetUserAccountId(user, out _))
             return BusinessServiceResult.Failure(BusinessServiceOutcome.Unauthorized, Unauthorized);
         if (!await CanManageAsync(user, ct))
             return BusinessServiceResult.Failure(BusinessServiceOutcome.Forbidden, Forbidden);
 
-        ServiceManagementResult result = await serviceService.ListAsync(ct);
+        ServiceManagementResult result = await serviceService.ListAsync(page, pageSize, ct);
         return ToListResult(result);
     }
 
@@ -99,7 +99,9 @@ public sealed class BusinessServiceComposer
     private static BusinessServiceResult ToListResult(ServiceManagementResult result)
     {
         if (result.Succeeded && result.Services is not null)
-            return BusinessServiceResult.SuccessList(result.Services.Select(ToResponse).ToList());
+            return BusinessServiceResult.SuccessPaged(
+                result.Services.Select(ToResponse).ToList(),
+                result.TotalCount, result.Page, result.PageSize);
         return BusinessServiceResult.Failure(BusinessServiceOutcome.BadRequest, result.ErrorCode ?? "SERVICE_FAILED");
     }
 

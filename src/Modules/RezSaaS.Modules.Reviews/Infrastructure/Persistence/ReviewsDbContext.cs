@@ -48,8 +48,10 @@ public sealed class ReviewsDbContext : DbContext
             review.HasIndex(entity => new { entity.TenantId, entity.AppointmentId })
                 .IsUnique();
 
-            // Lookup indexes.
-            review.HasIndex(entity => new { entity.TenantId, entity.BusinessId, entity.Status });
+            // Lookup indexes. F4: CreatedAtUtc index'e eklendi -> ORDER BY CreatedAtUtc DESC
+            // filesort'u kalkar; ayrica keyset (CreatedAtUtc, Id) sayfalama zeminidir.
+            // (Onceki dar (TenantId, BusinessId, Status) index'i bunun prefix'i -> kaldirildi.)
+            review.HasIndex(entity => new { entity.TenantId, entity.BusinessId, entity.Status, entity.CreatedAtUtc });
             review.HasIndex(entity => new { entity.TenantId, entity.CustomerUserAccountId });
 
             review.HasQueryFilter(entity => entity.TenantId == CurrentTenantId);

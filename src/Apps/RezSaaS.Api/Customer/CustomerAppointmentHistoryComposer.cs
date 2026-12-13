@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.BuildingBlocks.Tenancy;
 using RezSaaS.Modules.Booking.Application;
 using RezSaaS.Modules.Organization.Application;
@@ -14,6 +15,7 @@ public sealed class CustomerAppointmentHistoryComposer
     private readonly BusinessEntityLabelQueryService businessEntityLabelQueryService;
     private readonly ConfirmedAppointmentQueryService confirmedAppointmentQueryService;
     private readonly CustomerAppointmentRequestQueryService customerAppointmentRequestQueryService;
+    private readonly CustomerBookingTenantScopeQueryService customerBookingTenantScopeQueryService;
     private readonly TenantLifecycleQueryService tenantLifecycleQueryService;
     private readonly ITenantContextAccessor tenantContextAccessor;
 
@@ -21,12 +23,14 @@ public sealed class CustomerAppointmentHistoryComposer
         TenantLifecycleQueryService tenantLifecycleQueryService,
         BusinessEntityLabelQueryService businessEntityLabelQueryService,
         CustomerAppointmentRequestQueryService customerAppointmentRequestQueryService,
+        CustomerBookingTenantScopeQueryService customerBookingTenantScopeQueryService,
         ConfirmedAppointmentQueryService confirmedAppointmentQueryService,
         ITenantContextAccessor tenantContextAccessor)
     {
         this.tenantLifecycleQueryService = tenantLifecycleQueryService;
         this.businessEntityLabelQueryService = businessEntityLabelQueryService;
         this.customerAppointmentRequestQueryService = customerAppointmentRequestQueryService;
+        this.customerBookingTenantScopeQueryService = customerBookingTenantScopeQueryService;
         this.confirmedAppointmentQueryService = confirmedAppointmentQueryService;
         this.tenantContextAccessor = tenantContextAccessor;
     }
@@ -34,7 +38,8 @@ public sealed class CustomerAppointmentHistoryComposer
     public async Task<CustomerAppointmentHistoryResult> GetAsync(
         ClaimsPrincipal user,
         string? status,
-        int? take,
+        int? page,
+        int? pageSize,
         CancellationToken cancellationToken = default)
     {
         if (!TryGetUserAccountId(user, out Guid customerUserAccountId))
@@ -58,11 +63,28 @@ public sealed class CustomerAppointmentHistoryComposer
                 InvalidStatus);
         }
 
-        int boundedTake = Math.Clamp(take ?? 50, 1, 100);
+        (int normalizedPage, int normalizedPageSize, int skip) = PageRequest.Normalize(page, pageSize);
+
+        // Bellek-ici capraz-tenant toplama: her tenant'tan istenen SAYFA PENCERESINI (skip+size)
+        // dolduracak kadar sinirli veri cek. Fan-out sinirli kalir; secili sayfa merge sonrasi
+        // dolar. (Cok derin sayfalarda skip buyudukce tenant-basi cekim buyur -- offset MVP'nin
+        // bilinen sartidir; yuksek hacim icin ileride keyset cursor'a gecilebilir.)
+        int perTenantFetch = skip + normalizedPageSize;
         List<CustomerAppointmentHistoryItemResponse> items = [];
-        IReadOnlyCollection<Guid> tenantIds =
-            await tenantLifecycleQueryService.GetTenantIdsAsync(
-                cancellationToken: cancellationToken);
+
+        // F3: TUM aktif tenant'lari dolasmak (O(5N) fan-out) yerine, yalniz musterinin
+        // randevu/talep TASIDIGI tenant'lari al ve aktiflerle KESISTIR. Askidaki tenant'in
+        // verisi (aktif degilse) gizli kalir; kullanilmayan tenant'lar icin sorgu kosulmaz.
+        IReadOnlyCollection<Guid> relevantTenantIds =
+            await customerBookingTenantScopeQueryService.GetTenantIdsForCustomerAsync(
+                customerUserAccountId,
+                cancellationToken);
+        HashSet<Guid> activeTenantIds =
+            (await tenantLifecycleQueryService.GetTenantIdsAsync(cancellationToken: cancellationToken))
+                .ToHashSet();
+        Guid[] tenantIds = relevantTenantIds
+            .Where(activeTenantIds.Contains)
+            .ToArray();
         Guid? previousTenantId = tenantContextAccessor.TenantId;
 
         try
@@ -95,7 +117,7 @@ public sealed class CustomerAppointmentHistoryComposer
                         // uygulaniyordu, randevulara degil -> ?status=X gonderilse bile TUM
                         // randevular donuyordu ve /hesabim sekmeleri yanlis veri gosteriyordu.
                         status,
-                        boundedTake,
+                        perTenantFetch,
                         cancellationToken);
                 HashSet<Guid> appointmentRequestIdsWithAppointment = appointments
                     .Select(entity => entity.AppointmentRequestId)
@@ -106,7 +128,7 @@ public sealed class CustomerAppointmentHistoryComposer
                         customerUserAccountId,
                         branchIds,
                         status,
-                        boundedTake,
+                        perTenantFetch,
                         cancellationToken);
                 IReadOnlyDictionary<Guid, StaffMemberLabelView> staffMembers =
                     await businessEntityLabelQueryService.GetStaffMemberLabelsAsync(
@@ -127,11 +149,19 @@ public sealed class CustomerAppointmentHistoryComposer
             tenantContextAccessor.TenantId = previousTenantId;
         }
 
-        return CustomerAppointmentHistoryResult.Success(
-            items
-                .OrderByDescending(entity => entity.StartUtc)
-                .Take(boundedTake)
-                .ToArray());
+        // Deterministik sira: StartUtc DESC + benzersiz tie-break. Randevu -> AppointmentId,
+        // talep -> AppointmentRequestId (bir taraf her zaman dolu) -> ayni StartUtc'de kararli.
+        CustomerAppointmentHistoryItemResponse[] ordered = items
+            .OrderByDescending(entity => entity.StartUtc)
+            .ThenByDescending(entity =>
+                entity.AppointmentId ?? entity.AppointmentRequestId ?? Guid.Empty)
+            .ToArray();
+
+        return CustomerAppointmentHistoryResult.SuccessPaged(
+            ordered.Skip(skip).Take(normalizedPageSize).ToArray(),
+            ordered.Length,
+            normalizedPage,
+            normalizedPageSize);
     }
 
     private static CustomerAppointmentHistoryItemResponse ToAppointmentResponse(

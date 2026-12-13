@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.Modules.Admin.Application;
 using RezSaaS.Modules.Admin.Domain;
 using RezSaaS.Modules.Identity.Application;
@@ -34,7 +35,8 @@ public sealed class AdminAbuseControlPlaneComposer
         Guid? userAccountId,
         Guid? tenantId,
         string? severity,
-        int? take,
+        int? page,
+        int? pageSize,
         CancellationToken cancellationToken = default)
     {
         if (!AbuseControlPlaneQueryService.IsValidSeverityOrEmpty(severity))
@@ -44,17 +46,21 @@ public sealed class AdminAbuseControlPlaneComposer
                 InvalidSeverity);
         }
 
-        IReadOnlyCollection<AbuseEventView> events =
+        PagedResult<AbuseEventView> events =
             await queryService.GetEventsAsync(
                 new AbuseControlPlaneQuery(
                     userAccountId,
                     tenantId,
                     severity,
-                    take ?? 50),
+                    page ?? 1,
+                    pageSize ?? PageRequest.DefaultPageSize),
                 cancellationToken);
 
-        return AdminAbuseAccessResult.Success(
-            events.Select(ToEventResponse).ToArray());
+        return AdminAbuseAccessResult.SuccessPaged(
+            events.Items.Select(ToEventResponse).ToArray(),
+            events.TotalCount,
+            events.Page,
+            events.PageSize);
     }
 
     public async Task<AdminAbuseAccessResult> GetUserOverviewAsync(

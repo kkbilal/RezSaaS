@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.Modules.Admin.Domain;
 using RezSaaS.Modules.Admin.Infrastructure.Persistence;
 
@@ -43,10 +44,14 @@ public sealed class AbuseReportQueryService
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyCollection<BusinessAbuseReportView>> GetReportsAsync(
+    public async Task<PagedResult<BusinessAbuseReportView>> GetReportsAsync(
         AbuseReportControlPlaneQuery reportQuery,
         CancellationToken cancellationToken = default)
     {
+        (int page, int pageSize, int skip) = PageRequest.Normalize(
+            reportQuery.Page,
+            reportQuery.PageSize);
+
         IQueryable<BusinessAbuseReport> query = dbContext.BusinessAbuseReports.AsNoTracking();
 
         if (reportQuery.UserAccountId is { } userAccountId)
@@ -64,11 +69,18 @@ public sealed class AbuseReportQueryService
             query = query.Where(entity => entity.Status == status);
         }
 
-        return await query
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        // Deterministik sira: CreatedAtUtc + Id tie-break.
+        List<BusinessAbuseReportView> reports = await query
             .OrderByDescending(entity => entity.CreatedAtUtc)
-            .Take(Math.Clamp(reportQuery.Take, 1, 100))
+            .ThenBy(entity => entity.Id)
+            .Skip(skip)
+            .Take(pageSize)
             .Select(ToReportViewExpression())
             .ToListAsync(cancellationToken);
+
+        return new PagedResult<BusinessAbuseReportView>(reports, totalCount, page, pageSize);
     }
 
     public async Task<IReadOnlyCollection<UserStrikeView>> GetUserStrikesAsync(

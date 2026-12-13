@@ -19,7 +19,8 @@ public static class CustomerAppointmentHistoryEndpointExtensions
                 string.Empty,
                 async (
                     string? status,
-                    int? take,
+                    int? page,
+                    int? pageSize,
                     ClaimsPrincipal user,
                     CustomerAppointmentHistoryComposer composer,
                     CancellationToken cancellationToken) =>
@@ -28,12 +29,17 @@ public static class CustomerAppointmentHistoryEndpointExtensions
                         await composer.GetAsync(
                             user,
                             status,
-                            take,
+                            page,
+                            pageSize,
                             cancellationToken);
 
                     if (result.Outcome == CustomerAppointmentHistoryOutcome.Success)
                     {
-                        return Results.Ok(new CustomerAppointmentHistoryResponse(result.Items));
+                        return Results.Ok(new CustomerAppointmentHistoryResponse(
+                            result.Items,
+                            result.TotalCount,
+                            result.Page,
+                            result.PageSize));
                     }
 
                     CustomerAppointmentHistoryErrorResponse error =

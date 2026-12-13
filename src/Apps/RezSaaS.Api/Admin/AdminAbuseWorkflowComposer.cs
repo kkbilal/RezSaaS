@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.Modules.Admin.Application;
 using RezSaaS.Modules.Admin.Domain;
 using RezSaaS.Modules.Identity.Application;
@@ -48,7 +49,8 @@ public sealed class AdminAbuseWorkflowComposer
     public async Task<AdminAbuseWorkflowAccessResult> GetAppealsAsync(
         Guid? userAccountId,
         string? status,
-        int? take,
+        int? page,
+        int? pageSize,
         CancellationToken cancellationToken = default)
     {
         if (!AbuseWorkflowQueryService.IsValidAppealStatusOrEmpty(status))
@@ -58,15 +60,19 @@ public sealed class AdminAbuseWorkflowComposer
                 InvalidAppealStatus);
         }
 
-        IReadOnlyCollection<AbuseAppealView> appeals =
+        PagedResult<AbuseAppealView> appeals =
             await queryService.GetAppealsAsync(
                 userAccountId,
                 status,
-                take ?? 50,
+                page ?? 1,
+                pageSize ?? PageRequest.DefaultPageSize,
                 cancellationToken);
 
-        return AdminAbuseWorkflowAccessResult.Success(
-            appeals.Select(ToAppealResponse).ToArray());
+        return AdminAbuseWorkflowAccessResult.SuccessPaged(
+            appeals.Items.Select(ToAppealResponse).ToArray(),
+            appeals.TotalCount,
+            appeals.Page,
+            appeals.PageSize);
     }
 
     public async Task<AdminAbuseWorkflowAccessResult> GetAppealAsync(
@@ -86,7 +92,8 @@ public sealed class AdminAbuseWorkflowComposer
     public async Task<AdminAbuseWorkflowAccessResult> GetClosureCasesAsync(
         Guid? userAccountId,
         string? status,
-        int? take,
+        int? page,
+        int? pageSize,
         CancellationToken cancellationToken = default)
     {
         if (!AbuseWorkflowQueryService.IsValidClosureStatusOrEmpty(status))
@@ -96,15 +103,19 @@ public sealed class AdminAbuseWorkflowComposer
                 InvalidClosureStatus);
         }
 
-        IReadOnlyCollection<AccountClosureCaseView> closureCases =
+        PagedResult<AccountClosureCaseView> closureCases =
             await queryService.GetClosureCasesAsync(
                 userAccountId,
                 status,
-                take ?? 50,
+                page ?? 1,
+                pageSize ?? PageRequest.DefaultPageSize,
                 cancellationToken);
 
-        return AdminAbuseWorkflowAccessResult.Success(
-            closureCases.Select(ToClosureCaseResponse).ToArray());
+        return AdminAbuseWorkflowAccessResult.SuccessPaged(
+            closureCases.Items.Select(ToClosureCaseResponse).ToArray(),
+            closureCases.TotalCount,
+            closureCases.Page,
+            closureCases.PageSize);
     }
 
     public async Task<AdminAbuseWorkflowAccessResult> GetClosureCaseAsync(

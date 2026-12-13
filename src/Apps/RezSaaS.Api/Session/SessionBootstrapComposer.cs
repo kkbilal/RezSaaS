@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using RezSaaS.Modules.Identity.Configuration;
 using RezSaaS.Modules.Identity.Domain;
 using RezSaaS.Modules.Identity.Infrastructure.Security;
 using RezSaaS.Modules.TenantManagement.Application;
@@ -11,15 +13,18 @@ public sealed class SessionBootstrapComposer
     private readonly UserManager<UserAccount> userManager;
     private readonly UserTenantMembershipQueryService tenantMembershipQueryService;
     private readonly StepUpSessionService stepUpSessionService;
+    private readonly bool mfaEnabled;
 
     public SessionBootstrapComposer(
         UserManager<UserAccount> userManager,
         UserTenantMembershipQueryService tenantMembershipQueryService,
-        StepUpSessionService stepUpSessionService)
+        StepUpSessionService stepUpSessionService,
+        IOptions<IdentitySecurityOptions> identityOptions)
     {
         this.userManager = userManager;
         this.tenantMembershipQueryService = tenantMembershipQueryService;
         this.stepUpSessionService = stepUpSessionService;
+        this.mfaEnabled = identityOptions.Value.MfaEnabled;
     }
 
     public async Task<SessionBootstrapResponse?> CreateAsync(
@@ -89,9 +94,12 @@ public sealed class SessionBootstrapComposer
                 account.Status.ToString()),
             platformRoles.Order(StringComparer.Ordinal).ToList(),
             new SessionStepUpResponse(
-                authenticationMethods.Contains(
-                    StepUpSessionService.MethodMfa,
-                    StringComparer.OrdinalIgnoreCase),
+                // MFA KAPALI iken step-up SART DEGIL -> "satisfied" raporla ki frontend
+                // PlatformStepUpGate bloke etmesin (backend zaten step-up istemiyor).
+                !mfaEnabled
+                    || authenticationMethods.Contains(
+                        StepUpSessionService.MethodMfa,
+                        StringComparer.OrdinalIgnoreCase),
                 authenticationMethods.Order(StringComparer.Ordinal).ToList(),
                 stepUpExpiresAtUtc),
             memberships);

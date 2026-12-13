@@ -77,7 +77,7 @@ namespace RezSaaS.Modules.Reviews.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "CustomerUserAccountId");
 
-                    b.HasIndex("TenantId", "BusinessId", "Status");
+                    b.HasIndex("TenantId", "BusinessId", "Status", "CreatedAtUtc");
 
                     b.ToTable("Reviews", "reviews", t =>
                         {

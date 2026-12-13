@@ -1,3 +1,5 @@
+using RezSaaS.BuildingBlocks.Text;
+
 namespace RezSaaS.Modules.Organization.Domain;
 
 public sealed class Branch
@@ -118,8 +120,11 @@ public sealed class Branch
         City = NormalizeOptionalText(city);
         District = NormalizeOptionalText(district);
         AddressLine = NormalizeOptionalText(addressLine);
-        NormalizedCity = City.ToUpperInvariant();
-        NormalizedDistrict = District.ToUpperInvariant();
+        // TR-fold: casing + diyakritik bagimsiz eslesme anahtari (bkz. TrText). Eskiden
+        // ToUpperInvariant idi ve "istanbul" (kucuk noktali i) girisi "İSTANBUL" kaydiyla
+        // eslesmiyordu. Sorgu tarafi (PublicBusinessDirectoryService) ayni foldu kullanir.
+        NormalizedCity = TrText.Fold(City);
+        NormalizedDistrict = TrText.Fold(District);
     }
 
     public void SetPublicSlotSettings(int? slotIntervalMinutes, int? maxPublicSlots)

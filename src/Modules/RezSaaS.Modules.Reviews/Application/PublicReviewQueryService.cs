@@ -51,7 +51,8 @@ public sealed class PublicReviewQueryService
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        Dictionary<Guid, string> displayNames = await ResolveDisplayNamesAsync(reviews, cancellationToken);
+        IReadOnlyDictionary<Guid, string> displayNames =
+            await ResolveDisplayNamesAsync(reviews, cancellationToken);
 
         List<PublicReviewView> views = reviews
             .Select(entity => new PublicReviewView(
@@ -69,21 +70,12 @@ public sealed class PublicReviewQueryService
             views);
     }
 
-    private async Task<Dictionary<Guid, string>> ResolveDisplayNamesAsync(
+    private async Task<IReadOnlyDictionary<Guid, string>> ResolveDisplayNamesAsync(
         List<Review> reviews,
         CancellationToken cancellationToken)
     {
+        // F2: tek IN sorgusu (bkz. ResolveManyAsync). Eskiden musteri basi sequential await.
         HashSet<Guid> distinctUserIds = reviews.Select(r => r.CustomerUserAccountId).ToHashSet();
-        var result = new Dictionary<Guid, string>(distinctUserIds.Count);
-        foreach (Guid userId in distinctUserIds)
-        {
-            string? name = await customerDisplayNameResolver.ResolveAsync(userId, cancellationToken);
-            if (name is not null)
-            {
-                result[userId] = name;
-            }
-        }
-
-        return result;
+        return await customerDisplayNameResolver.ResolveManyAsync(distinctUserIds.ToArray(), cancellationToken);
     }
 }

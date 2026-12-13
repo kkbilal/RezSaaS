@@ -41,6 +41,7 @@ public sealed class BookingModule : ModuleBase
         services.AddScoped<BusinessAppointmentQueryService>();
         services.AddScoped<BusinessAppointmentOperationService>();
         services.AddScoped<CustomerAppointmentRequestQueryService>();
+        services.AddScoped<CustomerBookingTenantScopeQueryService>();
         services.AddScoped<ConfirmedAppointmentQueryService>();
         services.AddScoped<ApproveAppointmentRequestService>();
         services.AddScoped<DeclineAppointmentRequestService>();

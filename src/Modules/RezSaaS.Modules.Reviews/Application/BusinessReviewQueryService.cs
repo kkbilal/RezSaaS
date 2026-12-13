@@ -50,7 +50,8 @@ public sealed class BusinessReviewQueryService
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        Dictionary<Guid, string> displayNames = await ResolveDisplayNamesAsync(reviews, cancellationToken);
+        IReadOnlyDictionary<Guid, string> displayNames =
+            await ResolveDisplayNamesAsync(reviews, cancellationToken);
 
         List<BusinessReviewListItemView> views = reviews
             .Select(entity => new BusinessReviewListItemView(
@@ -68,22 +69,14 @@ public sealed class BusinessReviewQueryService
         return new BusinessReviewListResult(totalCount, page, pageSize, views);
     }
 
-    private async Task<Dictionary<Guid, string>> ResolveDisplayNamesAsync(
+    private async Task<IReadOnlyDictionary<Guid, string>> ResolveDisplayNamesAsync(
         List<Review> reviews,
         CancellationToken cancellationToken)
     {
+        // F2: sayfadaki tum musteriler TEK IN sorgusuyla cozulur (eskiden musteri basi
+        // ayri await -> pageSize kadar sequential round-trip).
         HashSet<Guid> distinctUserIds = reviews.Select(r => r.CustomerUserAccountId).ToHashSet();
-        var result = new Dictionary<Guid, string>(distinctUserIds.Count);
-        foreach (Guid userId in distinctUserIds)
-        {
-            string? name = await customerDisplayNameResolver.ResolveAsync(userId, cancellationToken);
-            if (name is not null)
-            {
-                result[userId] = name;
-            }
-        }
-
-        return result;
+        return await customerDisplayNameResolver.ResolveManyAsync(distinctUserIds.ToArray(), cancellationToken);
     }
 }
 

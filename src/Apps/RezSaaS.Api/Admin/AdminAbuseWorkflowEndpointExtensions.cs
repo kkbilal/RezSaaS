@@ -108,15 +108,20 @@ public static class AdminAbuseWorkflowEndpointExtensions
     private static async Task<IResult> GetAppealsAsync(
         Guid? userAccountId,
         string? status,
-        int? take,
+        int? page,
+        int? pageSize,
         AdminAbuseWorkflowComposer composer,
         CancellationToken cancellationToken)
     {
         AdminAbuseWorkflowAccessResult result =
-            await composer.GetAppealsAsync(userAccountId, status, take, cancellationToken);
+            await composer.GetAppealsAsync(userAccountId, status, page, pageSize, cancellationToken);
 
         return result.Outcome == AdminAbuseOutcome.Success
-            ? Results.Ok(new AdminAbuseAppealListResponse(result.Appeals))
+            ? Results.Ok(new AdminAbuseAppealListResponse(
+                result.Appeals,
+                result.TotalCount,
+                result.Page,
+                result.PageSize))
             : ToErrorResult(result.Outcome, result.ErrorCode);
     }
 
@@ -136,15 +141,20 @@ public static class AdminAbuseWorkflowEndpointExtensions
     private static async Task<IResult> GetClosureCasesAsync(
         Guid? userAccountId,
         string? status,
-        int? take,
+        int? page,
+        int? pageSize,
         AdminAbuseWorkflowComposer composer,
         CancellationToken cancellationToken)
     {
         AdminAbuseWorkflowAccessResult result =
-            await composer.GetClosureCasesAsync(userAccountId, status, take, cancellationToken);
+            await composer.GetClosureCasesAsync(userAccountId, status, page, pageSize, cancellationToken);
 
         return result.Outcome == AdminAbuseOutcome.Success
-            ? Results.Ok(new AdminAccountClosureCaseListResponse(result.ClosureCases))
+            ? Results.Ok(new AdminAccountClosureCaseListResponse(
+                result.ClosureCases,
+                result.TotalCount,
+                result.Page,
+                result.PageSize))
             : ToErrorResult(result.Outcome, result.ErrorCode);
     }
 

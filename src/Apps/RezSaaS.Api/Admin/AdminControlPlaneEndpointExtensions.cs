@@ -153,7 +153,8 @@ public static class AdminControlPlaneEndpointExtensions
     private static async Task<IResult> GetTenantsAsync(
         string? search,
         string? status,
-        int? take,
+        int? page,
+        int? pageSize,
         AdminTenantProvisioningComposer composer,
         CancellationToken cancellationToken)
     {
@@ -161,11 +162,16 @@ public static class AdminControlPlaneEndpointExtensions
             await composer.GetTenantsAsync(
                 search,
                 status,
-                take,
+                page,
+                pageSize,
                 cancellationToken);
 
         return result.Outcome == AdminTenantProvisioningOutcome.Success
-            ? Results.Ok(new AdminTenantListResponse(result.Tenants))
+            ? Results.Ok(new AdminTenantListResponse(
+                result.Tenants,
+                result.TotalCount,
+                result.Page,
+                result.PageSize))
             : ToErrorResult(result.Outcome, result.ErrorCode);
     }
 

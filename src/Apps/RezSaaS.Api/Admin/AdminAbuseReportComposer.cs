@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.Modules.Admin.Application;
 using RezSaaS.Modules.Admin.Domain;
 
@@ -29,7 +30,8 @@ public sealed class AdminAbuseReportComposer
         Guid? userAccountId,
         Guid? tenantId,
         string? status,
-        int? take,
+        int? page,
+        int? pageSize,
         CancellationToken cancellationToken = default)
     {
         if (!AbuseReportQueryService.IsValidStatusOrEmpty(status))
@@ -39,17 +41,21 @@ public sealed class AdminAbuseReportComposer
                 InvalidStatus);
         }
 
-        IReadOnlyCollection<BusinessAbuseReportView> reports =
+        PagedResult<BusinessAbuseReportView> reports =
             await queryService.GetReportsAsync(
                 new AbuseReportControlPlaneQuery(
                     userAccountId,
                     tenantId,
                     status,
-                    take ?? 50),
+                    page ?? 1,
+                    pageSize ?? PageRequest.DefaultPageSize),
                 cancellationToken);
 
-        return AdminAbuseReportAccessResult.Success(
-            reports.Select(ToReportResponse).ToArray());
+        return AdminAbuseReportAccessResult.SuccessPaged(
+            reports.Items.Select(ToReportResponse).ToArray(),
+            reports.TotalCount,
+            reports.Page,
+            reports.PageSize);
     }
 
     public async Task<AdminAbuseReportAccessResult> ReviewAsync(

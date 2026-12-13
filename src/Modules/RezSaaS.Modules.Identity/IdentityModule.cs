@@ -47,6 +47,10 @@ public sealed class IdentityModule : ModuleBase
         }
 
         services.AddDbContext<IdentityDbContext>(options => options.UseNpgsql(connectionString));
+        // IdentitySecurityOptions'i DI'a kaydet (MfaEnabled'i okuyanlar icin, or.
+        // SessionBootstrapComposer -> MFA kapaliyken step-up "satisfied" raporlar).
+        services.Configure<IdentitySecurityOptions>(
+            configuration.GetSection(IdentitySecurityOptions.SectionName));
         services.Configure<PlatformAdminBootstrapOptions>(
             configuration.GetSection(PlatformAdminBootstrapOptions.SectionName));
         services.AddOptions<StepUpSessionOptions>()
@@ -73,9 +77,17 @@ public sealed class IdentityModule : ModuleBase
                 policy => policy.RequireRole(PlatformRoleNames.Administrator));
             options.AddPolicy(
                 AuthorizationPolicies.PlatformAdminWithStepUp,
-                policy => policy
-                    .RequireRole(PlatformRoleNames.Administrator)
-                    .AddRequirements(new PlatformStepUpRequirement(StepUpSessionService.MethodMfa)));
+                policy =>
+                {
+                    policy.RequireRole(PlatformRoleNames.Administrator);
+                    // MFA KAPALI iken step-up SART DEGIL -> policy yalnizca rol ister. Kod kalir;
+                    // "Identity:MfaEnabled": true ile step-up geri devreye girer.
+                    if (identityOptions.MfaEnabled)
+                    {
+                        policy.AddRequirements(
+                            new PlatformStepUpRequirement(StepUpSessionService.MethodMfa));
+                    }
+                });
             options.AddPolicy(
                 AuthorizationPolicies.PlatformSupportOrAdmin,
                 policy => policy.RequireRole(

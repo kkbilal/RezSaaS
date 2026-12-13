@@ -123,6 +123,8 @@ namespace RezSaaS.Modules.Booking.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "RebookedToAppointmentId");
 
+                    b.HasIndex("CustomerUserAccountId", "TenantId", "StartUtc");
+
                     b.HasIndex("TenantId", "BranchId", "StartUtc");
 
                     b.HasIndex("TenantId", "ResourceId", "StartUtc");
@@ -213,6 +215,8 @@ namespace RezSaaS.Modules.Booking.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomerUserAccountId", "TenantId", "RequestedStartUtc");
 
                     b.HasIndex("TenantId", "BranchId", "RequestedStartUtc");
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.BuildingBlocks.Tenancy;
 using RezSaaS.Modules.Booking.Domain;
 using RezSaaS.Modules.Booking.Infrastructure.Persistence;
@@ -23,23 +24,31 @@ public sealed class BusinessAppointmentRequestQueryService
         int take = 50,
         CancellationToken cancellationToken = default)
     {
-        return await GetAsync(
+        // Bekleyen kuyrugun ilk `take` kaydi (sayfa 1). Sayfalama disi tuketiciler (dashboard
+        // rozeti, /pending) icin GetAsync'in ilk sayfasini doner.
+        PagedResult<BusinessAppointmentRequestListItemView> paged = await GetAsync(
             new BusinessAppointmentRequestQuery(
                 branchId,
                 AppointmentRequestStatus.PendingApproval.ToString(),
                 FromUtc: null,
                 ToUtc: null,
-                take),
+                Page: 1,
+                PageSize: take),
             cancellationToken);
+        return paged.Items;
     }
 
-    public async Task<IReadOnlyCollection<BusinessAppointmentRequestListItemView>> GetAsync(
+    public async Task<PagedResult<BusinessAppointmentRequestListItemView>> GetAsync(
         BusinessAppointmentRequestQuery requestQuery,
         CancellationToken cancellationToken = default)
     {
+        (int page, int pageSize, int skip) = PageRequest.Normalize(
+            requestQuery.Page,
+            requestQuery.PageSize);
+
         if (tenantContextAccessor.TenantId is null)
         {
-            return [];
+            return new PagedResult<BusinessAppointmentRequestListItemView>([], 0, page, pageSize);
         }
 
         IQueryable<AppointmentRequest> query = dbContext.AppointmentRequests
@@ -69,14 +78,22 @@ public sealed class BusinessAppointmentRequestQueryService
             query = query.Where(entity => entity.RequestedStartUtc < requestQuery.ToUtc);
         }
 
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        // Deterministik sira: RequestedStartUtc tek basina benzersiz degil -> Id ile tie-break,
+        // aksi halde ayni ana denk gelen kayitlar sayfa sinirlarinda kayabilir.
         List<AppointmentRequest> requests = await query
             .OrderBy(entity => entity.RequestedStartUtc)
-            .Take(Math.Clamp(requestQuery.Take, 1, 100))
+            .ThenBy(entity => entity.Id)
+            .Skip(skip)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        return requests
-            .Select(ToListItemView)
-            .ToArray();
+        return new PagedResult<BusinessAppointmentRequestListItemView>(
+            requests.Select(ToListItemView).ToArray(),
+            totalCount,
+            page,
+            pageSize);
     }
 
     public async Task<BusinessAppointmentRequestListItemView?> GetByIdAsync(

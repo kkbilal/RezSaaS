@@ -43,6 +43,7 @@ public static class LocalDevelopmentConfiguration
             ["ConnectionStrings:OrganizationDatabase"] = CreatePostgresConnectionString(values),
             ["ConnectionStrings:PaymentsDatabase"] = CreatePostgresConnectionString(values),
             ["ConnectionStrings:ResourcesDatabase"] = CreatePostgresConnectionString(values),
+            ["ConnectionStrings:ReviewsDatabase"] = CreatePostgresConnectionString(values),
             ["ConnectionStrings:TenantManagementDatabase"] = CreateIdentityConnectionString(values),
         };
 

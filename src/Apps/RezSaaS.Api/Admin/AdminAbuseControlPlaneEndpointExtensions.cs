@@ -79,7 +79,8 @@ public static class AdminAbuseControlPlaneEndpointExtensions
         Guid? userAccountId,
         Guid? tenantId,
         string? severity,
-        int? take,
+        int? page,
+        int? pageSize,
         AdminAbuseControlPlaneComposer composer,
         CancellationToken cancellationToken)
     {
@@ -88,11 +89,16 @@ public static class AdminAbuseControlPlaneEndpointExtensions
                 userAccountId,
                 tenantId,
                 severity,
-                take,
+                page,
+                pageSize,
                 cancellationToken);
 
         return result.Outcome == AdminAbuseOutcome.Success
-            ? Results.Ok(new AdminAbuseEventListResponse(result.Events))
+            ? Results.Ok(new AdminAbuseEventListResponse(
+                result.Events,
+                result.TotalCount,
+                result.Page,
+                result.PageSize))
             : ToErrorResult(result.Outcome, result.ErrorCode);
     }
 
@@ -100,7 +106,8 @@ public static class AdminAbuseControlPlaneEndpointExtensions
         Guid? userAccountId,
         Guid? tenantId,
         string? status,
-        int? take,
+        int? page,
+        int? pageSize,
         AdminAbuseReportComposer composer,
         CancellationToken cancellationToken)
     {
@@ -109,11 +116,16 @@ public static class AdminAbuseControlPlaneEndpointExtensions
                 userAccountId,
                 tenantId,
                 status,
-                take,
+                page,
+                pageSize,
                 cancellationToken);
 
         return result.Outcome == AdminAbuseOutcome.Success
-            ? Results.Ok(new AdminAbuseReportListResponse(result.Reports))
+            ? Results.Ok(new AdminAbuseReportListResponse(
+                result.Reports,
+                result.TotalCount,
+                result.Page,
+                result.PageSize))
             : ToErrorResult(result.Outcome, result.ErrorCode);
     }
 

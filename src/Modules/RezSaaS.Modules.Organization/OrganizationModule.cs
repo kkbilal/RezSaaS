@@ -83,5 +83,30 @@ public sealed class OrganizationModule : ModuleBase
                     return Results.Ok(activeBusinesses);
                 })
             .Produces<IReadOnlyCollection<PublicBusinessSummaryView>>();
+
+        // Canli arama (typeahead): isletme adi prefix'i. Agir /businesses aramasindan AYRI --
+        // City/District alt-sorgusu yok, take<=10. Debounce'lu client tus basina bunu cagirir.
+        publicBusinesses.MapGet(
+                "/suggest",
+                async (
+                    string? q,
+                    int? take,
+                    PublicBusinessDirectoryService directoryService,
+                    TenantLifecycleQueryService tenantLifecycleService,
+                    CancellationToken cancellationToken) =>
+                {
+                    IReadOnlyCollection<Guid> activeTenantIds =
+                        await tenantLifecycleService.GetActiveTenantIdsAsync(500, cancellationToken);
+
+                    IReadOnlyCollection<PublicBusinessSuggestView> suggestions =
+                        await directoryService.SuggestAsync(
+                            q ?? string.Empty,
+                            take ?? 8,
+                            activeTenantIds,
+                            cancellationToken);
+
+                    return Results.Ok(suggestions);
+                })
+            .Produces<IReadOnlyCollection<PublicBusinessSuggestView>>();
     }
 }

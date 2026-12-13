@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.Modules.Admin.Application;
 using RezSaaS.Modules.Identity.Application;
 using RezSaaS.Modules.Organization.Application;
@@ -48,7 +49,8 @@ public sealed class AdminTenantProvisioningComposer
     public async Task<AdminTenantAccessResult> GetTenantsAsync(
         string? search,
         string? status,
-        int? take,
+        int? page,
+        int? pageSize,
         CancellationToken cancellationToken = default)
     {
         if (!TenantControlPlaneQueryService.IsValidStatusOrEmpty(status))
@@ -58,16 +60,20 @@ public sealed class AdminTenantProvisioningComposer
                 InvalidStatus);
         }
 
-        IReadOnlyCollection<TenantListItemView> tenants =
+        PagedResult<TenantListItemView> paged =
             await queryService.GetAsync(
                 new TenantControlPlaneQuery(
                     search,
                     status,
-                    take ?? 50),
+                    page ?? 1,
+                    pageSize ?? PageRequest.DefaultPageSize),
                 cancellationToken);
 
-        return AdminTenantAccessResult.Success(
-            tenants.Select(ToListItemResponse).ToArray());
+        return AdminTenantAccessResult.SuccessPaged(
+            paged.Items.Select(ToListItemResponse).ToArray(),
+            paged.TotalCount,
+            paged.Page,
+            paged.PageSize);
     }
 
     public async Task<AdminTenantAccessResult> GetTenantByIdAsync(

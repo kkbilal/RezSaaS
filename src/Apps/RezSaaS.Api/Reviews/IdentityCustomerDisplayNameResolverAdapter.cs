@@ -47,6 +47,38 @@ public sealed class IdentityCustomerDisplayNameResolverAdapter : ICustomerDispla
         return "Misafir Kullanıcı";
     }
 
+    public async Task<IReadOnlyDictionary<Guid, string>> ResolveManyAsync(
+        IReadOnlyCollection<Guid> userAccountIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (userAccountIds.Count == 0)
+        {
+            return new Dictionary<Guid, string>();
+        }
+
+        Guid[] ids = userAccountIds.Distinct().ToArray();
+
+        // TEK sorgu (WHERE Id = ANY(@ids)) -> N+1 yok. Sayfa basi N ayri round-trip yerine 1.
+        var rows = await identityDbContext.Users
+            .AsNoTracking()
+            .Where(user => ids.Contains(user.Id))
+            .Select(user => new { user.Id, user.UserName, user.Email })
+            .ToListAsync(cancellationToken);
+
+        var result = new Dictionary<Guid, string>(rows.Count);
+        foreach (var row in rows)
+        {
+            string? name = !string.IsNullOrWhiteSpace(row.UserName)
+                ? MaskName(row.UserName)
+                : !string.IsNullOrWhiteSpace(row.Email)
+                    ? MaskEmail(row.Email)
+                    : "Misafir Kullanıcı";
+            result[row.Id] = name;
+        }
+
+        return result;
+    }
+
     private static string MaskName(string userName)
     {
         string trimmed = userName.Trim();

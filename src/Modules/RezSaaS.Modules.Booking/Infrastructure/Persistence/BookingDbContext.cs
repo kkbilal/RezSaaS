@@ -49,6 +49,9 @@ public sealed class BookingDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
             request.HasIndex(entity => new { entity.TenantId, entity.BranchId, entity.RequestedStartUtc });
             request.HasIndex(entity => new { entity.TenantId, entity.CustomerUserAccountId, entity.Status });
+            // F6: musteri-gecmisi capraz-tenant sorgusu (CustomerUserAccountId lider) +
+            // sirali cekme. Bu index olmadan seq-scan + filesort.
+            request.HasIndex(entity => new { entity.CustomerUserAccountId, entity.TenantId, entity.RequestedStartUtc });
             request.HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         });
 
@@ -81,6 +84,10 @@ public sealed class BookingDbContext : DbContext
                 .HasForeignKey(entity => entity.AppointmentId)
                 .OnDelete(DeleteBehavior.Cascade);
             appointment.HasIndex(entity => new { entity.TenantId, entity.BranchId, entity.StartUtc });
+            // F1: musteri randevu gecmisi. CustomerUserAccountId LIDER -> hem capraz-tenant
+            // "hangi tenant'lar" distinct sorgusu, hem tenant-basi (Customer=eq, Tenant=eq,
+            // StartUtc sirali) sorgu bu tek index'ten yararlanir. Onceden index YOKTU -> seq-scan.
+            appointment.HasIndex(entity => new { entity.CustomerUserAccountId, entity.TenantId, entity.StartUtc });
             appointment.HasIndex(entity => new { entity.TenantId, entity.RebookedFromAppointmentId });
             appointment.HasIndex(entity => new { entity.TenantId, entity.RebookedToAppointmentId });
             appointment.HasIndex(entity => new { entity.TenantId, entity.StaffMemberId, entity.StartUtc });

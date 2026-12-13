@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.BuildingBlocks.Tenancy;
 using RezSaaS.Modules.Booking.Domain;
 using RezSaaS.Modules.Booking.Infrastructure.Persistence;
@@ -18,13 +19,17 @@ public sealed class BusinessAppointmentQueryService
         this.tenantContextAccessor = tenantContextAccessor;
     }
 
-    public async Task<IReadOnlyCollection<BusinessAppointmentListItemView>> GetAsync(
+    public async Task<PagedResult<BusinessAppointmentListItemView>> GetAsync(
         BusinessAppointmentQuery requestQuery,
         CancellationToken cancellationToken = default)
     {
+        (int page, int pageSize, int skip) = PageRequest.Normalize(
+            requestQuery.Page,
+            requestQuery.PageSize);
+
         if (tenantContextAccessor.TenantId is null)
         {
-            return [];
+            return new PagedResult<BusinessAppointmentListItemView>([], 0, page, pageSize);
         }
 
         IQueryable<Appointment> query = dbContext.Appointments
@@ -43,14 +48,22 @@ public sealed class BusinessAppointmentQueryService
             query = query.Where(entity => entity.Status == status);
         }
 
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        // Deterministik sira: StartUtc + Id tie-break (ayni baslangica sahip randevular
+        // arasinda sayfalar arasi kayma olmamasi icin benzersiz tie-break sart).
         List<Appointment> appointments = await query
             .OrderBy(entity => entity.StartUtc)
-            .Take(Math.Clamp(requestQuery.Take, 1, 250))
+            .ThenBy(entity => entity.Id)
+            .Skip(skip)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        return appointments
-            .Select(ToListItemView)
-            .ToArray();
+        return new PagedResult<BusinessAppointmentListItemView>(
+            appointments.Select(ToListItemView).ToArray(),
+            totalCount,
+            page,
+            pageSize);
     }
 
     public async Task<BusinessAppointmentListItemView?> GetByIdAsync(

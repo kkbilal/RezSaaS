@@ -20,6 +20,13 @@ public sealed class IdentitySecurityOptions
 
     public bool RequireConfirmedEmail { get; init; }
 
+    // MFA (TOTP + step-up + recovery) ana anahtari. KAPALI (false) iken: admin/isletme uclari
+    // step-up ISTEMEZ (policy gate) ve login sade sifreyle gecer (hesap 2FA'si acik degilse).
+    // Kod SILINMEDI -> tekrar acmak icin config'te "Identity:MfaEnabled": true yeter.
+    // (Kullanici karari 2026-07-18: "mfa ve recovery kaldiralim, ilerde baska seyler yapariz".)
+    // Varsayilan false; E2E gerekince Identity__MfaEnabled=true env'i ile MFA yolunu test eder.
+    public bool MfaEnabled { get; init; }
+
     public void Validate()
     {
         RequirePositiveValue(AuthenticationPermitLimit, nameof(AuthenticationPermitLimit));

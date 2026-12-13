@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.Modules.TenantManagement.Domain;
 using RezSaaS.Modules.TenantManagement.Infrastructure.Persistence;
 
@@ -19,10 +20,14 @@ public sealed class TenantControlPlaneQueryService
             || TryParseStatus(status, out _);
     }
 
-    public async Task<IReadOnlyCollection<TenantListItemView>> GetAsync(
+    public async Task<PagedResult<TenantListItemView>> GetAsync(
         TenantControlPlaneQuery tenantQuery,
         CancellationToken cancellationToken = default)
     {
+        (int page, int pageSize, int skip) = PageRequest.Normalize(
+            tenantQuery.Page,
+            tenantQuery.PageSize);
+
         IQueryable<Tenant> query = dbContext.Tenants
             .AsNoTracking()
             .Include(entity => entity.Memberships);
@@ -42,12 +47,21 @@ public sealed class TenantControlPlaneQueryService
             query = query.Where(entity => entity.Status == parsedStatus);
         }
 
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        // Deterministik sira: CreatedAtUtc + Id tie-break (F7 index'i (Status, CreatedAtUtc)).
         List<Tenant> tenants = await query
             .OrderBy(entity => entity.CreatedAtUtc)
-            .Take(Math.Clamp(tenantQuery.Take, 1, 100))
+            .ThenBy(entity => entity.Id)
+            .Skip(skip)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        return tenants.Select(ToListItemView).ToArray();
+        return new PagedResult<TenantListItemView>(
+            tenants.Select(ToListItemView).ToArray(),
+            totalCount,
+            page,
+            pageSize);
     }
 
     public async Task<TenantDetailView?> GetByIdAsync(

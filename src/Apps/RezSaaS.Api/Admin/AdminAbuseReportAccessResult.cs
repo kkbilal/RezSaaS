@@ -5,7 +5,12 @@ public sealed record AdminAbuseReportAccessResult(
     IReadOnlyCollection<AdminBusinessAbuseReportResponse> Reports,
     AdminBusinessAbuseReportResponse? Report,
     AdminUserStrikeResponse? Strike,
-    string? ErrorCode)
+    string? ErrorCode,
+    // Pagination alanlari OPSIYONEL (default) -> liste disi factory'ler (review, strike,
+    // failure) degismeden calisir; yalniz sayfali rapor listesi SuccessPaged ile doldurur.
+    int TotalCount = 0,
+    int Page = 1,
+    int PageSize = 20)
 {
     public static AdminAbuseReportAccessResult Success(
         IReadOnlyCollection<AdminBusinessAbuseReportResponse> reports)
@@ -16,6 +21,23 @@ public sealed record AdminAbuseReportAccessResult(
             Report: null,
             Strike: null,
             ErrorCode: null);
+    }
+
+    public static AdminAbuseReportAccessResult SuccessPaged(
+        IReadOnlyCollection<AdminBusinessAbuseReportResponse> reports,
+        int totalCount,
+        int page,
+        int pageSize)
+    {
+        return new AdminAbuseReportAccessResult(
+            AdminAbuseOutcome.Success,
+            reports,
+            Report: null,
+            Strike: null,
+            ErrorCode: null,
+            totalCount,
+            page,
+            pageSize);
     }
 
     public static AdminAbuseReportAccessResult Success(

@@ -36,7 +36,15 @@
             }
           },
           {
-            "name": "take",
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -137,7 +145,15 @@
             }
           },
           {
-            "name": "take",
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -780,7 +796,15 @@
             }
           },
           {
-            "name": "take",
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -952,7 +976,15 @@
             }
           },
           {
-            "name": "take",
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -1788,7 +1820,15 @@
             }
           },
           {
-            "name": "take",
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -2678,7 +2718,15 @@
             }
           },
           {
-            "name": "take",
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -3097,7 +3145,15 @@
             }
           },
           {
-            "name": "take",
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -4959,16 +5015,31 @@
           "Business Services"
         ],
         "operationId": "ListBusinessServices",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BusinessServiceResponse"
-                  }
+                  "$ref": "#/components/schemas/BusinessServiceListResponse"
                 }
               }
             }
@@ -6428,7 +6499,15 @@
             }
           },
           {
-            "name": "take",
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -7120,6 +7199,45 @@
         }
       }
     },
+    "/api/public/businesses/suggest": {
+      "get": {
+        "tags": [
+          "Public Businesses"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicBusinessSuggestView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/public/businesses/{slug}/reviews": {
       "get": {
         "tags": [
@@ -7171,7 +7289,7 @@
     "/api/auth/register": {
       "post": {
         "tags": [
-          "RezSaaS.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+          "RezSaaS.Api"
         ],
         "requestBody": {
           "content": {
@@ -7203,7 +7321,7 @@
     "/api/auth/login": {
       "post": {
         "tags": [
-          "RezSaaS.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+          "RezSaaS.Api"
         ],
         "parameters": [
           {
@@ -7248,7 +7366,7 @@
     "/api/auth/refresh": {
       "post": {
         "tags": [
-          "RezSaaS.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+          "RezSaaS.Api"
         ],
         "requestBody": {
           "content": {
@@ -7277,7 +7395,7 @@
     "/api/auth/confirmEmail": {
       "get": {
         "tags": [
-          "RezSaaS.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+          "RezSaaS.Api"
         ],
         "operationId": "MapIdentityApi-/api/auth/confirmEmail",
         "parameters": [
@@ -7315,7 +7433,7 @@
     "/api/auth/resendConfirmationEmail": {
       "post": {
         "tags": [
-          "RezSaaS.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+          "RezSaaS.Api"
         ],
         "requestBody": {
           "content": {
@@ -7337,7 +7455,7 @@
     "/api/auth/forgotPassword": {
       "post": {
         "tags": [
-          "RezSaaS.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+          "RezSaaS.Api"
         ],
         "requestBody": {
           "content": {
@@ -7369,7 +7487,7 @@
     "/api/auth/resetPassword": {
       "post": {
         "tags": [
-          "RezSaaS.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+          "RezSaaS.Api"
         ],
         "requestBody": {
           "content": {
@@ -7401,7 +7519,7 @@
     "/api/auth/manage/2fa": {
       "post": {
         "tags": [
-          "RezSaaS.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+          "RezSaaS.Api"
         ],
         "requestBody": {
           "content": {
@@ -7443,7 +7561,7 @@
     "/api/auth/manage/info": {
       "get": {
         "tags": [
-          "RezSaaS.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+          "RezSaaS.Api"
         ],
         "responses": {
           "200": {
@@ -7473,7 +7591,7 @@
       },
       "post": {
         "tags": [
-          "RezSaaS.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+          "RezSaaS.Api"
         ],
         "requestBody": {
           "content": {
@@ -7628,6 +7746,18 @@
               "$ref": "#/components/schemas/AdminAbuseAppealResponse"
             },
             "nullable": true
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -7689,6 +7819,18 @@
               "$ref": "#/components/schemas/AdminAbuseEventResponse"
             },
             "nullable": true
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -7737,6 +7879,18 @@
               "$ref": "#/components/schemas/AdminBusinessAbuseReportResponse"
             },
             "nullable": true
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -7762,6 +7916,18 @@
               "$ref": "#/components/schemas/AdminAccountClosureCaseResponse"
             },
             "nullable": true
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -8173,6 +8339,18 @@
               "$ref": "#/components/schemas/AdminTenantListItemResponse"
             },
             "nullable": true
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -8547,6 +8725,18 @@
               "$ref": "#/components/schemas/BusinessAppointmentResponse"
             },
             "nullable": true
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -8700,6 +8890,18 @@
               "$ref": "#/components/schemas/BusinessAppointmentRequestResponse"
             },
             "nullable": true
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -9293,6 +9495,31 @@
           "errorCode": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "BusinessServiceListResponse": {
+        "type": "object",
+        "properties": {
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessServiceResponse"
+            },
+            "nullable": true
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -9935,6 +10162,18 @@
               "$ref": "#/components/schemas/CustomerAppointmentHistoryItemResponse"
             },
             "nullable": true
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -10145,7 +10384,7 @@
             "nullable": true
           }
         },
-        "additionalProperties": { }
+        "additionalProperties": {}
       },
       "InfoRequest": {
         "type": "object",
@@ -10562,6 +10801,24 @@
             "items": {
               "$ref": "#/components/schemas/PublicServiceProfileResponse"
             },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicBusinessSuggestView": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "nullable": true
+          },
+          "displayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "categoryKey": {
+            "type": "string",
             "nullable": true
           }
         },
@@ -11173,7 +11430,7 @@
       "name": "Public Reviews"
     },
     {
-      "name": "RezSaaS.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+      "name": "RezSaaS.Api"
     },
     {
       "name": "Session"

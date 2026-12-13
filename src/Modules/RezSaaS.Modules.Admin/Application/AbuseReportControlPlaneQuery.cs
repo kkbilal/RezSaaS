@@ -4,4 +4,5 @@ public sealed record AbuseReportControlPlaneQuery(
     Guid? UserAccountId,
     Guid? TenantId,
     string? Status,
-    int Take);
+    int Page,
+    int PageSize);

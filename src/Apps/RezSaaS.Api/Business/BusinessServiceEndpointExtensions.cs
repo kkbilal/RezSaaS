@@ -14,9 +14,9 @@ public static class BusinessServiceEndpointExtensions
             .RequireAuthorization()
             .RequireRateLimiting(BookingRateLimitPolicyNames.BusinessDecisions);
 
-        services.MapGet("/", async (ClaimsPrincipal user, BusinessServiceComposer composer, CancellationToken ct) =>
-            ToListHttpResult(await composer.ListAsync(user, ct)))
-            .WithName("ListBusinessServices").Produces<List<BusinessServiceResponse>>()
+        services.MapGet("/", async (int? page, int? pageSize, ClaimsPrincipal user, BusinessServiceComposer composer, CancellationToken ct) =>
+            ToListHttpResult(await composer.ListAsync(user, page, pageSize, ct)))
+            .WithName("ListBusinessServices").Produces<BusinessServiceListResponse>()
             .Produces(401).Produces(403);
 
         services.MapGet("/{serviceId:guid}", async (Guid serviceId, ClaimsPrincipal user, BusinessServiceComposer composer, CancellationToken ct) =>
@@ -62,7 +62,7 @@ public static class BusinessServiceEndpointExtensions
     private static IResult ToListHttpResult(BusinessServiceResult r)
     {
         if (r.Outcome == BusinessServiceOutcome.Success && r.Services is not null)
-            return Results.Ok(r.Services);
+            return Results.Ok(new BusinessServiceListResponse(r.Services, r.TotalCount, r.Page, r.PageSize));
 
         var err = new BusinessServiceErrorResponse(r.ErrorCode ?? "SERVICE_FAILED");
         return r.Outcome switch

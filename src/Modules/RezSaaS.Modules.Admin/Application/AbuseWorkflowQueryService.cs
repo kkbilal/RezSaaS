@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.Modules.Admin.Domain;
 using RezSaaS.Modules.Admin.Infrastructure.Persistence;
 
@@ -92,12 +93,17 @@ public sealed class AbuseWorkflowQueryService
                 .SingleOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyCollection<AbuseAppealView>> GetAppealsAsync(
+    public async Task<PagedResult<AbuseAppealView>> GetAppealsAsync(
         Guid? userAccountId,
         string? status,
-        int take,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken = default)
     {
+        (int normalizedPage, int normalizedPageSize, int skip) = PageRequest.Normalize(
+            page,
+            pageSize);
+
         IQueryable<AbuseAppeal> query = dbContext.AbuseAppeals.AsNoTracking();
 
         if (userAccountId is { } userId)
@@ -110,19 +116,35 @@ public sealed class AbuseWorkflowQueryService
             query = query.Where(entity => entity.Status == parsedStatus);
         }
 
-        return await query
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        // Deterministik sira: CreatedAtUtc + Id tie-break.
+        List<AbuseAppealView> appeals = await query
             .OrderByDescending(entity => entity.CreatedAtUtc)
-            .Take(Math.Clamp(take, 1, 100))
+            .ThenBy(entity => entity.Id)
+            .Skip(skip)
+            .Take(normalizedPageSize)
             .Select(ToAppealViewExpression())
             .ToListAsync(cancellationToken);
+
+        return new PagedResult<AbuseAppealView>(
+            appeals,
+            totalCount,
+            normalizedPage,
+            normalizedPageSize);
     }
 
-    public async Task<IReadOnlyCollection<AccountClosureCaseView>> GetClosureCasesAsync(
+    public async Task<PagedResult<AccountClosureCaseView>> GetClosureCasesAsync(
         Guid? userAccountId,
         string? status,
-        int take,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken = default)
     {
+        (int normalizedPage, int normalizedPageSize, int skip) = PageRequest.Normalize(
+            page,
+            pageSize);
+
         IQueryable<AccountClosureCase> query = dbContext.AccountClosureCases.AsNoTracking();
 
         if (userAccountId is { } userId)
@@ -135,11 +157,22 @@ public sealed class AbuseWorkflowQueryService
             query = query.Where(entity => entity.Status == parsedStatus);
         }
 
-        return await query
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        // Deterministik sira: ProposedAtUtc + Id tie-break.
+        List<AccountClosureCaseView> closureCases = await query
             .OrderByDescending(entity => entity.ProposedAtUtc)
-            .Take(Math.Clamp(take, 1, 100))
+            .ThenBy(entity => entity.Id)
+            .Skip(skip)
+            .Take(normalizedPageSize)
             .Select(ToClosureCaseViewExpression())
             .ToListAsync(cancellationToken);
+
+        return new PagedResult<AccountClosureCaseView>(
+            closureCases,
+            totalCount,
+            normalizedPage,
+            normalizedPageSize);
     }
 
     public async Task<CustomerAbuseOverviewView> GetCustomerOverviewAsync(

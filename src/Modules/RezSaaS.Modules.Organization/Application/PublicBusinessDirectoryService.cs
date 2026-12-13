@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using RezSaaS.BuildingBlocks.Text;
 using RezSaaS.Modules.Organization.Domain;
 using RezSaaS.Modules.Organization.Infrastructure.Persistence;
 
@@ -29,8 +30,10 @@ public sealed class PublicBusinessDirectoryService
             directoryOptions.MaxTake);
         string? searchText = NormalizeOptional(query.SearchText);
         string? categoryKey = NormalizeOptional(query.CategoryKey);
-        string? normalizedCity = NormalizeOptional(query.City)?.ToUpperInvariant();
-        string? normalizedDistrict = NormalizeOptional(query.District)?.ToUpperInvariant();
+        // TR-fold: Branch.NormalizedCity/District ayni katlamayla yaziliyor (bkz. TrText).
+        // Eskiden ToUpperInvariant idi -> "istanbul" girisi "İSTANBUL" kaydiyla eslesmezdi.
+        string? normalizedCity = query.City is null ? null : Fold(query.City);
+        string? normalizedDistrict = query.District is null ? null : Fold(query.District);
 
         IQueryable<Business> businesses = dbContext.Businesses
             .IgnoreQueryFilters()
@@ -89,6 +92,41 @@ public sealed class PublicBusinessDirectoryService
                     .OrderBy(branch => branch.DisplayName)
                     .Select(branch => branch.District)
                     .FirstOrDefault() ?? string.Empty))
+            .ToListAsync(cancellationToken);
+    }
+
+    // Canli arama (typeahead): isletme adi PREFIX'i. Tus basina cagrilir -> HAFIF olmali:
+    // - City/District korelasyonlu alt-sorgusu YOK (SummaryView'in aksine).
+    // - activeTenantIds disaridan verilir (uc bir kez ceker); askidaki tenant'in isletmesi
+    //   onerilmez. ILIKE 'q%' prefix; % / _ joker karakterleri kullanicidan ayiklanir.
+    public async Task<IReadOnlyCollection<PublicBusinessSuggestView>> SuggestAsync(
+        string query,
+        int take,
+        IReadOnlyCollection<Guid> activeTenantIds,
+        CancellationToken cancellationToken = default)
+    {
+        string? normalized = NormalizeOptional(query);
+        if (normalized is null || normalized.Length < 2 || activeTenantIds.Count == 0)
+        {
+            return Array.Empty<PublicBusinessSuggestView>();
+        }
+
+        int boundedTake = Math.Clamp(take, 1, 10);
+        string prefix = normalized.Replace("%", string.Empty, StringComparison.Ordinal)
+            .Replace("_", string.Empty, StringComparison.Ordinal) + "%";
+
+        return await dbContext.Businesses
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(entity => entity.Status == BusinessStatus.Active
+                && activeTenantIds.Contains(entity.TenantId))
+            .Where(entity => EF.Functions.ILike(entity.DisplayName, prefix))
+            .OrderBy(entity => entity.DisplayName)
+            .Take(boundedTake)
+            .Select(entity => new PublicBusinessSuggestView(
+                entity.Slug,
+                entity.DisplayName,
+                entity.CategoryKey))
             .ToListAsync(cancellationToken);
     }
 
@@ -272,6 +310,12 @@ public sealed class PublicBusinessDirectoryService
     private static string? NormalizeOptional(string? value)
     {
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private static string? Fold(string? value)
+    {
+        string folded = TrText.Fold(value);
+        return folded.Length == 0 ? null : folded;
     }
 
     private static string NormalizeRequired(string value, string parameterName)

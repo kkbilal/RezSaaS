@@ -5,4 +5,5 @@ public sealed record BusinessAppointmentRequestQuery(
     string? Status,
     DateTimeOffset? FromUtc,
     DateTimeOffset? ToUtc,
-    int Take);
+    int Page,
+    int PageSize);

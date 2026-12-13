@@ -14,4 +14,12 @@ public interface ICustomerDisplayNameResolver
     Task<string?> ResolveAsync(
         Guid userAccountId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Toplu cozumleme: bir sayfadaki TUM musterileri TEK sorguda (IN) coz.
+    /// N+1'i (musteri basi ayri sorgu) engeller. Bulunmayan id sonuc sozlugunde YER ALMAZ.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string>> ResolveManyAsync(
+        IReadOnlyCollection<Guid> userAccountIds,
+        CancellationToken cancellationToken = default);
 }

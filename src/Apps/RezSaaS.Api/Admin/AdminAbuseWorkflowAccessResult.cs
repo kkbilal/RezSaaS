@@ -6,7 +6,12 @@ public sealed record AdminAbuseWorkflowAccessResult(
     IReadOnlyCollection<AdminAccountClosureCaseResponse> ClosureCases,
     AdminAbuseAppealResponse? Appeal,
     AdminAccountClosureCaseResponse? ClosureCase,
-    string? ErrorCode)
+    string? ErrorCode,
+    // Pagination alanlari OPSIYONEL (default) -> tekil/failure factory'leri degismeden calisir;
+    // yalniz sayfali appeal / closure-case listeleri SuccessPaged ile doldurur.
+    int TotalCount = 0,
+    int Page = 1,
+    int PageSize = 20)
 {
     public static AdminAbuseWorkflowAccessResult Success(
         IReadOnlyCollection<AdminAbuseAppealResponse> appeals)
@@ -20,6 +25,24 @@ public sealed record AdminAbuseWorkflowAccessResult(
             ErrorCode: null);
     }
 
+    public static AdminAbuseWorkflowAccessResult SuccessPaged(
+        IReadOnlyCollection<AdminAbuseAppealResponse> appeals,
+        int totalCount,
+        int page,
+        int pageSize)
+    {
+        return new AdminAbuseWorkflowAccessResult(
+            AdminAbuseOutcome.Success,
+            appeals,
+            ClosureCases: [],
+            Appeal: null,
+            ClosureCase: null,
+            ErrorCode: null,
+            totalCount,
+            page,
+            pageSize);
+    }
+
     public static AdminAbuseWorkflowAccessResult Success(
         IReadOnlyCollection<AdminAccountClosureCaseResponse> closureCases)
     {
@@ -30,6 +53,24 @@ public sealed record AdminAbuseWorkflowAccessResult(
             Appeal: null,
             ClosureCase: null,
             ErrorCode: null);
+    }
+
+    public static AdminAbuseWorkflowAccessResult SuccessPaged(
+        IReadOnlyCollection<AdminAccountClosureCaseResponse> closureCases,
+        int totalCount,
+        int page,
+        int pageSize)
+    {
+        return new AdminAbuseWorkflowAccessResult(
+            AdminAbuseOutcome.Success,
+            Appeals: [],
+            closureCases,
+            Appeal: null,
+            ClosureCase: null,
+            ErrorCode: null,
+            totalCount,
+            page,
+            pageSize);
     }
 
     public static AdminAbuseWorkflowAccessResult Success(AdminAbuseAppealResponse appeal)

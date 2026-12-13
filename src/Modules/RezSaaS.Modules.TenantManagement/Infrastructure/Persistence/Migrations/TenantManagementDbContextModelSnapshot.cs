@@ -63,6 +63,8 @@ namespace RezSaaS.Modules.TenantManagement.Infrastructure.Persistence.Migrations
                     b.HasIndex("NormalizedSlug")
                         .IsUnique();
 
+                    b.HasIndex("Status", "CreatedAtUtc");
+
                     b.ToTable("Tenants", "tenant_management");
                 });
 

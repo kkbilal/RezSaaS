@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RezSaaS.BuildingBlocks.Auditing;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.BuildingBlocks.Tenancy;
 using RezSaaS.Modules.Catalog.Domain;
 using RezSaaS.Modules.Catalog.Infrastructure.Persistence;
@@ -30,18 +31,30 @@ public sealed class ServiceManagementService
         this.timeProvider = timeProvider;
     }
 
-    public async Task<ServiceManagementResult> ListAsync(CancellationToken cancellationToken = default)
+    public async Task<ServiceManagementResult> ListAsync(
+        int? page = null,
+        int? pageSize = null,
+        CancellationToken cancellationToken = default)
     {
         if (tenantContextAccessor.TenantId is null)
             return ServiceManagementResult.Failure(MissingTenantContext);
 
-        List<ServiceView> services = await dbContext.Services
-            .AsNoTracking()
+        (int normalizedPage, int normalizedPageSize, int skip) = PageRequest.Normalize(page, pageSize);
+
+        IQueryable<Service> query = dbContext.Services.AsNoTracking();
+
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        // Deterministik sira: Name + Id tie-break (offset stabilitesi icin benzersiz anahtar).
+        List<ServiceView> services = await query
             .OrderBy(entity => entity.Name)
+            .ThenBy(entity => entity.Id)
+            .Skip(skip)
+            .Take(normalizedPageSize)
             .Select(entity => ToView(entity))
             .ToListAsync(cancellationToken);
 
-        return ServiceManagementResult.SuccessList(services);
+        return ServiceManagementResult.SuccessPaged(services, totalCount, normalizedPage, normalizedPageSize);
     }
 
     public async Task<ServiceManagementResult> GetByIdAsync(

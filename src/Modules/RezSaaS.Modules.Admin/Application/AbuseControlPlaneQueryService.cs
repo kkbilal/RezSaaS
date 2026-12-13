@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.Modules.Admin.Domain;
 using RezSaaS.Modules.Admin.Infrastructure.Persistence;
 
@@ -26,10 +27,14 @@ public sealed class AbuseControlPlaneQueryService
             || TryParseSeverity(severity, out _);
     }
 
-    public async Task<IReadOnlyCollection<AbuseEventView>> GetEventsAsync(
+    public async Task<PagedResult<AbuseEventView>> GetEventsAsync(
         AbuseControlPlaneQuery eventQuery,
         CancellationToken cancellationToken = default)
     {
+        (int page, int pageSize, int skip) = PageRequest.Normalize(
+            eventQuery.Page,
+            eventQuery.PageSize);
+
         IQueryable<AbuseEvent> query = dbContext.AbuseEvents.AsNoTracking();
 
         if (eventQuery.UserAccountId is { } userAccountId)
@@ -47,9 +52,14 @@ public sealed class AbuseControlPlaneQueryService
             query = query.Where(entity => entity.Severity == severity);
         }
 
-        return await query
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        // Deterministik sira: OccurredAtUtc + Id tie-break.
+        List<AbuseEventView> events = await query
             .OrderByDescending(entity => entity.OccurredAtUtc)
-            .Take(Math.Clamp(eventQuery.Take, 1, 100))
+            .ThenBy(entity => entity.Id)
+            .Skip(skip)
+            .Take(pageSize)
             .Select(entity => new AbuseEventView(
                 entity.Id,
                 entity.TenantId,
@@ -59,6 +69,8 @@ public sealed class AbuseControlPlaneQueryService
                 entity.DetailsJson,
                 entity.OccurredAtUtc))
             .ToListAsync(cancellationToken);
+
+        return new PagedResult<AbuseEventView>(events, totalCount, page, pageSize);
     }
 
     public async Task<UserAbuseOverviewView?> GetUserOverviewAsync(
@@ -73,13 +85,14 @@ public sealed class AbuseControlPlaneQueryService
 
         int clampedTake = Math.Clamp(take, 1, 100);
         IReadOnlyCollection<AbuseEventView> events =
-            await GetEventsAsync(
+            (await GetEventsAsync(
                 new AbuseControlPlaneQuery(
                     userAccountId,
                     TenantId: null,
                     Severity: null,
-                    clampedTake),
-                cancellationToken);
+                    Page: 1,
+                    PageSize: clampedTake),
+                cancellationToken)).Items;
         DateTimeOffset now = timeProvider.GetUtcNow();
         List<UserSanctionView> sanctions = await dbContext.UserSanctions
             .AsNoTracking()
@@ -102,13 +115,14 @@ public sealed class AbuseControlPlaneQueryService
                     && (entity.EndsAtUtc == null || entity.EndsAtUtc > now)))
             .ToListAsync(cancellationToken);
         IReadOnlyCollection<BusinessAbuseReportView> reports =
-            await abuseReportQueryService.GetReportsAsync(
+            (await abuseReportQueryService.GetReportsAsync(
                 new AbuseReportControlPlaneQuery(
                     userAccountId,
                     TenantId: null,
                     Status: null,
-                    clampedTake),
-                cancellationToken);
+                    Page: 1,
+                    PageSize: clampedTake),
+                cancellationToken)).Items;
         IReadOnlyCollection<UserStrikeView> strikes =
             await abuseReportQueryService.GetUserStrikesAsync(
                 userAccountId,

@@ -22,7 +22,8 @@ public static class BusinessAppointmentEndpointExtensions
                 string? status,
                 DateTimeOffset? fromUtc,
                 DateTimeOffset? toUtc,
-                int? take,
+                int? page,
+                int? pageSize,
                 ClaimsPrincipal user,
                 BusinessAppointmentComposer composer,
                 CancellationToken cancellationToken) =>
@@ -34,7 +35,8 @@ public static class BusinessAppointmentEndpointExtensions
                         status,
                         fromUtc,
                         toUtc,
-                        take,
+                        page,
+                        pageSize,
                         cancellationToken);
 
                 return ToHttpResult(result);
@@ -227,7 +229,11 @@ public static class BusinessAppointmentEndpointExtensions
     {
         if (result.Outcome == BusinessAppointmentOutcome.Success)
         {
-            return Results.Ok(new BusinessAppointmentListResponse(result.Appointments));
+            return Results.Ok(new BusinessAppointmentListResponse(
+                result.Appointments,
+                result.TotalCount,
+                result.Page,
+                result.PageSize));
         }
 
         return ToErrorResult(result.Outcome, result.ErrorCode);

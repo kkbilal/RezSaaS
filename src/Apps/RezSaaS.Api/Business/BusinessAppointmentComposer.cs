@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Globalization;
 using RezSaaS.Api.Idempotency;
+using RezSaaS.BuildingBlocks.Paging;
 using RezSaaS.BuildingBlocks.Tenancy;
 using RezSaaS.Modules.Booking.Application;
 using RezSaaS.Modules.Identity.Application;
@@ -51,7 +52,8 @@ public sealed class BusinessAppointmentComposer
         string? status,
         DateTimeOffset? fromUtc,
         DateTimeOffset? toUtc,
-        int? take,
+        int? page,
+        int? pageSize,
         CancellationToken cancellationToken = default)
     {
         if (!TryGetUserAccountId(user, out Guid userAccountId))
@@ -110,18 +112,22 @@ public sealed class BusinessAppointmentComposer
                 Forbidden);
         }
 
-        IReadOnlyCollection<BusinessAppointmentListItemView> appointments =
+        PagedResult<BusinessAppointmentListItemView> paged =
             await queryService.GetAsync(
                 new BusinessAppointmentQuery(
                     branchId,
                     status,
                     rangeStartUtc,
                     rangeEndUtc,
-                    take ?? 100),
+                    page ?? 1,
+                    pageSize ?? PageRequest.DefaultPageSize),
                 cancellationToken);
 
-        return BusinessAppointmentListResult.Success(
-            await ToResponsesAsync(appointments, cancellationToken));
+        return BusinessAppointmentListResult.SuccessPaged(
+            await ToResponsesAsync(paged.Items, cancellationToken),
+            paged.TotalCount,
+            paged.Page,
+            paged.PageSize);
     }
 
     public async Task<BusinessAppointmentListResult> GetByIdAsync(

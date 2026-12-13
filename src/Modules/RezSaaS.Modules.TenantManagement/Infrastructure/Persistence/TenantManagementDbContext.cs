@@ -41,6 +41,9 @@ public sealed class TenantManagementDbContext : DbContext
                 .IsRequired();
             tenant.HasIndex(entity => entity.NormalizedSlug)
                 .IsUnique();
+            // F7: GetActiveTenantIdsAsync/GetTenantIdsAsync (WHERE Status=Active ORDER BY
+            // CreatedAtUtc) her musteri-gecmisi + suggest cagrisinda kosuyor; onceden seq-scan.
+            tenant.HasIndex(entity => new { entity.Status, entity.CreatedAtUtc });
             tenant.HasMany(entity => entity.Memberships)
                 .WithOne(entity => entity.Tenant)
                 .HasForeignKey(entity => entity.TenantId)
