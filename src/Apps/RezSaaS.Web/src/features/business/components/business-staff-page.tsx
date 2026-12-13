@@ -45,7 +45,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -95,6 +94,7 @@ import {
   parseBranchDateTimeLocalValue
 } from "@/shared/lib/date-time";
 import { EmptyState } from "@/shared/ui/empty-state";
+import { StatusBadge } from "@/shared/ui/status-badge";
 
 /**
  * EKIP YONETIMI (Serit D) -- personel = TAKVIM KAYNAGI, login'i olan kullanici DEGIL.
@@ -534,18 +534,6 @@ function StaffNameForm({
   );
 }
 
-/* ---------------------------------------------------------------------------
-   STATU ROZETI -- renk TEK sinyal degil, METIN de tasir
-   --------------------------------------------------------------------------- */
-
-function StaffStatusBadge({ status }: { status: string | null | undefined }) {
-  const view = describeStaffStatus(status);
-  return (
-    <Badge variant={view.tone === "active" ? "secondary" : "outline"}>
-      {view.label}
-    </Badge>
-  );
-}
 
 /* ---------------------------------------------------------------------------
    PERSONEL LISTESI -- tablo (md+) / kart (<768px)
@@ -677,7 +665,7 @@ function StaffList({
                         {entry.displayName}
                       </TableCell>
                       <TableCell>
-                        <StaffStatusBadge status={entry.status} />
+                        <StatusBadge status={entry.status} />
                       </TableCell>
                       <TableCell className="text-right">
                         <StaffActions
@@ -738,7 +726,7 @@ function StaffList({
                         {entry.displayName}
                       </span>
                       <span className="mt-1 block">
-                        <StaffStatusBadge status={entry.status} />
+                        <StatusBadge status={entry.status} />
                       </span>
                     </span>
                   </button>

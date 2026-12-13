@@ -70,7 +70,7 @@ const variantSchema = z.object({
     .min(NAME_MIN, `Seçenek adı en az ${NAME_MIN} karakter olmalı.`)
     .max(NAME_MAX, `Seçenek adı en fazla ${NAME_MAX} karakter olabilir.`),
   price: z.string().refine((value) => parsePriceInput(value) !== null, {
-    message: "Geçerli bir fiyat yaz. Örnek: 400 veya 400,50"
+    message: "Fiyat zorunlu. Örnek: 400 veya 400,50 (en fazla 9.999.999.999,99)"
   }),
   resourceTypeId: z.string()
 });

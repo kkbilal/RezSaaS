@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  CircleCheck,
-  CircleSlash,
   MoreHorizontal,
   Pencil,
   PowerOff,
@@ -41,7 +39,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -86,6 +83,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { EmptyState } from "@/shared/ui/empty-state";
+import { StatusBadge } from "@/shared/ui/status-badge";
 
 /**
  * KAYNAKLAR + EKIPMAN TURLERI (Serit E) -- TEK sayfa, IKI sekme (docs/29).
@@ -583,7 +581,7 @@ function ResourceList({
                     {typeName(resource.resourceTypeId)}
                   </TableCell>
                   <TableCell>
-                    <ResourceStatusBadge status={resource.status} />
+                    <StatusBadge status={resource.status} />
                   </TableCell>
                   <TableCell className="text-right">
                     <ResourceActions
@@ -609,7 +607,7 @@ function ResourceList({
                 <p className="text-sm text-muted-foreground">
                   {typeName(resource.resourceTypeId)}
                 </p>
-                <ResourceStatusBadge status={resource.status} />
+                <StatusBadge status={resource.status} />
               </div>
               <ResourceActions
                 onBlock={() => onBlock(resource)}
@@ -621,21 +619,6 @@ function ResourceList({
         ))}
       </div>
     </>
-  );
-}
-
-function ResourceStatusBadge({ status }: { status: string | null | undefined }) {
-  const view = describeResourceStatus(status);
-  const active = view.tone === "active";
-  return (
-    <Badge className="gap-1.5" variant={active ? "secondary" : "outline"}>
-      {active ? (
-        <CircleCheck aria-hidden className="size-3.5" />
-      ) : (
-        <CircleSlash aria-hidden className="size-3.5" />
-      )}
-      {view.label}
-    </Badge>
   );
 }
 

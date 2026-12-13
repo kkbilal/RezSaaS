@@ -87,6 +87,8 @@ const NAME_MIN = 2;
 const NAME_MAX = 200;
 const CITY_MAX = 120;
 const ADDRESS_MAX = 300;
+/** Backend SlugRule ile birebir (trim + kucuk harf sonrasi). */
+const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 
 type BranchDialogState =
   | { mode: "create" }
@@ -129,7 +131,7 @@ export function BusinessBranchManagementPage({
   async function submitCreate(draft: CreateDraft) {
     setSubmitting(true);
     const result = await createBranch(tenantId, {
-      slug: draft.slug.trim(),
+      slug: draft.slug.trim().toLowerCase(),
       displayName: draft.displayName.trim(),
       timeZoneId: draft.timeZoneId,
       city: canonicalProvince(draft.city) || undefined,
@@ -155,9 +157,11 @@ export function BusinessBranchManagementPage({
     setSubmitting(true);
     const result = await updateBranch(tenantId, branchId, {
       displayName: draft.displayName.trim(),
+      // Bos il/ilce GONDERILMEZ (undefined = degismez); backend bos degeri 400 ile reddeder.
       city: canonicalProvince(draft.city) || undefined,
       district: draft.district.trim() || undefined,
-      addressLine: draft.addressLine.trim() || undefined
+      // Adres icin bos metin adresi temizler.
+      addressLine: draft.addressLine.trim()
     });
     setSubmitting(false);
 
@@ -463,10 +467,17 @@ function BranchCreateForm({
 
   const slugTrimmed = draft.slug.trim();
   const nameTrimmed = draft.displayName.trim();
-  const slugInvalid = slugTrimmed.length < SLUG_MIN || slugTrimmed.length > SLUG_MAX;
+  const slugInvalid =
+    slugTrimmed.length < SLUG_MIN ||
+    slugTrimmed.length > SLUG_MAX ||
+    !SLUG_PATTERN.test(slugTrimmed);
   const nameInvalid = nameTrimmed.length < NAME_MIN || nameTrimmed.length > NAME_MAX;
   const invalid =
-    slugInvalid || nameInvalid || !draft.timeZoneId || !isKnownProvinceOrEmpty(draft.city);
+    slugInvalid ||
+    nameInvalid ||
+    !draft.timeZoneId ||
+    !isKnownProvinceOrEmpty(draft.city) ||
+    locationTooLong(draft);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -479,8 +490,10 @@ function BranchCreateForm({
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       <Field
-        hint={`Değişmez kısa kod (ör. merkez). En az ${SLUG_MIN}, en fazla ${SLUG_MAX} karakter.`}
+        hint={`Değişmez kısa kod (ör. merkez). Küçük harf, rakam ve tire; en az ${SLUG_MIN}, en fazla ${SLUG_MAX} karakter.`}
         htmlFor="sube-slug"
+        invalid={slugTrimmed.length > 0 && slugInvalid}
+        invalidText="Şube kodu yalnız küçük harf (a-z), rakam ve tire içerebilir; tire ile başlayıp bitemez. Türkçe karakter ve boşluk kullanma."
         label="Şube kodu"
       >
         <Input
@@ -489,7 +502,9 @@ function BranchCreateForm({
           className="min-h-11"
           id="sube-slug"
           maxLength={SLUG_MAX}
-          onChange={(event) => setDraft((p) => ({ ...p, slug: event.target.value }))}
+          onChange={(event) =>
+            setDraft((p) => ({ ...p, slug: event.target.value.toLowerCase() }))
+          }
           placeholder="merkez"
           value={draft.slug}
         />
@@ -583,7 +598,8 @@ function BranchEditForm({
   const invalid =
     nameTrimmed.length < NAME_MIN ||
     nameTrimmed.length > NAME_MAX ||
-    !isKnownProvinceOrEmpty(draft.city);
+    !isKnownProvinceOrEmpty(draft.city) ||
+    locationTooLong(draft);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -855,6 +871,14 @@ function LocationFields({
         />
       </Field>
     </>
+  );
+}
+
+function locationTooLong(draft: { city: string; district: string; addressLine: string }) {
+  return (
+    draft.city.trim().length > CITY_MAX ||
+    draft.district.trim().length > CITY_MAX ||
+    draft.addressLine.trim().length > ADDRESS_MAX
   );
 }
 

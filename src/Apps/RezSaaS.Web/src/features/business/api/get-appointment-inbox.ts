@@ -22,6 +22,8 @@ export type InboxHistoryStatus = (typeof inboxHistoryStatuses)[number];
 export type InboxView = "PendingApproval" | InboxHistoryStatus;
 
 export type BusinessAppointmentRequestPage = {
+  /** Backend'in bildirdigi sonraki sayfa varligi; totalCount ile birlikte kullanilir. */
+  hasMore: boolean;
   page: number;
   pageSize: number;
   requests: BusinessAppointmentRequest[];
@@ -84,6 +86,7 @@ async function fetchRequestPage(
   }
 
   return {
+    hasMore: data?.hasMore ?? false,
     page: data?.page ?? page,
     pageSize: data?.pageSize ?? pageSize,
     requests: data?.requests ?? [],

@@ -36,8 +36,8 @@ function describeStaffError(errorCode: string | null | undefined, status: number
     case "STAFF_INVALID_REQUEST":
       return "Personel adı 2 ile 200 karakter arasında olmalı.";
     case "STAFF_UNAVAILABLE_INVALID_REQUEST":
-      // Backend: bitis <= baslangic VEYA sebep > 200 karakter.
-      return "Bitiş zamanı başlangıçtan sonra olmalı; sebep en fazla 200 karakter olabilir.";
+      // Backend: baslangic/bitis eksik, bitis <= baslangic VEYA sebep > 200 karakter.
+      return "Başlangıç ve bitiş zorunlu; bitiş başlangıçtan sonra olmalı ve sebep en fazla 200 karakter olabilir.";
     case "STAFF_UNAVAILABLE_OVERLAP":
       return "Bu tarih aralığı bu personelin mevcut bir izniyle çakışıyor.";
     case "STAFF_HAS_UPCOMING_APPOINTMENTS":

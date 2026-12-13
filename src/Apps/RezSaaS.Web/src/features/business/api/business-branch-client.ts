@@ -53,7 +53,7 @@ const NETWORK_FAILURE = "Bağlantı kurulamadı. İnternetini kontrol edip tekra
 function describeBranchError(errorCode: string | null | undefined, status: number): string {
   switch (errorCode) {
     case "BRANCH_INVALID_REQUEST":
-      return "Şube bilgileri geçerli değil. Şube kodu ve adı 2 ile 64/200 karakter arasında olmalı.";
+      return "Şube bilgileri geçerli değil. Şube kodu küçük harf, rakam ve tireden oluşmalı; ad 2-200, il ve ilçe en fazla 120, adres en fazla 300 karakter olabilir. İl ve ilçe boş bırakılamaz.";
     case "BRANCH_INVALID_TIMEZONE":
       // Kuratorlu Select ile bu neredeyse imkansiz; yine de anlasilir kalsin.
       return "Seçilen zaman dilimi tanınmadı. Lütfen listeden geçerli bir zaman dilimi seç.";

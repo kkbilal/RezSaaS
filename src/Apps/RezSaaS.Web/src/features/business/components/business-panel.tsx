@@ -393,7 +393,7 @@ function TenantContextCard({
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="rounded-md border border-border bg-muted/60 p-3">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-medium text-muted-foreground">
             Aktif işletme
           </p>
           <p className="mt-1 font-medium text-foreground">

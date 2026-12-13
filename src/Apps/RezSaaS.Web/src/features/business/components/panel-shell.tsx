@@ -138,7 +138,7 @@ function PanelShellInner({
             {navGroups.map((group) => (
               <div key={group.id} className="space-y-1">
                 {!collapsed ? (
-                  <p className="px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--rs-muted)]">
+                  <p className="px-3 py-1 text-xs font-semibold text-[var(--rs-muted)]">
                     {group.label}
                   </p>
                 ) : null}
@@ -155,9 +155,10 @@ function PanelShellInner({
                       aria-current={active ? "page" : undefined}
                       className={cn(
                         // min-h-11 = 44px: dokunma hedefi. Panelin birincil cihazi resepsiyon tableti.
-                        "flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition",
+                        // Aktif oge: acik zemin + teal metin + sol isaret (tam teal dolgu degil).
+                        "relative flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition",
                         active
-                          ? "bg-[var(--rs-accent)] text-white shadow-[var(--rs-shadow-button)]"
+                          ? "bg-[var(--rs-accent-soft)] font-semibold text-[var(--rs-accent-strong)] before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-[var(--rs-accent)]"
                           : "text-[var(--rs-muted)] hover:bg-[var(--rs-surface-muted)] hover:text-[var(--rs-ink)]",
                         collapsed && "justify-center"
                       )}
@@ -167,7 +168,7 @@ function PanelShellInner({
                         <span className="truncate">{item.label}</span>
                       ) : null}
                       {!collapsed && badgeValue !== null ? (
-                        <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--rs-accent-soft)] px-1.5 text-[0.65rem] font-semibold text-[var(--rs-accent-strong)]">
+                        <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--rs-surface)] px-1.5 text-[0.65rem] font-semibold text-[var(--rs-accent-strong)] ring-1 ring-[var(--rs-accent-soft)]">
                           {badgeValue}
                         </span>
                       ) : null}
@@ -233,16 +234,16 @@ function PanelShellInner({
                       aria-current={active ? "page" : undefined}
                       className={cn(
                         // min-h-11 = 44px dokunma hedefi
-                        "flex min-h-11 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium",
+                        "relative flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium",
                         active
-                          ? "bg-[var(--rs-accent)] text-white"
+                          ? "bg-[var(--rs-accent-soft)] font-semibold text-[var(--rs-accent-strong)] before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-[var(--rs-accent)]"
                           : "text-[var(--rs-muted)]"
                       )}
                     >
                       {Icon ? <Icon aria-hidden className="size-4 shrink-0" /> : null}
                       <span className="truncate">{item.label}</span>
                       {badgeValue !== null ? (
-                        <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--rs-accent-soft)] px-1.5 text-[0.65rem] font-semibold text-[var(--rs-accent-strong)]">
+                        <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--rs-surface)] px-1.5 text-[0.65rem] font-semibold text-[var(--rs-accent-strong)] ring-1 ring-[var(--rs-accent-soft)]">
                           {badgeValue}
                         </span>
                       ) : null}

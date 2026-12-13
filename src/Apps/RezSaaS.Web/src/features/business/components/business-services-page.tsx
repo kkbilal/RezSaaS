@@ -28,9 +28,7 @@ import {
   canArchiveService,
   CATEGORY_MAX,
   CATEGORY_MIN,
-  describeServiceStatus,
   formatDuration,
-  formatPrice,
   formatPriceRange,
   NAME_MAX,
   NAME_MIN,
@@ -51,7 +49,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -95,7 +92,13 @@ import {
 } from "@/components/ui/table";
 import { useIsMobile } from "@/shared/hooks/use-mobile";
 import { cn } from "@/shared/lib/cn";
+import {
+  BUSINESS_CATEGORY_FALLBACK_LABEL,
+  getServiceCategoryLabel
+} from "@/shared/data/business-categories";
+import { formatMoney } from "@/shared/lib/money";
 import { EmptyState } from "@/shared/ui/empty-state";
+import { StatusBadge } from "@/shared/ui/status-badge";
 
 /**
  * HIZMETLER VE FIYATLAR -- IKI SEVIYELI KATALOG.
@@ -234,18 +237,12 @@ function ServiceForm({ onCancel, onSubmit, service, submitting }: ServiceFormPro
    YARDIMCI GORUNUMLER
    --------------------------------------------------------------------------- */
 
-function StatusBadge({ status }: { status: string | null | undefined }) {
-  const view = describeServiceStatus(status);
-
-  // Rozet METIN tasir; renk TEK sinyal degil.
-  return (
-    <Badge variant={view.tone === "active" ? "secondary" : "outline"}>
-      {view.label}
-    </Badge>
-  );
+/** Bir hizmetin fiyat ozeti. Cekilemeyen varyant listesi "fiyat yok" gibi gosterilmez. */
+/** Kategori ham anahtar olarak gosterilmez; paylasilan kategori haritasi kullanilir. */
+function formatServiceCategory(categoryKey: string | null | undefined) {
+  return getServiceCategoryLabel(categoryKey) ?? BUSINESS_CATEGORY_FALLBACK_LABEL;
 }
 
-/** Bir hizmetin fiyat ozeti. Cekilemeyen varyant listesi "fiyat yok" gibi gosterilmez. */
 function PriceSummary({ service }: { service: ServiceWithVariants }) {
   if (service.variantsUnavailable) {
     return (
@@ -634,7 +631,7 @@ export function BusinessServicesPage({
                           </TableCell>
                           <TableCell className="font-medium">{service.name}</TableCell>
                           <TableCell className="text-muted-foreground">
-                            {service.categoryKey}
+                            {formatServiceCategory(service.categoryKey)}
                           </TableCell>
                           <TableCell>
                             <VariantCountLabel service={service} />
@@ -708,7 +705,7 @@ export function BusinessServicesPage({
                         <span>
                           <span className="block font-medium">{service.name}</span>
                           <span className="block text-sm text-muted-foreground">
-                            {service.categoryKey}
+                            {formatServiceCategory(service.categoryKey)}
                           </span>
                         </span>
                       </button>
@@ -1031,7 +1028,7 @@ function VariantPanel({
                   </span>
                   {" · "}
                   <span className="tabular-nums font-medium text-foreground">
-                    {formatPrice(variant.priceAmount, variant.currencyCode)}
+                    {formatMoney(variant.priceAmount, variant.currencyCode)}
                   </span>
                   {" · "}
                   {resourceTypeLabel(variant)}

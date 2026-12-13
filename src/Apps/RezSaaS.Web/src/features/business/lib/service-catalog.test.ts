@@ -161,7 +161,7 @@ test("sure dakikadan okunabilir metne cevrilir", () => {
 test("gecersiz para birimi kodu Intl'i patlatmaz, ham yazilir", () => {
   // CurrencyCode serbest metin -> "XX" gibi bir kod gelebilir. Yanlis sembol basmaktansa
   // kodu oldugu gibi gosteririz.
-  assert.equal(formatPrice(400, "XX"), "400.00 XX");
+  assert.equal(formatPrice(400, "XX"), "400 XX");
   assert.ok(formatPrice(400, "TRY").includes("400"));
 });
 
@@ -219,6 +219,8 @@ test("fiyat girdisi hem virgul hem nokta ondaligi kabul eder", () => {
 
 test("gecersiz/belirsiz fiyat girdisi reddedilir", () => {
   assert.equal(parsePriceInput(""), null);
+  assert.equal(parsePriceInput("10000000000"), null, "backend ust siniri asilmis");
+  assert.equal(parsePriceInput("9999999999,99"), 9999999999.99);
   assert.equal(parsePriceInput("abc"), null);
   assert.equal(parsePriceInput("-5"), null);
   assert.equal(parsePriceInput("400,555"), null, "kurustan fazla ondalik kabul edilmis");

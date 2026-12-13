@@ -2,6 +2,7 @@
 
 import {
   getOperationDetails,
+  getRebookEndUtc,
   operationIsDestructive,
   operationNeedsTimeRange,
   type AppointmentOperationKind
@@ -54,7 +55,6 @@ import {
 
 export type OperationDraft = {
   appointment: BusinessAppointment;
-  endLocalValue: string;
   idempotencyKey: string;
   kind: AppointmentOperationKind;
   startLocalValue: string;
@@ -71,10 +71,6 @@ export function createOperationDraft(
 ): OperationDraft {
   return {
     appointment,
-    endLocalValue: toBranchDateTimeLocalValue(
-      appointment.endUtc,
-      appointment.branchTimeZoneId
-    ),
     idempotencyKey: createWebIdempotencyKey(`appointment-${kind}`),
     kind,
     startLocalValue: toBranchDateTimeLocalValue(
@@ -127,18 +123,9 @@ export function OperationSurface({
               value={draft.startLocalValue}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="appointment-end">Bitiş (şube saati)</Label>
-            <input
-              className="flex min-h-11 w-full rounded-md border bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              id="appointment-end"
-              onChange={(event) =>
-                onDraftChange({ endLocalValue: event.target.value })
-              }
-              type="datetime-local"
-              value={draft.endLocalValue}
-            />
-          </div>
+          <p className="self-end text-xs text-muted-foreground">
+            Bitiş saati hizmetlerin toplam süresine göre otomatik hesaplanır.
+          </p>
           {/* Girilen saatin hangi sube saatine denk geldigi GORUNUR yazilir. */}
           <p className="rounded-md bg-muted px-3 py-2 text-xs sm:col-span-2">
             Şube saati önizleme:{" "}
@@ -243,10 +230,7 @@ function formatDraftPreview(draft: OperationDraft): string {
     draft.startLocalValue,
     branchTimeZoneId
   );
-  const endUtc = parseBranchDateTimeLocalValue(
-    draft.endLocalValue,
-    branchTimeZoneId
-  );
+  const endUtc = startUtc ? getRebookEndUtc(draft.appointment, startUtc) : null;
 
   if (!startUtc || !endUtc) {
     return "Geçerli şube zamanı gir.";

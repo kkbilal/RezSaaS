@@ -63,7 +63,6 @@ export function useAppointmentOperations(tenantId: string | null) {
 
     const prepared = prepareAppointmentOperation({
       appointment: draft.appointment,
-      endLocalValue: draft.endLocalValue,
       idempotencyKey: draft.idempotencyKey,
       kind: draft.kind,
       startLocalValue: draft.startLocalValue,

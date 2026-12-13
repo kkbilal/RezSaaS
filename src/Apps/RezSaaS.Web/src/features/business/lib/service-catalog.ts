@@ -1,3 +1,5 @@
+import { formatMoney } from "../../../shared/lib/money.ts";
+
 /**
  * KATALOG (HIZMET + VARYANT) SUNUM VE SOZLESME MANTIGI.
  *
@@ -287,18 +289,8 @@ export function formatPrice(
   amount: number,
   currencyCode: string | null | undefined = CATALOG_CURRENCY
 ): string {
-  const code = normalizeCurrency(currencyCode);
-
-  try {
-    return new Intl.NumberFormat("tr-TR", {
-      currency: code,
-      maximumFractionDigits: 2,
-      minimumFractionDigits: 2,
-      style: "currency"
-    }).format(amount);
-  } catch {
-    return `${amount.toFixed(2)} ${code}`;
-  }
+  // Tek para formatlayicisi: shared/lib/money (tr-TR, kurus korunur, tam tutar kompakt).
+  return formatMoney(amount, normalizeCurrency(currencyCode));
 }
 
 /** 30 -> "30 dk", 60 -> "1 sa", 90 -> "1 sa 30 dk". */
@@ -386,6 +378,9 @@ export function describeServiceStatus(
  * ikisini karistirir. "1.250" girdisini 1250 mi 1.25 mi saymak gerektigi BELIRSIZ --
  * belirsiz girdiyi sessizce yorumlamak yerine reddediyoruz.
  */
+/** Backend siniri: priceAmount <= 9.999.999.999,99 (VARIANT_INVALID_REQUEST). */
+export const PRICE_MAX = 9_999_999_999.99;
+
 export function parsePriceInput(raw: string): number | null {
   const compact = raw.trim().replace(/\s/g, "");
 
@@ -401,7 +396,7 @@ export function parsePriceInput(raw: string): number | null {
 
   const value = Number(normalized);
 
-  return Number.isFinite(value) && value >= 0 ? value : null;
+  return Number.isFinite(value) && value >= 0 && value <= PRICE_MAX ? value : null;
 }
 
 /** Sure girdisi: tam sayi dakika, backend siniri 1..1440. */
@@ -442,8 +437,9 @@ export function describeCatalogError(
     case "VARIANT_NOT_FOUND":
       return "Seçenek bulunamadı. Liste güncel olmayabilir, sayfayı yenile.";
     case "SERVICE_INVALID_REQUEST":
+      return "Girilen bilgiler geçersiz. Hizmet adını ve kategorisini kontrol et.";
     case "VARIANT_INVALID_REQUEST":
-      return "Girilen bilgiler geçersiz. Ad, süre ve fiyatı kontrol et.";
+      return "Seçenek bilgileri geçersiz. Ad, süre (1-1440 dakika) ve fiyatı (zorunlu, en fazla 9.999.999.999,99) kontrol et.";
     case "MISSING_TENANT_CONTEXT":
       return "İşletme bilgisi doğrulanamadı. Sayfayı yenileyip tekrar dene.";
     default:

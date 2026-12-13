@@ -48,9 +48,11 @@ function describeError(errorCode: string | null | undefined, status: number): st
     case "RESOURCE_TYPE_INVALID_REQUEST":
       return "Anahtar ve görünen ad 2 ile 160 karakter arasında olmalı.";
     case "RESOURCE_TYPE_KEY_CONFLICT":
-      return "Bu anahtar zaten kullanımda. Farklı bir anahtar gir.";
+      return "Bu anahtarla bir kaynak türü zaten var. Farklı bir anahtar gir.";
     case "RESOURCE_TYPE_IN_USE":
-      return "Bu türe bağlı kaynaklar var. Önce o kaynakları başka bir türe taşı veya sil, sonra türü sil.";
+      return "Bu tür bir hizmet seçeneği veya kaynak tarafından kullanılıyor. Önce o seçeneklerin ve kaynakların türünü değiştir, sonra türü sil.";
+    case "BRANCH_NOT_FOUND":
+      return "Şube bulunamadı. Sayfayı yenileyip tekrar dene.";
     default:
       if (status === 403) return "Bu işlem için yetkin yok.";
       if (status === 401) return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";

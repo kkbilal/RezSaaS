@@ -24,8 +24,6 @@ export type AppointmentOperationKind =
 /** Ekranlardan gelen ham girdi: metin kutulari ve datetime-local degerleri SUBE saatindedir. */
 export type AppointmentOperationInput = {
   appointment: BusinessAppointment;
-  /** datetime-local degeri, SUBE saat diliminde. Yalnizca rebook icin. */
-  endLocalValue?: string;
   idempotencyKey: string;
   kind: AppointmentOperationKind;
   /** datetime-local degeri, SUBE saat diliminde. Yalnizca rebook icin. */
@@ -37,7 +35,6 @@ export type AppointmentOperationInput = {
 /** Dogrulanmis, UTC'ye cevrilmis, gonderilmeye hazir istek. */
 export type AppointmentOperationRequest = {
   appointmentId: string;
-  endUtc: string | null;
   idempotencyKey: string;
   kind: AppointmentOperationKind;
   resourceId: string | null;
@@ -79,11 +76,18 @@ export function prepareAppointmentOperation(
     };
   }
 
-  if (operationNeedsReason(input.kind) && text.length < 3) {
+  if (operationNeedsReason(input.kind) && text.length < minReasonLength) {
     return {
       ok: false,
       message:
-        "İptal, gelmedi ve yeniden planlama gibi kararlar için kısa sebep gerekli."
+        "İptal, gelmedi ve yeniden planlama gibi kararlar için en az 3 karakterlik kısa bir sebep yaz."
+    };
+  }
+
+  if (operationNeedsReason(input.kind) && text.length > maxReasonLength) {
+    return {
+      ok: false,
+      message: "Sebep en fazla 500 karakter olabilir."
     };
   }
 
@@ -91,28 +95,23 @@ export function prepareAppointmentOperation(
   const branchTimeZoneId = input.appointment.branchTimeZoneId;
 
   // Sube baska sehirde olabilir: girilen saat SUBE saatidir, tarayici saati DEGIL.
+  // parseBranchDateTimeLocalValue UTC ISO ('Z') dondurur; backend offset'siz degeri reddeder.
+  // Bitis GONDERILMEZ: backend hizmet surelerinin toplamindan turetir (serbest bitis yok).
   const startUtc = needsTimeRange
     ? parseBranchDateTimeLocalValue(input.startLocalValue ?? "", branchTimeZoneId)
     : null;
-  const endUtc = needsTimeRange
-    ? parseBranchDateTimeLocalValue(input.endLocalValue ?? "", branchTimeZoneId)
-    : null;
 
-  if (needsTimeRange && (!startUtc || !endUtc)) {
+  if (needsTimeRange && !startUtc) {
     return {
       ok: false,
-      message: "Başlangıç ve bitiş şube zamanı geçerli olmalı."
+      message: "Başlangıç şube zamanı geçerli olmalı."
     };
   }
 
-  if (
-    startUtc &&
-    endUtc &&
-    new Date(endUtc).getTime() <= new Date(startUtc).getTime()
-  ) {
+  if (needsTimeRange && startUtc && new Date(startUtc).getTime() <= Date.now()) {
     return {
       ok: false,
-      message: "Bitiş zamanı başlangıçtan sonra olmalı."
+      message: "Yeni başlangıç zamanı gelecekte olmalı."
     };
   }
 
@@ -120,7 +119,6 @@ export function prepareAppointmentOperation(
     ok: true,
     request: {
       appointmentId,
-      endUtc,
       idempotencyKey: input.idempotencyKey,
       kind: input.kind,
       resourceId: input.appointment.resourceId ?? null,
@@ -176,7 +174,7 @@ export async function runAppointmentOperation(
                   "/api/business/appointments/{appointmentId}/rebook",
                   {
                     body: {
-                      endUtc: request.endUtc!,
+                      endUtc: null,
                       reason: text,
                       resourceId: request.resourceId,
                       staffMemberId: request.staffMemberId,
@@ -216,6 +214,32 @@ export async function runAppointmentOperation(
       message: "Randevu işlemi şu anda tamamlanamadı. Lütfen tekrar dene."
     };
   }
+}
+
+/** Backend APPOINTMENT_INVALID_REASON sinirlari (trim sonrasi 3..500). */
+export const minReasonLength = 3;
+export const maxReasonLength = 500;
+
+/**
+ * Yeniden planlamada bitis = baslangic + mevcut randevunun suresi (hizmet satirlari toplami).
+ * Yalnizca onizleme icindir; backend bitisi kendisi turetir.
+ */
+export function getRebookEndUtc(
+  appointment: BusinessAppointment,
+  startUtc: string
+): string | null {
+  if (!appointment.startUtc || !appointment.endUtc) {
+    return null;
+  }
+
+  const durationMilliseconds =
+    new Date(appointment.endUtc).getTime() - new Date(appointment.startUtc).getTime();
+
+  if (!Number.isFinite(durationMilliseconds) || durationMilliseconds <= 0) {
+    return null;
+  }
+
+  return new Date(new Date(startUtc).getTime() + durationMilliseconds).toISOString();
 }
 
 export function operationNeedsReason(kind: AppointmentOperationKind) {
@@ -430,13 +454,37 @@ export function getOperationErrorCopy(
     case "APPOINTMENT_ALREADY_STARTED":
       return "Randevu başladı; artık iptal edilemez veya yeniden planlanamaz. Gerekirse Tamamlandı ya da Gelmedi olarak işaretle.";
     case "APPOINTMENT_ALREADY_CLOSED":
-      return "Bu randevu zaten kapanmış. Liste yenileniyor.";
+      return kind === "rebook"
+        ? "Bu randevu zaten kapanmış veya yeniden planlanmış. Liste yenileniyor."
+        : "Bu randevu zaten kapanmış. Liste yenileniyor.";
     case "APPOINTMENT_TARGET_UNAVAILABLE":
       return "Seçilen personel veya kaynak artık uygun değil.";
     case "APPOINTMENT_CONFLICT":
       return "Bu saat başka bir randevuyla çakışıyor.";
     case "APPOINTMENT_INVALID_REASON":
-      return "Sebep metni geçerli değil. Kısa ve operasyonel bir sebep yaz.";
+      return "Sebep 3 ile 500 karakter arasında olmalı. Kısa ve operasyonel bir sebep yaz.";
+    case "APPOINTMENT_INVALID_REQUEST":
+      return "Gönderilen bilgiler eksik veya geçersiz. Formu kontrol edip tekrar dene.";
+    case "APPOINTMENT_REBOOK_IN_PAST":
+      return "Yeni başlangıç zamanı geçmişte kalıyor. Gelecekte bir saat seç.";
+    case "APPOINTMENT_REBOOK_DURATION_MISMATCH":
+      return "Randevu süresi hizmetlerin toplam süresiyle uyuşmuyor. Formu yenileyip tekrar dene.";
+    case "APPOINTMENT_REBOOK_STAFF_INVALID":
+      return "Personel bu şubede bulunamadı. Listeyi yenileyip tekrar dene.";
+    case "APPOINTMENT_REBOOK_RESOURCE_INVALID":
+      return "Kaynak bu şubede bulunamadı. Listeyi yenileyip tekrar dene.";
+    case "APPOINTMENT_REBOOK_STAFF_INACTIVE":
+      return "Personel artık aktif değil; bu randevu onunla yeniden planlanamaz.";
+    case "APPOINTMENT_REBOOK_STAFF_SKILL_MISSING":
+      return "Personelin bu hizmet için gereken yetkinliği yok.";
+    case "APPOINTMENT_REBOOK_STAFF_UNAVAILABLE":
+      return "Personel bu saatte müsait değil (izin veya kapalı zaman). Başka bir saat seç.";
+    case "APPOINTMENT_REBOOK_RESOURCE_UNAVAILABLE":
+      return "Kaynak bu saatte kullanılamıyor (serviste değil veya bloklu). Başka bir saat seç.";
+    case "APPOINTMENT_REBOOK_RESOURCE_TYPE_MISMATCH":
+      return "Kaynak bu hizmetin gerektirdiği türde değil.";
+    case "APPOINTMENT_REBOOK_OUTSIDE_WORKING_HOURS":
+      return "Seçilen saat şubenin çalışma saatleri dışında kalıyor.";
     default:
       break;
   }

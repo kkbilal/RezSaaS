@@ -680,9 +680,10 @@ function SlotMechanicCard({ pendingCount }: { pendingCount: number }) {
       </CardHeader>
       <CardContent>
         <p className="text-sm text-muted-foreground">
-          Yanıtlanmayan talep{" "}
-          <strong className="font-medium text-foreground">24 saat</strong> sonra
-          kendiliğinden düşer. Her talebin kalan süresi kartında yazar.
+          Yanıtlanmayan talep en geç{" "}
+          <strong className="font-medium text-foreground">24 saat</strong>{" "}
+          içinde kendiliğinden düşer; randevu saati yakın taleplerde bu süre
+          daha kısadır. Her talebin kalan süresi kartında yazar.
           {pendingCount > 0
             ? ` Şu anda ${pendingCount} talep senin kararını bekliyor.`
             : ""}
@@ -818,9 +819,14 @@ function InboxPager({
   tenantId: string | null;
   view: InboxView;
 }) {
-  const pageCount = Math.max(1, Math.ceil(page.totalCount / Math.max(1, page.pageSize)));
+  const pageCount = Math.max(
+    page.page + (page.hasMore ? 1 : 0),
+    Math.ceil(page.totalCount / Math.max(1, page.pageSize)),
+    1
+  );
+  const hasNext = page.hasMore || page.page < pageCount;
 
-  if (pageCount <= 1) {
+  if (pageCount <= 1 && page.page <= 1) {
     return null;
   }
 
@@ -838,7 +844,7 @@ function InboxPager({
             <Link href={buildInboxHref(view, page.page - 1, tenantId)}>Önceki</Link>
           </Button>
         ) : null}
-        {page.page < pageCount ? (
+        {hasNext ? (
           <Button asChild className="min-h-11" size="sm" variant="outline">
             <Link href={buildInboxHref(view, page.page + 1, tenantId)}>Sonraki</Link>
           </Button>
@@ -1128,7 +1134,7 @@ function ConflictConfirmModal({
       {request ? (
         <div className="space-y-4">
           <div className="rounded-md border border-border bg-muted/60 p-3">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               Onaylayacağın talep
             </p>
             <p className="mt-1 font-medium text-foreground">
@@ -1509,9 +1515,12 @@ function formatRequestStart(request: BusinessAppointmentRequest) {
   return formatBranchDateTime(request.requestedStartUtc, request.branchTimeZoneId);
 }
 
-/** Musteri asla GUID ile gosterilmez; yalniz maskeli iletisim bilgisi kullanilir. */
+/** Musteri asla GUID ile gosterilmez; backend displayName (maskeli) once kullanilir. */
 function getCustomerHandle(request: BusinessAppointmentRequest) {
+  const displayName = request.customer?.displayName?.trim();
+
   return (
+    (displayName ? displayName : null) ??
     request.customer?.maskedEmail ??
     request.customer?.maskedPhone ??
     "Müşteri bilgisi paylaşılmadı"
