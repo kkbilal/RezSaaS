@@ -59,6 +59,21 @@ Default local backend:
 REZSAAS_API_BASE_URL=http://localhost:5252
 ```
 
+Environment variables (see `.env.example`):
+
+- `REZSAAS_API_BASE_URL` (required in production): backend base URL. Server
+  components read it at runtime (a missing value fails the first server call
+  with a clear error, not the build). The `/api` rewrite destination is read at
+  **build time**, so it must also be set when running `pnpm build`.
+- `REZSAAS_PUBLIC_ORIGIN` (optional, build time): when it starts with
+  `https://`, the CSP adds `upgrade-insecure-requests`. Leave empty for http.
+- Do **not** set `NEXT_PUBLIC_REZSAAS_API_BASE_URL`: the CSP is
+  `connect-src 'self'` and cookie auth is same-origin, so browser calls must go
+  through the `/api` rewrite.
+- SSR calls forward the visitor IP as `X-Forwarded-For` (right-most incoming
+  `X-Forwarded-For` entry, else `X-Real-IP`) so per-IP API rate limits apply per
+  visitor. Run the web app behind a proxy that sets these headers.
+
 The generated file is derived from
 `../../../artifacts/openapi/rezsaas-api-v1.json` and must not be edited
 manually.

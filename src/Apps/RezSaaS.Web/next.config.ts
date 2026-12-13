@@ -1,6 +1,21 @@
 import type { NextConfig } from "next";
 
-const apiBaseUrl = process.env.REZSAAS_API_BASE_URL ?? "http://localhost:5252";
+// BUILD-TIME: Next serializes rewrites() and headers() into the routes manifest during
+// `pnpm build`. REZSAAS_API_BASE_URL (the /api rewrite destination) and
+// REZSAAS_PUBLIC_ORIGIN (CSP upgrade-insecure-requests) must therefore be set when the
+// image is BUILT; changing them at runtime has no effect on the rewrite/CSP.
+const apiBaseUrl = process.env.REZSAAS_API_BASE_URL?.trim() || "http://localhost:5252";
+
+if (process.env.NODE_ENV === "production" && !process.env.REZSAAS_API_BASE_URL?.trim()) {
+  console.warn(
+    "[next.config] REZSAAS_API_BASE_URL is not set; the /api rewrite will proxy to http://localhost:5252."
+  );
+}
+
+// upgrade-insecure-requests only for https deployments. On http (localhost `pnpm start`,
+// plain-http staging) it would rewrite same-origin requests to https and break them.
+const publicOrigin = process.env.REZSAAS_PUBLIC_ORIGIN?.trim() ?? "";
+const isHttpsDeployment = publicOrigin.toLowerCase().startsWith("https://");
 
 // --- Guvenlik basliklari -------------------------------------------------------
 // Onceden HICBIRI yoktu: clickjacking'e acikti, CSP yoktu, MIME-sniff korumasi yoktu.
@@ -29,7 +44,7 @@ const CONTENT_SECURITY_POLICY = [
   "form-action 'self'",
   "object-src 'none'",
   "worker-src 'self' blob:",
-  "upgrade-insecure-requests"
+  ...(isHttpsDeployment ? ["upgrade-insecure-requests"] : [])
 ].join("; ");
 
 const SECURITY_HEADERS = [
