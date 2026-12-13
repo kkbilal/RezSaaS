@@ -137,6 +137,31 @@ public sealed class BookingCommandHardeningTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ParallelDoubleSubmitWithSameKeyAtLimitMinusOneReplaysWithoutLimitAbuse()
+    {
+        Guid tenantId = Guid.CreateVersion7();
+        Guid customerId = Guid.CreateVersion7();
+        BookingSecurityOptions options = new()
+        {
+            MaxConcurrentPendingRequestsPerUser = 2,
+            MaxRequestsPerUserPerDay = 20,
+        };
+        BookingIdempotencyContext idempotency = new("double-submit-key-hash", "double-submit-request-hash");
+
+        CreateAppointmentRequestResult existing = await CreateRequestAsync(tenantId, customerId, options);
+        Assert.True(existing.Succeeded);
+
+        CreateAppointmentRequestResult[] results = await Task.WhenAll(
+            Enumerable.Range(0, 2)
+                .Select(_ => CreateRequestAsync(tenantId, customerId, options, idempotency)));
+
+        Assert.All(results, result => Assert.True(result.Succeeded, result.ErrorCode));
+        Assert.Equal(results[0].AppointmentRequestId, results[1].AppointmentRequestId);
+        Assert.Equal(2, await CountRowsAsync("booking", "AppointmentRequests"));
+        Assert.Equal(0, await CountRowsAsync("admin", "AbuseEvents"));
+    }
+
+    [Fact]
     public async Task CustomerCannotCancelStartedAppointmentEvenWithZeroCutoff()
     {
         Guid tenantId = Guid.CreateVersion7();
@@ -332,7 +357,8 @@ public sealed class BookingCommandHardeningTests : IAsyncLifetime
     private async Task<CreateAppointmentRequestResult> CreateRequestAsync(
         Guid tenantId,
         Guid customerId,
-        BookingSecurityOptions options)
+        BookingSecurityOptions options,
+        BookingIdempotencyContext? idempotency = null)
     {
         TenantContextAccessor accessor = new() { TenantId = tenantId };
         await using BookingDbContext dbContext = new(CreateOptions<BookingDbContext>(), accessor);
@@ -353,7 +379,8 @@ public sealed class BookingCommandHardeningTests : IAsyncLifetime
                 Guid.CreateVersion7(),
                 testTime.AddDays(1),
                 testTime.AddDays(1).AddHours(1),
-                [new AppointmentRequestLineInput(Guid.CreateVersion7(), "Haircut", 60, 500, "TRY")]));
+                [new AppointmentRequestLineInput(Guid.CreateVersion7(), "Haircut", 60, 500, "TRY")],
+                Idempotency: idempotency));
     }
 
     private OperationScope CreateOperationScope(Guid tenantId)

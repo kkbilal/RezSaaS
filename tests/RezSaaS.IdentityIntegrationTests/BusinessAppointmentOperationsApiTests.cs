@@ -186,7 +186,7 @@ public sealed class BusinessAppointmentOperationsApiTests : IClassFixture<Identi
             DateOnly.FromDateTime(DateTime.UtcNow.AddDays(7)));
         string rebookOwnerToken = await RegisterOwnerAsync(rebookSeed);
         string rebookKey = $"rebook-{Guid.NewGuid():N}";
-        DateTimeOffset newStartUtc = rebookSeed.AvailableSlotStartUtc.AddDays(1);
+        DateTimeOffset newStartUtc = rebookSeed.AvailableSlotStartUtc.AddDays(7);
         DateTimeOffset newEndUtc = newStartUtc.AddMinutes(45);
 
         using HttpRequestMessage rebookRequest = CreateBusinessRequest(

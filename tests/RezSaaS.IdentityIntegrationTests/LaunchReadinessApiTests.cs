@@ -144,6 +144,31 @@ public sealed partial class LaunchReadinessApiTests : IClassFixture<IdentityApiF
     }
 
     [Fact]
+    public async Task ConfirmEmailRejectsMalformedLinksWith400()
+    {
+        HttpResponseMessage nonGuidUserId = await fixture.Client.GetAsync(
+            "/api/auth/confirmEmail?userId=x&code=y");
+        await AssertAuthInvalidRequestAsync(nonGuidUserId);
+
+        // Eksik/bos zorunlu query parametresi minimal API binding'inde (filtreden once) 400 doner.
+        HttpResponseMessage missingCode = await fixture.Client.GetAsync(
+            $"/api/auth/confirmEmail?userId={Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.BadRequest, missingCode.StatusCode);
+
+        HttpResponseMessage emptyCode = await fixture.Client.GetAsync(
+            $"/api/auth/confirmEmail?userId={Guid.NewGuid()}&code=");
+        Assert.Equal(HttpStatusCode.BadRequest, emptyCode.StatusCode);
+
+        HttpResponseMessage blankCode = await fixture.Client.GetAsync(
+            $"/api/auth/confirmEmail?userId={Guid.NewGuid()}&code=%20");
+        await AssertAuthInvalidRequestAsync(blankCode);
+
+        HttpResponseMessage longCode = await fixture.Client.GetAsync(
+            $"/api/auth/confirmEmail?userId={Guid.NewGuid()}&code={new string('a', 2049)}");
+        await AssertAuthInvalidRequestAsync(longCode);
+    }
+
+    [Fact]
     public async Task PlatformAdminCanProvisionTenantAndAddMembershipByEmail()
     {
         string ownerEmail = CreateEmail();
