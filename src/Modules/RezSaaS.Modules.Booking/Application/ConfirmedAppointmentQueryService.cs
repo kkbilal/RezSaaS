@@ -113,4 +113,74 @@ public sealed class ConfirmedAppointmentQueryService
                     .ToArray()))
             .ToArray();
     }
+
+    // Musteri randevu gecmisi penceresi: StartUtc DESC (+Id) sirasinda ilk `take` kayit ve
+    // sayfalanabilir toplam. Taninmayan status fail-closed (bos + 0).
+    public async Task<(IReadOnlyCollection<CustomerConfirmedAppointmentView> Items, int TotalCount)> GetOwnHistoryWindowAsync(
+        Guid customerUserAccountId,
+        Guid[] branchIds,
+        string? status,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        if (tenantContextAccessor.TenantId is null
+            || customerUserAccountId == Guid.Empty
+            || branchIds.Length == 0)
+        {
+            return ([], 0);
+        }
+
+        IQueryable<Appointment> query = dbContext.Appointments
+            .AsNoTracking()
+            .Where(entity => entity.CustomerUserAccountId == customerUserAccountId
+                && branchIds.Contains(entity.BranchId));
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!Enum.TryParse(status, ignoreCase: true, out AppointmentStatus parsed)
+                || !Enum.IsDefined(parsed))
+            {
+                return ([], 0);
+            }
+
+            query = query.Where(entity => entity.Status == parsed);
+        }
+
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        if (take <= 0 || totalCount == 0)
+        {
+            return ([], totalCount);
+        }
+
+        List<Appointment> appointments = await query
+            .Include(entity => entity.Lines)
+            .OrderByDescending(entity => entity.StartUtc)
+            .ThenByDescending(entity => entity.Id)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        return (appointments.Select(ToCustomerView).ToArray(), totalCount);
+    }
+
+    private static CustomerConfirmedAppointmentView ToCustomerView(Appointment entity)
+    {
+        return new CustomerConfirmedAppointmentView(
+            entity.Id,
+            entity.AppointmentRequestId,
+            entity.BranchId,
+            entity.StaffMemberId,
+            entity.ResourceId,
+            entity.StartUtc,
+            entity.EndUtc,
+            entity.Status.ToString(),
+            entity.Lines
+                .Select(line => new CustomerConfirmedAppointmentLineView(
+                    line.ServiceVariantId,
+                    line.ServiceNameSnapshot,
+                    line.DurationMinutes,
+                    line.PriceAmount,
+                    line.CurrencyCode))
+                .ToArray());
+    }
 }
