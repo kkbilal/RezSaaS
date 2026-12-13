@@ -553,6 +553,9 @@ def run(
         detail = payload.get("detail") if isinstance(payload, dict) else None
 
     # -- 3 ------------------------------------------------------------- admin girisi
+    # MFA acik mi? Duz giris "401 RequiresTwoFactor" donerse EVET. "Identity:MfaEnabled=false"
+    # iken login direkt 200 doner -> MFA kapali; 2FA enroll + step-up (adim 4-7) ATLANIR.
+    mfa_active = status == 401
     # 2FA acik bir admin'de duz giris "401 RequiresTwoFactor" doner -> TOTP ile tekrar dene.
     REPORT.start("Admin girisi (cookie)")
     if status == 401:
@@ -582,55 +585,63 @@ def run(
     else:
         REPORT.ok("HTTP 200, cookie alindi")
 
-    # -- 4 ---------------------------------------------------------- admin 2FA anahtari
-    REPORT.start("Admin 2FA anahtari (sharedKey)")
-    _, payload = admin.post("/api/auth/manage/2fa", {}, expect=(200,))
-    shared_key = payload.get("sharedKey") if isinstance(payload, dict) else None
-    if not shared_key:
-        REPORT.fail(f"sharedKey yanitta yok: {payload}")
-        return False
-    state[admin_email] = shared_key
-    save_state(state)  # sonraki kosularda giris icin gerekli
-    REPORT.ok("sharedKey alindi ve saklandi")
+    # -- 4-7 (YALNIZ MFA ACIKKEN) ------------------------------------------------------
+    # MFA kapali (Identity:MfaEnabled=false) iken: 2FA enroll + step-up ANLAMSIZ ve zararli
+    # (admin hesabina 2FA'yi geri acar). Bu adimlar yalniz MFA acikken kosar. Sonraki tum
+    # admin /api/admin/* cagrilari MFA kapaliyken step-up ISTEMEZ (policy gate).
+    if mfa_active:
+        # -- 4 ------------------------------------------------------ admin 2FA anahtari
+        REPORT.start("Admin 2FA anahtari (sharedKey)")
+        _, payload = admin.post("/api/auth/manage/2fa", {}, expect=(200,))
+        shared_key = payload.get("sharedKey") if isinstance(payload, dict) else None
+        if not shared_key:
+            REPORT.fail(f"sharedKey yanitta yok: {payload}")
+            return False
+        state[admin_email] = shared_key
+        save_state(state)  # sonraki kosularda giris icin gerekli
+        REPORT.ok("sharedKey alindi ve saklandi")
 
-    # -- 5 --------------------------------------------------------------- admin 2FA ac
-    REPORT.start("Admin 2FA etkinlestirme (TOTP)")
-    _, payload = admin.post(
-        "/api/auth/manage/2fa",
-        {"enable": True, "twoFactorCode": totp_fresh(shared_key)},
-        expect=(200,),
-    )
-    if not (isinstance(payload, dict) and payload.get("isTwoFactorEnabled")):
-        REPORT.fail(f"2FA acilamadi: {payload}")
-        return False
-    REPORT.ok("isTwoFactorEnabled=true")
+        # -- 5 ----------------------------------------------------------- admin 2FA ac
+        REPORT.start("Admin 2FA etkinlestirme (TOTP)")
+        _, payload = admin.post(
+            "/api/auth/manage/2fa",
+            {"enable": True, "twoFactorCode": totp_fresh(shared_key)},
+            expect=(200,),
+        )
+        if not (isinstance(payload, dict) and payload.get("isTwoFactorEnabled")):
+            REPORT.fail(f"2FA acilamadi: {payload}")
+            return False
+        REPORT.ok("isTwoFactorEnabled=true")
 
-    # -- 6 ------------------------------------------------------------------- step-up
-    # TUM /api/admin/* uclari PlatformAdminWithStepUp istiyor; privileged hesap icin
-    # 2FA olmadan step-up STEP_UP_MFA_REQUIRED ile reddedilir.
-    REPORT.start("Admin step-up (parola + TOTP)")
-    _, payload = admin.post(
-        "/api/session/step-up",
-        {
-            "password": admin_password,
-            "twoFactorCode": totp_fresh(shared_key),
-            "recoveryCode": None,
-        },
-        expect=(200,),
-    )
-    if not (isinstance(payload, dict) and payload.get("isSatisfied")):
-        REPORT.fail(f"step-up saglanmadi: {payload}")
-        return False
-    REPORT.ok(f"isSatisfied=true, method={payload.get('method')}")
+        # -- 6 --------------------------------------------------------------- step-up
+        # TUM /api/admin/* uclari PlatformAdminWithStepUp istiyor; privileged hesap icin
+        # 2FA olmadan step-up STEP_UP_MFA_REQUIRED ile reddedilir.
+        REPORT.start("Admin step-up (parola + TOTP)")
+        _, payload = admin.post(
+            "/api/session/step-up",
+            {
+                "password": admin_password,
+                "twoFactorCode": totp_fresh(shared_key),
+                "recoveryCode": None,
+            },
+            expect=(200,),
+        )
+        if not (isinstance(payload, dict) and payload.get("isSatisfied")):
+            REPORT.fail(f"step-up saglanmadi: {payload}")
+            return False
+        REPORT.ok(f"isSatisfied=true, method={payload.get('method')}")
 
-    # -- 7 -------------------------------------------------- step-up dogrulama (bootstrap)
-    REPORT.start("Session bootstrap ile step-up dogrulama")
-    _, payload = admin.get("/api/session/bootstrap", expect=(200,))
-    step_up = payload.get("stepUp", {}) if isinstance(payload, dict) else {}
-    if not step_up.get("isSatisfied"):
-        REPORT.fail(f"stepUp.isSatisfied != true: {payload}")
-        return False
-    REPORT.ok("stepUp.isSatisfied=true")
+        # -- 7 -------------------------------------------- step-up dogrulama (bootstrap)
+        REPORT.start("Session bootstrap ile step-up dogrulama")
+        _, payload = admin.get("/api/session/bootstrap", expect=(200,))
+        step_up = payload.get("stepUp", {}) if isinstance(payload, dict) else {}
+        if not step_up.get("isSatisfied"):
+            REPORT.fail(f"stepUp.isSatisfied != true: {payload}")
+            return False
+        REPORT.ok("stepUp.isSatisfied=true")
+    else:
+        REPORT.start("MFA durumu")
+        REPORT.ok("MFA KAPALI (Identity:MfaEnabled=false) -> 2FA enroll + step-up ATLANDI")
 
     # -- 8 ------------------------------------------------------------- owner kaydi
     # DIKKAT: POST /api/admin/tenants MEVCUT bir OwnerUserAccountId istiyor.

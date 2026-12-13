@@ -48,3 +48,7 @@ git_status.txt
 $(*
 
 
+
+# Python
+__pycache__/
+*.pyc
