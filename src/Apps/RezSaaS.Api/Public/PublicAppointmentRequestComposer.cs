@@ -13,7 +13,14 @@ namespace RezSaaS.Api.PublicApi;
 
 public sealed class PublicAppointmentRequestComposer
 {
+    private const string BeyondBookingHorizon = "PUBLIC_APPOINTMENT_REQUEST_BEYOND_HORIZON";
     private const string InvalidRequest = "PUBLIC_APPOINTMENT_REQUEST_INVALID";
+
+    /// <summary>
+    /// Bu kadar gunden ileri bir baslangic reddedilir (RTA-13). Tarih hesaplari (gun sinirlari,
+    /// AddDays) asiri degerlerde tasmasin diye bu kontrol HER tarih hesabindan once yapilir.
+    /// </summary>
+    public const int BookingHorizonDays = 365;
     private const string InvalidStatus = "PUBLIC_APPOINTMENT_REQUEST_INVALID_STATUS";
     private const string MultipleResourceTypesNotSupported = "MULTIPLE_RESOURCE_TYPES_NOT_SUPPORTED";
     private const string NotFound = "PUBLIC_APPOINTMENT_REQUEST_TARGET_NOT_FOUND";
@@ -37,6 +44,7 @@ public sealed class PublicAppointmentRequestComposer
     private readonly IOptions<PublicSlotSearchOptions> slotSearchOptions;
     private readonly TenantLifecycleQueryService tenantLifecycleQueryService;
     private readonly ITenantContextAccessor tenantContextAccessor;
+    private readonly TimeProvider timeProvider;
 
     public PublicAppointmentRequestComposer(
         PublicBusinessDirectoryService businessDirectoryService,
@@ -49,8 +57,10 @@ public sealed class PublicAppointmentRequestComposer
         CancelAppointmentRequestService cancelAppointmentRequestService,
         TenantLifecycleQueryService tenantLifecycleQueryService,
         IOptions<PublicSlotSearchOptions> slotSearchOptions,
-        ITenantContextAccessor tenantContextAccessor)
+        ITenantContextAccessor tenantContextAccessor,
+        TimeProvider timeProvider)
     {
+        this.timeProvider = timeProvider;
         this.businessDirectoryService = businessDirectoryService;
         this.catalogSchedulingService = catalogSchedulingService;
         this.availabilityQueryService = availabilityQueryService;
@@ -83,6 +93,17 @@ public sealed class PublicAppointmentRequestComposer
             return PublicAppointmentRequestCreateResult.Failure(
                 PublicAppointmentRequestCreateOutcome.BadRequest,
                 InvalidRequest);
+        }
+
+        // RTA-06: offset'li (or. +03:00) degerler UTC'ye normalize edilir; Npgsql timestamptz
+        // yalnizca sifir offset kabul eder.
+        DateTimeOffset startUtc = request.StartUtc.ToUniversalTime();
+
+        if (startUtc > timeProvider.GetUtcNow().AddDays(BookingHorizonDays))
+        {
+            return PublicAppointmentRequestCreateResult.Failure(
+                PublicAppointmentRequestCreateOutcome.BadRequest,
+                BeyondBookingHorizon);
         }
 
         PublicBusinessCompositionContext? business =
@@ -194,12 +215,12 @@ public sealed class PublicAppointmentRequestComposer
                 .ToArray();
 
             int durationMinutes = variants.Sum(entity => entity.DurationMinutes);
-            DateTimeOffset endUtc = request.StartUtc.AddMinutes(durationMinutes);
+            DateTimeOffset endUtc = startUtc.AddMinutes(durationMinutes);
             PublicAppointmentAssignment? assignment = await FindAvailableAssignmentAsync(
                 branch,
                 staffCandidates,
                 resourceCandidates,
-                request.StartUtc,
+                startUtc,
                 endUtc,
                 cancellationToken);
 
@@ -231,7 +252,7 @@ public sealed class PublicAppointmentRequestComposer
                         branch.Id,
                         assignment.StaffMemberId,
                         assignment.ResourceId,
-                        request.StartUtc,
+                        startUtc,
                         endUtc,
                         lines,
                         Idempotency: idempotency),
@@ -239,7 +260,7 @@ public sealed class PublicAppointmentRequestComposer
 
             if (!result.Succeeded)
             {
-                return MapCreateFailure(result.ErrorCode ?? InvalidRequest);
+                return MapCreateFailure(result);
             }
 
             return result.IsReplay
@@ -565,10 +586,12 @@ public sealed class PublicAppointmentRequestComposer
         return null;
     }
 
-    private static bool IsRequestShapeValid(PublicAppointmentRequestCreateRequest request)
+    private static bool IsRequestShapeValid(PublicAppointmentRequestCreateRequest? request)
     {
-        return !string.IsNullOrWhiteSpace(request.BranchSlug)
-            && request.ServiceVariantIds.Count > 0
+        // JSON govdesinde null/eksik alanlar non-nullable tiplere ragmen null gelebilir (RTA-13).
+        return request is not null
+            && !string.IsNullOrWhiteSpace(request.BranchSlug)
+            && request.ServiceVariantIds is { Count: > 0 }
             && request.ServiceVariantIds.All(entity => entity != Guid.Empty)
             && request.StaffMemberId != Guid.Empty
             && request.StartUtc != default;
@@ -611,13 +634,20 @@ public sealed class PublicAppointmentRequestComposer
             && slotOffset.Ticks % TimeSpan.FromMinutes(slotIntervalMinutes).Ticks == 0;
     }
 
-    private static PublicAppointmentRequestCreateResult MapCreateFailure(string errorCode)
+    private static PublicAppointmentRequestCreateResult MapCreateFailure(
+        CreateAppointmentRequestResult result)
     {
+        string errorCode = result.ErrorCode ?? InvalidRequest;
+
         if (TooManyRequestErrors.Contains(errorCode))
         {
-            return PublicAppointmentRequestCreateResult.Failure(
-                PublicAppointmentRequestCreateOutcome.TooManyRequests,
-                errorCode);
+            // CUS-14 / RTA-08: IP rate limiter'in govdesiz 429'undan ayirt edilebilsin diye
+            // errorCode + limit bilgisi doner.
+            return PublicAppointmentRequestCreateResult.LimitExceeded(
+                errorCode,
+                result.Limit,
+                result.CurrentCount,
+                result.WindowHours);
         }
 
         PublicAppointmentRequestCreateOutcome outcome = errorCode switch

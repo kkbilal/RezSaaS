@@ -34,6 +34,7 @@ namespace RezSaaS.Modules.Booking.Application;
 public sealed class CancelAppointmentByCustomerService
 {
     public const string AlreadyClosed = "APPOINTMENT_ALREADY_CLOSED";
+    public const string AlreadyStarted = "APPOINTMENT_ALREADY_STARTED";
     public const string CancelTooLate = "APPOINTMENT_CANCEL_TOO_LATE";
     public const string IdempotencyKeyReused = "IDEMPOTENCY_KEY_REUSED";
     public const string MissingTenantContext = "MISSING_TENANT_CONTEXT";
@@ -119,6 +120,13 @@ public sealed class CancelAppointmentByCustomerService
         if (appointment.Status != AppointmentStatus.Confirmed)
         {
             return CustomerAppointmentCancellationResult.Failure(AlreadyClosed);
+        }
+
+        // BASLAMIS / BITMIS randevu musteri tarafindan iptal EDILEMEZ -- cutoff 0 olsa bile.
+        // Aksi halde gelmeyen musteri ertesi gun iptal edip NoShow sinyalini silebilir (CUS-07).
+        if (now >= appointment.StartUtc)
+        {
+            return CustomerAppointmentCancellationResult.Failure(AlreadyStarted);
         }
 
         // IPTAL POLITIKASI -- BACKEND'DE zorlanir.

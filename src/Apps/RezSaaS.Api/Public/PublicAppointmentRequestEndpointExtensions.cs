@@ -9,11 +9,14 @@ public static class PublicAppointmentRequestEndpointExtensions
     public static IEndpointRouteBuilder MapPublicAppointmentRequestEndpoints(
         this IEndpointRouteBuilder endpoints)
     {
+        // RTA-09: booking-create rate limiter'i (slot spam korumasi) YALNIZCA POST create
+        // rotasina uygulanir. Musterinin kendi liste/detay/iptal rotalari daha gevsek ayri bir
+        // politika kullanir; aksi halde birkac create denemesi iptali bile 1 dk kilitler.
         RouteGroupBuilder publicBusinesses = endpoints
             .MapGroup("/api/public/businesses")
             .WithTags("Public Appointment Requests")
-            .RequireAuthorization()
-            .RequireRateLimiting(BookingRateLimitPolicyNames.AppointmentRequests);
+            .RequireAuthorization();
+        PublicAppointmentRequestReadRateLimiterPolicy customerReadPolicy = new();
 
         publicBusinesses.MapPost(
                 "/{slug}/appointment-requests",
@@ -42,7 +45,8 @@ public static class PublicAppointmentRequestEndpointExtensions
             .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status409Conflict)
             .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status422UnprocessableEntity)
-            .Produces(StatusCodes.Status429TooManyRequests);
+            .Produces<PublicAppointmentRequestLimitErrorResponse>(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(BookingRateLimitPolicyNames.AppointmentRequests);
 
         publicBusinesses.MapGet(
                 "/{slug}/appointment-requests",
@@ -69,7 +73,9 @@ public static class PublicAppointmentRequestEndpointExtensions
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status409Conflict)
-            .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status422UnprocessableEntity);
+            .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status422UnprocessableEntity)
+            .Produces(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(customerReadPolicy);
 
         publicBusinesses.MapGet(
                 "/{slug}/appointment-requests/{appointmentRequestId:guid}",
@@ -94,7 +100,9 @@ public static class PublicAppointmentRequestEndpointExtensions
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status409Conflict)
-            .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status422UnprocessableEntity);
+            .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status422UnprocessableEntity)
+            .Produces(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(customerReadPolicy);
 
         publicBusinesses.MapPost(
                 "/{slug}/appointment-requests/{appointmentRequestId:guid}/cancel",
@@ -121,7 +129,9 @@ public static class PublicAppointmentRequestEndpointExtensions
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status409Conflict)
-            .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status422UnprocessableEntity);
+            .Produces<PublicAppointmentRequestErrorResponse>(StatusCodes.Status422UnprocessableEntity)
+            .Produces(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(customerReadPolicy);
 
         // MUSTERI RANDEVU IPTALI -- lansman blokajiydi.
         //
@@ -171,7 +181,9 @@ public static class PublicAppointmentRequestEndpointExtensions
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces<PublicAppointmentCancellationErrorResponse>(StatusCodes.Status404NotFound)
             .Produces<PublicAppointmentCancellationErrorResponse>(StatusCodes.Status409Conflict)
-            .Produces<PublicAppointmentCancellationErrorResponse>(StatusCodes.Status422UnprocessableEntity);
+            .Produces<PublicAppointmentCancellationErrorResponse>(StatusCodes.Status422UnprocessableEntity)
+            .Produces(StatusCodes.Status429TooManyRequests)
+            .RequireRateLimiting(customerReadPolicy);
 
         return endpoints;
     }
@@ -203,7 +215,9 @@ public static class PublicAppointmentRequestEndpointExtensions
             PublicAppointmentRequestCreateOutcome.Forbidden => Results.Forbid(),
             PublicAppointmentRequestCreateOutcome.NotFound => Results.NotFound(error),
             PublicAppointmentRequestCreateOutcome.Conflict => Results.Conflict(error),
-            PublicAppointmentRequestCreateOutcome.TooManyRequests => Results.StatusCode(StatusCodes.Status429TooManyRequests),
+            PublicAppointmentRequestCreateOutcome.TooManyRequests => result.LimitError is not null
+                ? Results.Json(result.LimitError, statusCode: StatusCodes.Status429TooManyRequests)
+                : Results.Json(error, statusCode: StatusCodes.Status429TooManyRequests),
             _ => Results.UnprocessableEntity(error),
         };
     }

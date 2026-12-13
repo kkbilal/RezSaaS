@@ -33,6 +33,25 @@ public sealed record PublicAppointmentRequestCreateResult(
             ErrorCode: null);
     }
 
+    /// <summary>Kullanici basina talep limiti asildiginda 429 govdesi.</summary>
+    public PublicAppointmentRequestLimitErrorResponse? LimitError { get; init; }
+
+    public static PublicAppointmentRequestCreateResult LimitExceeded(
+        string errorCode,
+        int? limit,
+        int? currentCount,
+        int? windowHours)
+    {
+        return Failure(PublicAppointmentRequestCreateOutcome.TooManyRequests, errorCode) with
+        {
+            LimitError = new PublicAppointmentRequestLimitErrorResponse(
+                errorCode,
+                limit ?? 0,
+                currentCount ?? 0,
+                windowHours),
+        };
+    }
+
     public static PublicAppointmentRequestCreateResult Failure(
         PublicAppointmentRequestCreateOutcome outcome,
         string errorCode)
