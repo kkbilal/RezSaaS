@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 
@@ -40,6 +40,12 @@ export const metadata: Metadata = {
     default: "RezSaaS",
     template: "%s | RezSaaS"
   }
+};
+
+// Tema zorunlu acik (dark henuz dogrulanmadi): tarayici UI'si da acik boyanir.
+export const viewport: Viewport = {
+  colorScheme: "light",
+  themeColor: "#faf8f5"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

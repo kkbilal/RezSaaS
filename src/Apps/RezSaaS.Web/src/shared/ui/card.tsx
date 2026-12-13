@@ -13,8 +13,9 @@ export function Card({
   return (
     <section
       className={cn(
-        "rounded-[1.25rem] border border-[var(--rs-border)] bg-[var(--rs-glass)] shadow-[var(--rs-shadow-card)] backdrop-blur-xl transition-colors duration-200",
-        interactive && "cursor-pointer hover:bg-[var(--rs-glass-strong)]",
+        "rounded-lg border border-[var(--rs-border)] bg-[var(--rs-surface)] transition-[border-color,box-shadow] duration-[var(--rs-duration-base)] ease-[var(--rs-ease-out)]",
+        interactive &&
+          "cursor-pointer hover:border-[color-mix(in_srgb,var(--rs-accent)_40%,transparent)] hover:shadow-[var(--rs-shadow-lift)]",
         className
       )}
       {...props}
@@ -30,7 +31,7 @@ export function CardTitle({ className, ...props }: ComponentPropsWithoutRef<"h2"
   return (
     <h2
       className={cn(
-        "text-xl font-semibold tracking-[-0.035em] text-[var(--rs-ink)]",
+        "text-xl font-semibold tracking-[-0.01em] text-[var(--rs-ink)]",
         className
       )}
       {...props}

@@ -60,18 +60,18 @@ test("button primitive keeps variants and keyboard focus states", () => {
   }
 });
 
-test("dialog primitive keeps modal semantics and escape handling", () => {
+test("dialog primitive keeps modal semantics, escape and focus management", () => {
   const dialog = readSource("dialog.tsx");
+  // Radix Dialog: focus trap, ilk focus, kapaninca focus'u tetikleyene iade ve Escape.
   const requiredContracts = [
     "DialogOverlay",
     "DialogPanel",
     "DialogFormPanel",
-    "window.addEventListener(\"keydown\"",
-    "event.key === \"Escape\"",
-    "aria-labelledby={titleId}",
-    "aria-describedby={descriptionId}",
-    "aria-modal=\"true\"",
-    "role=\"dialog\""
+    "DialogPrimitive.Root",
+    "DialogPrimitive.Content",
+    "onEscapeKeyDown",
+    "useLabelledByHeading",
+    "aria-describedby={descriptionId}"
   ];
 
   for (const contract of requiredContracts) {
@@ -184,17 +184,26 @@ test("global tokens are LIGHT-FIRST and expose the shadcn token layer", () => {
   // Eski sozlesme dark-only bir paleti (--rs-bg: #080c14, color-scheme: dark) assert ediyordu.
   // docs/29 karari: LIGHT-FIRST + cift tema. Hedef kullanici salon isletmecisi -- gun isiginda,
   // camekan onunde, tablette calisiyor.
+  // Palet (research V1): sicak tas notrler + derin teal. Dark tema dogrulanmadigi icin
+  // zorunlu acik tema (V20): OS auto-dark KAPALI, `dark:` yalniz acik data-theme ile.
   const requiredContracts = [
     "color-scheme: light",
-    "--rs-bg: #f6f7fa", // acik zemin (eskiden #080c14)
-    "--rs-accent: #4f46e5",
+    "--rs-bg: #faf8f5",
+    "--rs-accent: #0f5c54",
+    "--primary: #0f5c54",
+    // Kontrol kenari >= 3:1 (WCAG 1.4.11)
+    "--input: #8f8679",
     // shadcn token katmani Tailwind utility'lerine bagli olmali (bg-background vb.)
     "@theme inline",
     "--color-background: var(--background)",
     "--color-sidebar: var(--sidebar)",
-    // Dark tema kaybolmadi: acik tercih + isletim sistemi tercihi
-    '[data-theme="dark"]',
-    "@media (prefers-color-scheme: dark)",
+    // Statu ciftleri tek kaynaktan
+    "--status-pending-bg",
+    "--status-confirmed-fg",
+    // Motion tokenlari + global kill-switch
+    "--rs-ease-out",
+    "--rs-duration-fast",
+    "animation-duration: 0.01ms !important",
     // Korunan yardimci siniflar (mevcut componentler kullaniyor)
     "rs-gradient-text",
     "rs-gradient-bg",
@@ -204,6 +213,40 @@ test("global tokens are LIGHT-FIRST and expose the shadcn token layer", () => {
   for (const contract of requiredContracts) {
     assertIncludes(css, contract);
   }
+
+  // OS tercihiyle yarim-boyanmis dark ekran olusmasin.
+  assert.ok(
+    !css.includes("@media (prefers-color-scheme: dark)"),
+    "prefers-color-scheme: dark auto-switch geri gelmis; dark tema dogrulanmadan acilamaz."
+  );
+  assert.ok(!css.includes("#4f46e5"), "eski indigo palet geri gelmis");
+});
+
+test("status badge maps every backend enum to Turkish text with an icon", () => {
+  const badge = readSource("status-badge.tsx");
+  const requiredContracts = [
+    '"Onay bekliyor"',
+    '"Onaylandı"',
+    '"Reddedildi"',
+    '"Süresi doldu"',
+    '"Başka talep seçildi"',
+    '"Tamamlandı"',
+    '"Gelmedi"',
+    '"İptal edildi"',
+    '"Bilinmiyor"',
+    "OutOfService",
+    "TemporaryBan",
+    "Elevated",
+    "Dismissed",
+    "aria-hidden"
+  ];
+
+  for (const contract of requiredContracts) {
+    assertIncludes(badge, contract);
+  }
+
+  // Ham enum degeri kullaniciya asla gosterilmez.
+  assert.ok(!badge.includes("?? status}"), "bilinmeyen statu ham deger olarak gosteriliyor");
 });
 
 test("dark glassmorphism kaliplari geri gelmemis olmali", () => {

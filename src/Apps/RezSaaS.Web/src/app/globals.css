@@ -1,33 +1,23 @@
 @import "tailwindcss";
 
 /*
-  TEMA: LIGHT-FIRST + cift tema.  (bkz. docs/29 -> Tema karari)
+  TEMA: LIGHT-ONLY (zorunlu acik tema). Bkz. docs/29 -> Tema karari.
 
   Neden: hedef kullanici salon isletmecisi. Gun isiginda, camekan onunde, elinde
-  resepsiyon tableti ile calisiyor. Dark-only bir operasyon paneli okunabilirlik ve
-  WCAG kontrast acisindan savunulamazdi. Public kesif/profil sayfalari da tuketiciye
-  acik ve SEO'lu -- piyasa normu light.
+  resepsiyon tableti ile calisiyor. Dark tema henuz gorsel QA'dan gecmedi; isletim
+  sistemi tercihine gore yarim-boyanmis ekran uretmesin diye OS auto-dark KAPALI
+  (color-scheme: light). Dark ancak dogrulandiktan sonra data-theme ile geri acilir.
 
-  MIGRASYON STRATEJISI (onemli):
-  --rs-* token ISIMLERI KORUNDU, sadece DEGERLERI light'a cevrildi. Mevcut 83 component
-  bu isimleri kullaniyor; tek dosya degistirerek hepsi light'a gecti. Toplu find-replace
-  yapilmadi -- o riskli olurdu.
+  PALET (research V1): sicak tas notrler + derin teal birincil (#0F5C54) + idareli
+  terracotta vurgu (#B4532A). Kontrastlar WCAG AA hesaplandi (kontrol kenarlari >= 3:1).
 
-  Dark tema <html data-theme="dark"> ile veya isletim sistemi tercihiyle devreye girer.
+  MIGRASYON STRATEJISI: --rs-* ve shadcn token ISIMLERI KORUNDU, yalniz DEGERLER
+  degisti. Tum componentler tek dosyadan yeni paleti miras alir.
 */
 
-@custom-variant dark {
-  /* Acik tercih: data-theme="dark" her zaman kazanir */
-  &:where([data-theme="dark"], [data-theme="dark"] *) {
-    @slot;
-  }
-  /* Tercih belirtilmemisse isletim sistemine uy */
-  @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
-      @slot;
-    }
-  }
-}
+/* `dark:` utility'leri YALNIZ acik data-theme="dark" ile calisir; uygulama bunu
+   hic set etmez -> prefers-color-scheme: dark olan cihazda da acik tema kalir. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* ---------------------------------------------------------------------------
    shadcn/ui token katmani -- Tailwind utility'lerine baglar (bg-background vb.)
@@ -41,14 +31,18 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-strong: var(--primary-strong);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-highlight: var(--highlight);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-soft-foreground: var(--destructive-soft-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -73,277 +67,146 @@
   --font-serif: var(--rs-font-serif);
   --font-mono: var(--rs-font-mono);
 
+  /* 12px kart/dialog (lg), 10px kontrol (md), 8px kucuk (sm), 16px sheet/hero (xl) */
   --radius-sm: calc(var(--rs-radius) - 4px);
   --radius-md: calc(var(--rs-radius) - 2px);
   --radius-lg: var(--rs-radius);
   --radius-xl: calc(var(--rs-radius) + 4px);
+  --radius-2xl: calc(var(--rs-radius) + 8px);
+
+  --shadow-card: var(--rs-shadow-card);
+  --shadow-soft: var(--rs-shadow-soft);
+  --shadow-lift: var(--rs-shadow-lift);
+
+  --ease-out-soft: var(--rs-ease-out);
 }
 
 /* ---------------------------------------------------------------------------
-   LIGHT (varsayilan)
+   LIGHT (tek tema)
    --------------------------------------------------------------------------- */
 :root {
   color-scheme: light;
 
   /* --- shadcn tokenlari --- */
-  --background: #ffffff;
-  --foreground: #14161c;
+  --background: #faf8f5;
+  --foreground: #1c1917;
   --card: #ffffff;
-  --card-foreground: #14161c;
+  --card-foreground: #1c1917;
   --popover: #ffffff;
-  --popover-foreground: #14161c;
-  --primary: #4f46e5;
+  --popover-foreground: #1c1917;
+  --primary: #0f5c54;
+  --primary-strong: #0b4a44;
   --primary-foreground: #ffffff;
-  --secondary: #f1f3f7;
-  --secondary-foreground: #14161c;
-  --muted: #f1f3f7;
-  --muted-foreground: #64708a;
-  --accent: #eef1fb;
-  --accent-foreground: #3730a3;
-  --destructive: #dc2626;
+  --secondary: #f1ede7;
+  --secondary-foreground: #1c1917;
+  --muted: #f1ede7;
+  --muted-foreground: #6b6259;
+  --accent: #e7f1ef;
+  --accent-foreground: #0b4a44;
+  /* Terracotta: idareli vurgu (hero italik kelime, now-line, fiyat vurgusu). */
+  --highlight: #b4532a;
+  --destructive: #b42318;
   --destructive-foreground: #ffffff;
-  --border: #e3e6ec;
-  --input: #e3e6ec;
-  --ring: #4f46e5;
+  --destructive-soft: #fbe9e7;
+  --destructive-soft-foreground: #9f1d14;
+  /* Dekoratif ayirici: #E8E2DA. Kontrol kenari (input/select/checkbox) >= 3:1 -> #8F8679. */
+  --border: #e8e2da;
+  --input: #8f8679;
+  --ring: #0f5c54;
 
-  --chart-1: #4f46e5;
-  --chart-2: #7c3aed;
-  --chart-3: #0891b2;
-  --chart-4: #d97706;
-  --chart-5: #059669;
+  --chart-1: #0f5c54;
+  --chart-2: #b4532a;
+  --chart-3: #1e4a8c;
+  --chart-4: #7a4b00;
+  --chart-5: #14532d;
 
-  --sidebar: #fbfbfd;
-  --sidebar-foreground: #14161c;
-  --sidebar-primary: #4f46e5;
+  --sidebar: #f4f0ea;
+  --sidebar-foreground: #1c1917;
+  --sidebar-primary: #0f5c54;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eef1fb;
-  --sidebar-accent-foreground: #3730a3;
-  --sidebar-border: #e3e6ec;
-  --sidebar-ring: #4f46e5;
+  --sidebar-accent: #ffffff;
+  --sidebar-accent-foreground: #0b4a44;
+  --sidebar-border: #e8e2da;
+  --sidebar-ring: #0f5c54;
 
-  /* --- legacy --rs-* tokenlari (83 component bunlari kullaniyor) --- */
-  --rs-bg: #f6f7fa;
-  --rs-bg-deep: #eef0f5;
+  /* --- Statu ciftleri (research V2): yumusak zemin + koyu metin, hepsi >= 6.7:1 --- */
+  --status-pending-bg: #fdf3dc;
+  --status-pending-fg: #7a4b00;
+  --status-confirmed-bg: #e6f3ea;
+  --status-confirmed-fg: #14532d;
+  --status-declined-bg: #fbe9e7;
+  --status-declined-fg: #9f1d14;
+  --status-neutral-bg: #eceff1;
+  --status-neutral-fg: #3f4a54;
+  --status-completed-bg: #e5eefb;
+  --status-completed-fg: #1e4a8c;
+
+  /* --- legacy --rs-* tokenlari (componentler bunlari kullaniyor) --- */
+  --rs-bg: #faf8f5;
+  --rs-bg-deep: #f1ede7;
   --rs-surface: #ffffff;
   --rs-surface-strong: #ffffff;
-  --rs-surface-muted: #f1f3f7;
+  --rs-surface-muted: #f4f0ea;
 
   /* "glass" artik cam degil, duz yuzey. Componentlerdeki backdrop-blur zararsiz kalir. */
   --rs-glass: #ffffff;
   --rs-glass-strong: #ffffff;
 
-  --rs-border: #e3e6ec;
-  --rs-border-strong: #cfd4de;
+  --rs-border: #e8e2da;
+  /* Hover/vurgu kenari (dekoratif). Kontrol kenarlari --input (>= 3:1) kullanir. */
+  --rs-border-strong: #d3cabe;
 
-  --rs-ink: #14161c;
-  --rs-ink-soft: #3c4250;
-  --rs-muted: #64708a;
-  --rs-muted-strong: #4b5563;
+  --rs-ink: #1c1917;
+  --rs-ink-soft: #3d3731;
+  --rs-muted: #6b6259;
+  --rs-muted-strong: #4f4841;
 
-  --rs-accent: #4f46e5;
-  --rs-accent-strong: #4338ca;
-  --rs-accent-soft: rgba(79, 70, 229, 0.10);
-  --rs-accent-violet: #7c3aed;
-  --rs-accent-violet-soft: rgba(124, 58, 237, 0.10);
+  --rs-accent: #0f5c54;
+  --rs-accent-strong: #0b4a44;
+  --rs-accent-soft: #e7f1ef;
+  /* Isim tarihsel (eskiden mor); deger artik terracotta vurgu. */
+  --rs-accent-violet: #b4532a;
+  --rs-accent-violet-soft: rgba(180, 83, 42, 0.1);
 
-  --rs-success: #059669;
-  --rs-success-soft: rgba(5, 150, 105, 0.12);
-  --rs-warning: #b45309;
-  --rs-warning-border: rgba(180, 83, 9, 0.28);
-  --rs-warning-soft: rgba(180, 83, 9, 0.12);
-  --rs-danger: #dc2626;
-  --rs-danger-strong: #b91c1c;
-  --rs-danger-soft: rgba(220, 38, 38, 0.10);
-  --rs-neutral-soft: rgba(20, 22, 28, 0.05);
-  --rs-focus: #4f46e5;
+  --rs-success: #14532d;
+  --rs-success-soft: #e6f3ea;
+  --rs-warning: #7a4b00;
+  --rs-warning-border: rgba(122, 75, 0, 0.24);
+  --rs-warning-soft: #fdf3dc;
+  --rs-danger: #b42318;
+  --rs-danger-strong: #9f1d14;
+  --rs-danger-soft: #fbe9e7;
+  --rs-neutral-soft: rgba(28, 25, 23, 0.05);
+  --rs-focus: #0f5c54;
 
-  --rs-radius: 0.625rem;
+  --rs-radius: 0.75rem;
   --rs-radius-lg: 1rem;
-  --rs-radius-xl: 1.5rem;
+  --rs-radius-xl: 1.25rem;
 
-  --rs-shadow-card: 0 1px 2px rgba(20, 22, 28, 0.04), 0 8px 24px rgba(20, 22, 28, 0.06);
-  --rs-shadow-soft: 0 1px 2px rgba(20, 22, 28, 0.04), 0 2px 8px rgba(20, 22, 28, 0.05);
-  --rs-shadow-button: 0 1px 2px rgba(20, 22, 28, 0.08), 0 2px 8px rgba(79, 70, 229, 0.18);
+  /* Sicak golgeler (rgba 28,25,23). Paneller border-first; golge kart/overlay icin. */
+  --rs-shadow-card: 0 1px 2px rgba(28, 25, 23, 0.05), 0 6px 20px rgba(28, 25, 23, 0.06);
+  --rs-shadow-soft: 0 1px 2px rgba(28, 25, 23, 0.04), 0 2px 8px rgba(28, 25, 23, 0.05);
+  --rs-shadow-lift: 0 2px 4px rgba(28, 25, 23, 0.06), 0 12px 32px rgba(28, 25, 23, 0.1);
+  --rs-shadow-button: 0 1px 2px rgba(28, 25, 23, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 
-  --rs-chart-1: #4f46e5;
-  --rs-chart-2: #7c3aed;
-  --rs-chart-3: #0891b2;
-  --rs-chart-4: #d97706;
-  --rs-chart-5: #059669;
+  --rs-chart-1: #0f5c54;
+  --rs-chart-2: #b4532a;
+  --rs-chart-3: #1e4a8c;
+  --rs-chart-4: #7a4b00;
+  --rs-chart-5: #14532d;
+
+  /* --- Motion (research V5): yalniz transform/opacity animasyonu --- */
+  --rs-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --rs-duration-fast: 120ms;
+  --rs-duration-base: 200ms;
+  --rs-duration-slow: 400ms;
 
   /* next/font degiskenleri (layout.tsx'te self-host edilir) */
   --rs-font-sans: var(--rs-font-sans-src), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --rs-font-display: var(--rs-font-display-src), var(--rs-font-sans-src), sans-serif;
-  /* Editorial Lux: Fraunces serif SADECE ana sayfa (koz) basliklari icin (font-serif utility). */
+  /* Fraunces serif SADECE hero/editorial vurgu icin (font-serif utility). */
   --rs-font-serif: var(--rs-font-serif-src), ui-serif, Georgia, "Times New Roman", serif;
   --rs-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-}
-
-/* ---------------------------------------------------------------------------
-   DARK -- acik tercih (data-theme="dark") veya isletim sistemi tercihi
-   --------------------------------------------------------------------------- */
-/* NOT: CSS'te mixin yok ve @media bir selector listesinin icine yazilamaz.
-   Bu yuzden dark degerleri bilincli olarak IKI blokta tekrarlanir:
-     1) :root[data-theme="dark"]              -> kullanicinin acik tercihi
-     2) @media (prefers-color-scheme: dark)   -> tercih yoksa isletim sistemi
-   Ikisi ayni degerleri tasir; birini degistirirken digerini de guncelle. */
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-
-  --background: #0d1017;
-  --foreground: #eef0f6;
-  --card: #141822;
-  --card-foreground: #eef0f6;
-  --popover: #141822;
-  --popover-foreground: #eef0f6;
-  --primary: #818cf8;
-  --primary-foreground: #10121a;
-  --secondary: #1b2130;
-  --secondary-foreground: #eef0f6;
-  --muted: #1b2130;
-  --muted-foreground: #9aa4bb;
-  --accent: #1e2438;
-  --accent-foreground: #c7d2fe;
-  --destructive: #f87171;
-  --destructive-foreground: #10121a;
-  --border: #262d3d;
-  --input: #262d3d;
-  --ring: #818cf8;
-
-  --chart-1: #818cf8;
-  --chart-2: #a78bfa;
-  --chart-3: #22d3ee;
-  --chart-4: #fbbf24;
-  --chart-5: #34d399;
-
-  --sidebar: #10141d;
-  --sidebar-foreground: #eef0f6;
-  --sidebar-primary: #818cf8;
-  --sidebar-primary-foreground: #10121a;
-  --sidebar-accent: #1e2438;
-  --sidebar-accent-foreground: #c7d2fe;
-  --sidebar-border: #262d3d;
-  --sidebar-ring: #818cf8;
-
-  --rs-bg: #0d1017;
-  --rs-bg-deep: #090b11;
-  --rs-surface: #141822;
-  --rs-surface-strong: #1b2130;
-  --rs-surface-muted: #1b2130;
-  --rs-glass: #141822;
-  --rs-glass-strong: #1b2130;
-  --rs-border: #262d3d;
-  --rs-border-strong: #333c50;
-  --rs-ink: #eef0f6;
-  --rs-ink-soft: #c3c9d6;
-  --rs-muted: #9aa4bb;
-  --rs-muted-strong: #c3c9d6;
-  --rs-accent: #6366f1;
-  --rs-accent-strong: #818cf8;
-  --rs-accent-soft: rgba(99, 102, 241, 0.18);
-  --rs-accent-violet: #8b5cf6;
-  --rs-accent-violet-soft: rgba(139, 92, 246, 0.18);
-  --rs-success: #34d399;
-  --rs-success-soft: rgba(52, 211, 153, 0.16);
-  --rs-warning: #fbbf24;
-  --rs-warning-border: rgba(251, 191, 36, 0.3);
-  --rs-warning-soft: rgba(251, 191, 36, 0.16);
-  --rs-danger: #f87171;
-  --rs-danger-strong: #ef4444;
-  --rs-danger-soft: rgba(248, 113, 113, 0.16);
-  --rs-neutral-soft: rgba(255, 255, 255, 0.06);
-  --rs-focus: #818cf8;
-
-  --rs-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
-  --rs-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.3);
-  --rs-shadow-button: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(99, 102, 241, 0.28);
-
-  --rs-chart-1: #818cf8;
-  --rs-chart-2: #a78bfa;
-  --rs-chart-3: #22d3ee;
-  --rs-chart-4: #fbbf24;
-  --rs-chart-5: #34d399;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-
-    --background: #0d1017;
-    --foreground: #eef0f6;
-    --card: #141822;
-    --card-foreground: #eef0f6;
-    --popover: #141822;
-    --popover-foreground: #eef0f6;
-    --primary: #818cf8;
-    --primary-foreground: #10121a;
-    --secondary: #1b2130;
-    --secondary-foreground: #eef0f6;
-    --muted: #1b2130;
-    --muted-foreground: #9aa4bb;
-    --accent: #1e2438;
-    --accent-foreground: #c7d2fe;
-    --destructive: #f87171;
-    --destructive-foreground: #10121a;
-    --border: #262d3d;
-    --input: #262d3d;
-    --ring: #818cf8;
-
-    --chart-1: #818cf8;
-    --chart-2: #a78bfa;
-    --chart-3: #22d3ee;
-    --chart-4: #fbbf24;
-    --chart-5: #34d399;
-
-    --sidebar: #10141d;
-    --sidebar-foreground: #eef0f6;
-    --sidebar-primary: #818cf8;
-    --sidebar-primary-foreground: #10121a;
-    --sidebar-accent: #1e2438;
-    --sidebar-accent-foreground: #c7d2fe;
-    --sidebar-border: #262d3d;
-    --sidebar-ring: #818cf8;
-
-    --rs-bg: #0d1017;
-    --rs-bg-deep: #090b11;
-    --rs-surface: #141822;
-    --rs-surface-strong: #1b2130;
-    --rs-surface-muted: #1b2130;
-    --rs-glass: #141822;
-    --rs-glass-strong: #1b2130;
-    --rs-border: #262d3d;
-    --rs-border-strong: #333c50;
-    --rs-ink: #eef0f6;
-    --rs-ink-soft: #c3c9d6;
-    --rs-muted: #9aa4bb;
-    --rs-muted-strong: #c3c9d6;
-    --rs-accent: #6366f1;
-    --rs-accent-strong: #818cf8;
-    --rs-accent-soft: rgba(99, 102, 241, 0.18);
-    --rs-accent-violet: #8b5cf6;
-    --rs-accent-violet-soft: rgba(139, 92, 246, 0.18);
-    --rs-success: #34d399;
-    --rs-success-soft: rgba(52, 211, 153, 0.16);
-    --rs-warning: #fbbf24;
-    --rs-warning-border: rgba(251, 191, 36, 0.3);
-    --rs-warning-soft: rgba(251, 191, 36, 0.16);
-    --rs-danger: #f87171;
-    --rs-danger-strong: #ef4444;
-    --rs-danger-soft: rgba(248, 113, 113, 0.16);
-    --rs-neutral-soft: rgba(255, 255, 255, 0.06);
-    --rs-focus: #818cf8;
-
-    --rs-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
-    --rs-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.3);
-    --rs-shadow-button: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(99, 102, 241, 0.28);
-
-    --rs-chart-1: #818cf8;
-    --rs-chart-2: #a78bfa;
-    --rs-chart-3: #22d3ee;
-    --rs-chart-4: #fbbf24;
-    --rs-chart-5: #34d399;
-  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -376,11 +239,44 @@ body {
    (Eskiden bu blok unlayered idi ve utility'leri yeniyordu; homepage bunu .lux-serif
    ile asiyordu. Artik serif app genelinde kullanildigindan dogru cascade sart.) */
 @layer base {
+  /* Tailwind v4'te `border` rengi varsayilan currentColor; renk verilmeyen kenarlar
+     (shadcn Card/Table vb.) koyu murekkep gibi gorunmesin -> dekoratif hairline. */
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    border-color: var(--border);
+  }
+
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--rs-font-display);
     font-weight: 600;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
   }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Klavye focus'u her zaman gorunur: 3px teal halka (research V4). Component kendi
+     focus-visible:ring'ini veriyorsa o kazanir (utilities katmani). */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Saat/fiyat gibi kolon halinde okunan sayilar hizali dursun. */
+  time,
+  data {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Saat ve fiyatlar icin: <span className="rs-num">14:30</span> (Tailwind tabular-nums ile esdeger). */
+.rs-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 ::selection {
@@ -420,11 +316,11 @@ body {
 }
 
 .fade-up {
-  animation: fade-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fade-up var(--rs-duration-slow) var(--rs-ease-out) both;
 }
 
 .slide-in {
-  animation: slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: slide-in var(--rs-duration-base) var(--rs-ease-out) both;
 }
 
 /* platform-shell step-up rozeti bunu kullaniyor (design-system-contract testi assert ediyor) */
@@ -464,23 +360,35 @@ body {
 }
 
 .rs-gradient-text {
-  background: linear-gradient(135deg, var(--rs-accent) 0%, var(--rs-accent-violet) 100%);
+  /* Iki teal tonu: sakin, tek renk ailesi (terracotta idareli kalir). */
+  background: linear-gradient(135deg, var(--rs-accent) 0%, var(--rs-accent-strong) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .rs-gradient-bg {
-  background: linear-gradient(135deg, var(--rs-accent) 0%, var(--rs-accent-violet) 100%);
+  background: linear-gradient(180deg, #13685f 0%, var(--rs-accent) 100%);
 }
 
 .rs-glow-accent {
-  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.18);
+  box-shadow: 0 2px 8px rgba(15, 92, 84, 0.18);
 }
 
+/* GLOBAL MOTION KILL-SWITCH (research V5): hareket azaltma tercihinde tum
+   animasyon/gecisler aninda biter, smooth scroll kapanir. Icerik son durumda gorunur. */
 @media (prefers-reduced-motion: reduce) {
   html {
-    scroll-behavior: auto;
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 
   .fade-up,
@@ -494,9 +402,9 @@ body {
   NOT: shadcn CLI buraya kendi `.dark { ... }` blogunu eklemisti; SILINDI.
   Iki sebep:
     1) Bu proje dark temayi `.dark` SINIFI ile degil, `[data-theme="dark"]` ile
-       yonetiyor -- o blok hicbir zaman eslesmezdi (olu kod).
+       yonetiyor (ve su an tema zorunlu acik) -- o blok hicbir zaman eslesmezdi.
     2) Icindeki sidebar renkleri shadcn'in varsayilan MAVI paletiydi; bizim paletimiz
-       indigo. Sidebar tokenlari yukarida :root ve [data-theme="dark"] icinde tanimli.
+       sicak tas + teal. Sidebar tokenlari yukarida :root icinde tanimli.
 
   shadcn'i tekrar `add` edersen bu blogu yeniden ekleyebilir -- yine sil.
 */
@@ -507,8 +415,9 @@ body {
    TEK KURAL: JS veya motion yoksa icerik TAM gorunur ve normal akista okunur.
    `.home-anim` sinifi SADECE JS + (prefers-reduced-motion degil) oldugunda,
    client component'in layout-effect'inde imperatif olarak eklenir. Asagidaki
-   gizli baslangic ve pinned/sticky durumlar YALNIZCA o sinif varken devreye
-   girer -> no-JS ve reduced-motion ziyaretcisi statik, erisilebilir bir sayfa gorur.
+   gizli baslangic durumlari YALNIZCA o sinif varken devreye girer -> no-JS ve
+   reduced-motion ziyaretcisi statik, erisilebilir bir sayfa gorur. Pin/parallax/
+   scroll-jacking YOK (research V5/V14); yalniz bir kez calisan reveal.
    (docs/29 "gradient/blur'dan kacin" kurali PANEL icin gecerli; ana sayfa koz.)
    ========================================================================= */
 
@@ -523,40 +432,14 @@ body {
 .lux-w-normal { font-weight: 400; }
 
 /* --- Editorial zemin: kagit + murekkep -------------------------------------
-   Ana sayfa govdenin steril beyazindan ayrisir: hafif sicak kagit tonu.
-   Cift tema korunur; dark'ta kagit = koyu zemin, murekkep = acik. */
+   Uygulama zeminiyle ayni sicak tas tonu (#FAF8F5); tema zorunlu acik. */
 .home-lux {
-  --lux-paper: #f7f4ee;
-  --lux-paper-strong: #f1ede4;
-  --lux-ink: #191714;
-  --lux-hairline: rgba(25, 23, 20, 0.16);
+  --lux-paper: #faf8f5;
+  --lux-paper-strong: #f1ede7;
+  --lux-ink: #1c1917;
+  --lux-hairline: rgba(28, 25, 23, 0.14);
   background: var(--lux-paper);
   color: var(--lux-ink);
-}
-:root[data-theme="dark"] .home-lux {
-  --lux-paper: #12100d;
-  --lux-paper-strong: #191612;
-  --lux-ink: #f0ece3;
-  --lux-hairline: rgba(240, 236, 227, 0.18);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .home-lux {
-    --lux-paper: #12100d;
-    --lux-paper-strong: #191612;
-    --lux-ink: #f0ece3;
-    --lux-hairline: rgba(240, 236, 227, 0.18);
-  }
-}
-
-/* Film greni: data-URI feTurbulence -> harici istek yok, steril duzlugu kirar. */
-.home-grain::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  opacity: 0.05;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 /* Ince cetvel cizgileri (gazete grid'i) */
@@ -569,7 +452,7 @@ body {
 
 /* Ikincil metin: murekkebin soluk tonu (tema ile birlikte doner).
    %58 acik temada 4.26:1 = WCAG AA (4.5:1) KALIYORDU; 11-16px metinlerde kullaniliyor.
-   %64 -> light 5.17:1, dark 7.01:1 (iki tema da AA gecer), 'soluk murekkep' hissi korunur. */
+   %64 -> ~5.2:1 (AA gecer), 'soluk murekkep' hissi korunur. */
 .lux-muted { color: color-mix(in srgb, var(--lux-ink) 64%, transparent); }
 
 /* Kontur (outline) dev tipografi -- sahne arkasi hayalet rakamlar/kelimeler. */
@@ -584,24 +467,11 @@ body {
    ayri GPU layer'i tutardi (dusuk RAM'li mobilde layer belleği sisimi). GSAP tween
    sirasinda force3D:"auto" ile gecici promotion zaten yapiyor; animasyon bitince birakir. */
 .lux-char { display: inline-block; }
-.lux-word { display: inline-block; }
 
 /* --- Lenis (smooth scroll) resmi minimal CSS'i ----------------------------- */
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-stopped { overflow: hidden; }
-
-/* --- Acilis (preloader): SADECE .home-anim varken var olur ------------------
-   No-JS/reduced-motion ziyaretcisi bu katmani HIC gormez (display:none). */
-.home-loader { display: none; }
-.home-anim .home-loader {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: grid;
-  place-items: center;
-  background: var(--lux-paper);
-}
 
 /* --- Gizli baslangic durumlari (yalniz .home-anim) -------------------------- */
 .home-anim [data-hero-reveal],
@@ -613,67 +483,16 @@ html.lenis, html.lenis body { height: auto; }
 [data-line-draw] { transform-origin: left center; }
 .home-anim [data-line-draw] { transform: scaleX(0); }
 
-/* Kaydirdikca murekkeplenen manifesto kelimeleri. */
-.home-anim .lux-word { opacity: 0.14; }
-
-/* --- "Nasil calisir" sinematik sahne ----------------------------------------
-   Varsayilan (JS yok): normal akis, uc adim alt alta, hepsi gorunur.
-   .home-anim: uzun izleme alani + sticky ic panel + ust uste (grid) gecis. */
-.home-steps-track { position: relative; }
-.home-anim .home-steps-track { height: 300vh; }
-
-.home-anim .home-steps-sticky {
-  position: sticky;
-  top: 0;
-  display: flex;
-  min-height: 100svh;
-  flex-direction: column;
-  justify-content: center;
-  overflow: hidden;
-}
-
-/* grid-area 1/1: tum paneller ayni hucrede ust uste -> kapsayici EN UZUN panele
-   gore boyutlanir (absolute + min-height tahmini gerekmez). */
-.home-anim .home-step-stage { display: grid; }
-.home-anim .home-step-panel {
-  grid-area: 1 / 1;
-  opacity: 0;
-}
-.home-anim .home-step-panel[data-step="0"] { opacity: 1; }
-
-/* Hayalet sahne rakamlari (01/02/03): overlay YALNIZ .home-anim varken var olur.
-   No-JS/reduced-motion'da uc rakam ust uste binip adim metinlerine tasiyordu -> statik
-   sayfada tamamen gizli (salt dekor, aria-hidden; bilgi kaybi yok). */
-.home-ghost-stage { display: none; }
-.home-anim .home-ghost-stage { display: grid; }
-.home-anim .home-step-ghost {
-  grid-area: 1 / 1;
-  opacity: 0;
-}
-.home-anim .home-step-ghost[data-step="0"] { opacity: 1; }
-
-.home-step-fill { transform-origin: left center; }
-.home-anim .home-step-fill { transform: scaleX(0); }
-
 /* Surekli akan haber seridi (ticker): iki kopya, kesintisiz dongu. */
 .home-marquee-track { display: flex; width: max-content; }
 
 /* Guvenlik agi: JS varken bile reduced-motion ise (client guard'i kacarsa)
-   tum gizli/pinned durumlari geri al. */
+   tum gizli durumlari geri al. */
 @media (prefers-reduced-motion: reduce) {
   .home-anim [data-hero-reveal],
-  .home-anim [data-reveal],
-  .home-anim .home-step-panel,
-  .home-anim .lux-word {
+  .home-anim [data-reveal] {
     opacity: 1 !important;
     transform: none !important;
   }
   .home-anim [data-line-draw] { transform: none !important; }
-  .home-anim .home-loader { display: none !important; }
-  /* Hayalet rakam overlay'i reduced-motion'da tamamen gizli (statik metin ust uste binmesin) */
-  .home-anim .home-ghost-stage { display: none !important; }
-  .home-anim .home-steps-track { height: auto; }
-  .home-anim .home-steps-sticky { position: relative; min-height: 0; overflow: visible; }
-  .home-anim .home-step-stage { display: block; }
-  .home-anim .home-step-panel { grid-area: auto; }
 }

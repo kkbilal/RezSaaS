@@ -20,17 +20,17 @@ type ButtonProps = ComponentPropsWithoutRef<"button"> & {
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "rs-gradient-bg text-white shadow-lg shadow-[rgba(99,102,241,0.28)] hover:brightness-110",
+    "rs-gradient-bg text-white shadow-[var(--rs-shadow-button)] hover:bg-[var(--rs-accent-strong)] hover:[background-image:none]",
   secondary:
-    "bg-[var(--rs-glass)] text-[var(--rs-ink)] border border-[var(--rs-border)] backdrop-blur-xl hover:bg-[var(--rs-glass-strong)] hover:border-[var(--rs-border-strong)]",
+    "bg-[var(--rs-surface)] text-[var(--rs-ink)] border border-[var(--rs-border)] hover:bg-[var(--rs-surface-muted)] hover:border-[var(--rs-border-strong)]",
   outline:
-    "bg-transparent text-[var(--rs-ink-soft)] border border-[var(--rs-border-strong)] hover:bg-[var(--rs-glass)] hover:text-[var(--rs-ink)]",
+    "bg-transparent text-[var(--rs-accent-strong)] border border-[var(--rs-border-strong)] hover:bg-[var(--rs-accent-soft)]",
   ghost:
-    "bg-transparent text-[var(--rs-muted)] hover:bg-[var(--rs-glass)] hover:text-[var(--rs-ink)]",
+    "bg-transparent text-[var(--rs-muted)] hover:bg-[var(--rs-surface-muted)] hover:text-[var(--rs-ink)]",
   danger:
-    "bg-[var(--rs-danger-soft)] text-[var(--rs-danger)] border border-[rgba(239,68,68,0.24)] hover:bg-[rgba(239,68,68,0.24)]",
+    "bg-[var(--status-declined-bg)] text-[var(--status-declined-fg)] border border-[color-mix(in_srgb,var(--status-declined-fg)_20%,transparent)] hover:border-[var(--status-declined-fg)]",
   success:
-    "bg-[var(--rs-success-soft)] text-[var(--rs-success)] border border-[rgba(16,185,129,0.24)] hover:bg-[rgba(16,185,129,0.24)]"
+    "bg-[var(--status-confirmed-bg)] text-[var(--status-confirmed-fg)] border border-[color-mix(in_srgb,var(--status-confirmed-fg)_20%,transparent)] hover:border-[var(--status-confirmed-fg)]"
 };
 
 const sizes: Record<ButtonSize, string> = {
@@ -51,8 +51,8 @@ export function Button({
   return (
     <Component
       className={cn(
-        "inline-flex items-center justify-center rounded-xl font-medium transition-all duration-150",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(99,102,241,0.5)]",
+        "inline-flex items-center justify-center rounded-md font-medium transition-[background-color,border-color,color,transform] duration-[var(--rs-duration-fast)] ease-[var(--rs-ease-out)] active:translate-y-px",
+        "focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:ring-offset-2",
         "disabled:pointer-events-none disabled:opacity-40",
         variants[variant],
         sizes[size],
