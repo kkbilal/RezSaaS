@@ -316,11 +316,16 @@ builder.Services.AddRateLimiter(options =>
             ?? httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? "anonymous";
 
+        // Panel sayfalari cok sayida GET yapar; okuma ve mutation ayri pencerelerde sayilir.
+        bool isRead = HttpMethods.IsGet(httpContext.Request.Method) || HttpMethods.IsHead(httpContext.Request.Method);
+
         return RateLimitPartition.GetFixedWindowLimiter(
-            $"{remoteIpAddress}:{tenantId}:{userId}",
+            $"{remoteIpAddress}:{tenantId}:{userId}:{(isRead ? "read" : "write")}",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = bookingSecurityOptions.BusinessDecisionPermitLimit,
+                PermitLimit = isRead
+                    ? bookingSecurityOptions.BusinessReadPermitLimit
+                    : bookingSecurityOptions.BusinessDecisionPermitLimit,
                 QueueLimit = 0,
                 Window = TimeSpan.FromMinutes(bookingSecurityOptions.BusinessDecisionWindowMinutes),
             });

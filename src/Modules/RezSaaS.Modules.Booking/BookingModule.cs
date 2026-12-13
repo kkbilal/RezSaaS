@@ -30,6 +30,7 @@ public sealed class BookingModule : ModuleBase
                     && options.AppointmentRequestWindowMinutes > 0
                     && options.BusinessDecisionPermitLimit > 0
                     && options.BusinessDecisionWindowMinutes > 0
+                    && options.BusinessReadPermitLimit > 0
                     && options.MaxConcurrentPendingRequestsPerUser > 0
                     && options.MaxRequestsPerUserPerDay > 0,
                 "Booking security options must use positive values.")

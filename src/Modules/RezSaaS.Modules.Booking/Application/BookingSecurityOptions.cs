@@ -12,6 +12,8 @@ public sealed class BookingSecurityOptions
 
     public int BusinessDecisionWindowMinutes { get; init; } = 1;
 
+    public int BusinessReadPermitLimit { get; init; } = 600;
+
     public TimeSpan DefaultResponseBuffer { get; init; } = TimeSpan.FromHours(2);
 
     public int MaxConcurrentPendingRequestsPerUser { get; init; } = 3;

@@ -238,7 +238,8 @@ public sealed class AdminTenantProvisioningComposer
         return AdminTenantProvisioningResult.Created(
             new AdminTenantProvisioningResponse(
                 result.TenantId!.Value,
-                request.Slug.Trim(),
+                // Tenant ve isletme slug'i kucuk harfe normalize edilerek saklanir; response da saklanan degeri doner.
+                request.Slug.Trim().ToLowerInvariant(),
                 request.DisplayName.Trim(),
                 ownerUserAccountId,
                 businessResult.BusinessId!.Value,

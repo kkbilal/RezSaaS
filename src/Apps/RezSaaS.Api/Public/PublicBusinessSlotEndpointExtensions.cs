@@ -4,7 +4,8 @@ namespace RezSaaS.Api.PublicApi;
 
 public static class PublicBusinessSlotEndpointExtensions
 {
-    private const int MaxSearchHorizonDays = 366;
+    // Slot aramasi create ufkunun bir gun icinde kalir; boylece listelenen her slot talep olarak olusturulabilir.
+    private const int MaxSearchHorizonDays = PublicAppointmentRequestComposer.BookingHorizonDays - 1;
 
     public static IEndpointRouteBuilder MapPublicBusinessSlotEndpoints(
         this IEndpointRouteBuilder endpoints)

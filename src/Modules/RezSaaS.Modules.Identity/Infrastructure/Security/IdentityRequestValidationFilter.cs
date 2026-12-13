@@ -6,7 +6,8 @@ namespace RezSaaS.Modules.Identity.Infrastructure.Security;
 /// <summary>
 /// Guards the anonymous MapIdentityApi surface: null/empty or over-long e-mail and password
 /// values are rejected with 400 before they reach UserManager (which would otherwise throw
-/// ArgumentNullException or a DbUpdateException, or hash unbounded passwords).
+/// ArgumentNullException or a DbUpdateException, or hash unbounded passwords). confirmEmail
+/// links with a non-GUID userId or a missing/over-long code are rejected the same way.
 /// Values are never echoed back or logged.
 /// </summary>
 public sealed class IdentityRequestValidationFilter : IEndpointFilter
@@ -21,6 +22,12 @@ public sealed class IdentityRequestValidationFilter : IEndpointFilter
         EndpointFilterDelegate next)
     {
         Dictionary<string, string[]> errors = new(StringComparer.Ordinal);
+
+        if (IsConfirmEmailRequest(context.HttpContext.Request))
+        {
+            // Bozuk/kesilmis dogrulama linkleri Identity'nin Guid parse'inda 500 yerine 400 doner.
+            ValidateConfirmEmailQuery(errors, context.HttpContext.Request.Query);
+        }
 
         foreach (object? argument in context.Arguments)
         {
@@ -66,6 +73,30 @@ public sealed class IdentityRequestValidationFilter : IEndpointFilter
         }
 
         return await next(context);
+    }
+
+    private static bool IsConfirmEmailRequest(HttpRequest request)
+    {
+        return (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method))
+            && request.Path.HasValue
+            && request.Path.Value.EndsWith("/confirmEmail", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void ValidateConfirmEmailQuery(
+        Dictionary<string, string[]> errors,
+        IQueryCollection query)
+    {
+        string? userId = query["userId"].Count == 1 ? query["userId"][0] : null;
+        if (!Guid.TryParse(userId, out _))
+        {
+            errors["userId"] = ["Doğrulama bağlantısı geçersiz."];
+        }
+
+        string? code = query["code"].Count == 1 ? query["code"][0] : null;
+        RequireText(errors, "code", code, MaxCodeLength);
+
+        string? changedEmail = query["changedEmail"].Count == 1 ? query["changedEmail"][0] : null;
+        OptionalText(errors, "changedEmail", changedEmail, MaxEmailLength);
     }
 
     private static void RequireText(

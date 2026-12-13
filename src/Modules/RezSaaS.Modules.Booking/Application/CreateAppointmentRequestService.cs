@@ -100,6 +100,22 @@ public sealed class CreateAppointmentRequestService
 
         await AcquireCustomerBookingLockAsync(command.CustomerUserAccountId, cancellationToken);
 
+        // Ayni Idempotency-Key ile cift gonderimde ikinci istek lock'u ilk istegin commit'inden
+        // sonra alir; limit sayimi/abuse kaydi yerine ilk sonucu tekrar etmelidir (RVB-01).
+        if (command.Idempotency is not null)
+        {
+            CreateAppointmentRequestResult? lockedReplay = await TryReplayCreateAsync(
+                tenantId,
+                command.CustomerUserAccountId,
+                command.Idempotency,
+                cancellationToken);
+
+            if (lockedReplay is not null)
+            {
+                return lockedReplay;
+            }
+        }
+
         DateTimeOffset dayWindowStartUtc = now.AddDays(-1);
         CustomerRequestCounts counts = await CountCustomerRequestsAcrossTenantsAsync(
             command.CustomerUserAccountId,
