@@ -507,7 +507,8 @@ public sealed class AdminTenantProvisioningComposer
                 or "TENANT_LAST_OWNER_REQUIRED"
                 or "TENANT_MEMBERSHIP_REVOKED" =>
                 AdminTenantProvisioningOutcome.Conflict,
-            "TENANT_MEMBERSHIP_INVALID" => AdminTenantProvisioningOutcome.BadRequest,
+            "TENANT_MEMBERSHIP_INVALID" or "MEMBERSHIP_ROLE_NOT_SUPPORTED" =>
+                AdminTenantProvisioningOutcome.BadRequest,
             _ => AdminTenantProvisioningOutcome.Unprocessable,
         };
 

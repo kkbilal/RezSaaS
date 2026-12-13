@@ -333,7 +333,10 @@ public sealed class BusinessAppointmentRequestComposer
         BusinessAppointmentRequestOutcome outcome = errorCode switch
         {
             "APPOINTMENT_REQUEST_NOT_FOUND" => BusinessAppointmentRequestOutcome.NotFound,
-            "APPOINTMENT_CONFLICT" or "APPOINTMENT_REQUEST_ALREADY_CLOSED" or "IDEMPOTENCY_KEY_REUSED" =>
+            "APPOINTMENT_CONFLICT"
+                or "APPOINTMENT_REQUEST_ALREADY_CLOSED"
+                or "APPOINTMENT_TARGET_UNAVAILABLE"
+                or "IDEMPOTENCY_KEY_REUSED" =>
                 BusinessAppointmentRequestOutcome.Conflict,
             "APPOINTMENT_REQUEST_EXPIRED" => BusinessAppointmentRequestOutcome.Unprocessable,
             "MISSING_TENANT_CONTEXT" => BusinessAppointmentRequestOutcome.BadRequest,

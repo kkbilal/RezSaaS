@@ -198,14 +198,26 @@ public sealed class AdminControlPlaneApiTests : IClassFixture<IdentityApiFixture
             .GetProperty("membershipId")
             .GetGuid();
 
-        Guid branchId = Guid.CreateVersion7();
-        HttpResponseMessage addMembershipResponse = await adminClient.PostAsJsonAsync(
+        // MVP (K1): BranchManager V2'ye birakildi; admin uyelik ekleme yalnizca BusinessOwner kabul eder.
+        HttpResponseMessage branchManagerResponse = await adminClient.PostAsJsonAsync(
             $"/api/admin/tenants/{tenantId}/memberships",
             new
             {
                 userAccountId = managerUserAccountId,
                 role = "BranchManager",
-                branchId,
+                branchId = Guid.CreateVersion7(),
+            });
+
+        string branchManagerContent = await branchManagerResponse.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, branchManagerResponse.StatusCode);
+        Assert.Contains("MEMBERSHIP_ROLE_NOT_SUPPORTED", branchManagerContent, StringComparison.Ordinal);
+
+        HttpResponseMessage addMembershipResponse = await adminClient.PostAsJsonAsync(
+            $"/api/admin/tenants/{tenantId}/memberships",
+            new
+            {
+                userAccountId = managerUserAccountId,
+                role = "BusinessOwner",
             });
 
         string addMembershipContent = await addMembershipResponse.Content.ReadAsStringAsync();
@@ -216,7 +228,7 @@ public sealed class AdminControlPlaneApiTests : IClassFixture<IdentityApiFixture
         using JsonDocument addMembershipBody =
             JsonDocument.Parse(addMembershipContent);
         Guid managerMembershipId = addMembershipBody.RootElement.GetProperty("membershipId").GetGuid();
-        Assert.Equal("BranchManager", addMembershipBody.RootElement.GetProperty("role").GetString());
+        Assert.Equal("BusinessOwner", addMembershipBody.RootElement.GetProperty("role").GetString());
         Assert.Equal("Active", addMembershipBody.RootElement.GetProperty("status").GetString());
 
         HttpResponseMessage suspendResponse = await adminClient.PostAsync(

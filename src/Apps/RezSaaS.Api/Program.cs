@@ -201,6 +201,10 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     RezSaaS.BuildingBlocks.Booking.IStaffAppointmentGuard,
     RezSaaS.Api.Booking.BookingStaffAppointmentGuardAdapter>();
+// Onay aninda personel/kaynak/blok/izin yeniden kontrolu (Booking -> Organization/Resources/Availability).
+builder.Services.AddScoped<
+    RezSaaS.BuildingBlocks.Booking.IBookingTargetAvailabilityGuard,
+    RezSaaS.Api.Booking.BookingTargetAvailabilityGuardAdapter>();
 builder.Services.AddScoped<SessionBootstrapComposer>();
 builder.Services.AddScoped<BusinessContextComposer>();
 builder.Services.AddScoped<BusinessAppointmentRequestComposer>();
