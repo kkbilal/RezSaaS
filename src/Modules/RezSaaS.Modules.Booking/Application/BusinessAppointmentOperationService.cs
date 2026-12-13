@@ -13,10 +13,20 @@ public sealed class BusinessAppointmentOperationService
     private const string CompleteTooEarly = "APPOINTMENT_COMPLETE_TOO_EARLY";
     private const string Conflict = "APPOINTMENT_CONFLICT";
     private const string IdempotencyKeyReused = "IDEMPOTENCY_KEY_REUSED";
+    private const string InvalidReason = "APPOINTMENT_INVALID_REASON";
+    private const string InvalidRequest = "APPOINTMENT_INVALID_REQUEST";
     private const string InvalidTimeRange = "APPOINTMENT_INVALID_TIME_RANGE";
     private const string MissingTenantContext = "MISSING_TENANT_CONTEXT";
     private const string NotFound = "APPOINTMENT_NOT_FOUND";
     private const string NoShowTooEarly = "APPOINTMENT_NO_SHOW_TOO_EARLY";
+    private const string RebookDurationMismatch = "APPOINTMENT_REBOOK_DURATION_MISMATCH";
+    private const string RebookInPast = "APPOINTMENT_REBOOK_IN_PAST";
+
+    /// <summary>Cancel / no-show / rebook gerekcesi icin alt sinir (trim sonrasi).</summary>
+    public const int MinReasonLength = 3;
+
+    /// <summary>Cancel / no-show / rebook gerekcesi icin ust sinir; DB kolonu varchar(500).</summary>
+    public const int MaxReasonLength = 500;
 
     private readonly IAuditLogRecorder auditLogRecorder;
     private readonly BookingDbContext dbContext;
@@ -45,6 +55,11 @@ public sealed class BusinessAppointmentOperationService
         BookingIdempotencyContext? idempotency = null,
         CancellationToken cancellationToken = default)
     {
+        if (!IsValidReason(reason))
+        {
+            return AppointmentOperationResult.Failure(InvalidReason);
+        }
+
         return await ExecuteAsync(
             appointmentId,
             actorUserAccountId,
@@ -120,6 +135,11 @@ public sealed class BusinessAppointmentOperationService
         BookingIdempotencyContext? idempotency = null,
         CancellationToken cancellationToken = default)
     {
+        if (!IsValidReason(reason))
+        {
+            return AppointmentOperationResult.Failure(InvalidReason);
+        }
+
         return await ExecuteAsync(
             appointmentId,
             actorUserAccountId,
@@ -176,17 +196,48 @@ public sealed class BusinessAppointmentOperationService
             cancellationToken);
     }
 
+    /// <summary>
+    /// Gecerli (trim sonrasi <see cref="MinReasonLength"/>..<see cref="MaxReasonLength"/>
+    /// karakter) bir operasyon gerekcesi mi? Domain normalizer'i bos degerde ArgumentException
+    /// firlatir ve DB kolonu varchar(500)'dur; ikisinin de 500'e donusmemesi icin girdi burada
+    /// reddedilir.
+    /// </summary>
+    public static bool IsValidReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return false;
+        }
+
+        int length = reason.Trim().Length;
+
+        return length is >= MinReasonLength and <= MaxReasonLength;
+    }
+
     public async Task<AppointmentOperationResult> RebookAsync(
         Guid appointmentId,
         Guid actorUserAccountId,
         DateTimeOffset startUtc,
-        DateTimeOffset endUtc,
+        DateTimeOffset? endUtc,
         Guid? staffMemberId,
         Guid? resourceId,
         string reason,
         BookingIdempotencyContext? idempotency = null,
         CancellationToken cancellationToken = default)
     {
+        if (!IsValidReason(reason))
+        {
+            return AppointmentOperationResult.Failure(InvalidReason);
+        }
+
+        if (staffMemberId == Guid.Empty || resourceId == Guid.Empty)
+        {
+            return AppointmentOperationResult.Failure(InvalidRequest);
+        }
+
+        DateTimeOffset requestedStartUtc = startUtc.ToUniversalTime();
+        DateTimeOffset? requestedEndUtc = endUtc?.ToUniversalTime();
+
         return await ExecuteAsync(
             appointmentId,
             actorUserAccountId,
@@ -194,23 +245,45 @@ public sealed class BusinessAppointmentOperationService
             idempotency,
             async (appointment, tenantId, now, token) =>
             {
-                if (appointment.Status == AppointmentStatus.Rebooked
-                    && appointment.RebookedToAppointmentId is not null)
-                {
-                    return AppointmentOperationResult.Success(
-                        appointment.Id,
-                        AppointmentStatus.Rebooked.ToString(),
-                        appointment.RebookedToAppointmentId);
-                }
-
+                // Ayni Idempotency-Key + ayni govde zaten ExecuteAsync icinde replay edildi.
+                // Buraya gelen bir istek YENI bir rebook denemesidir; kapanmis (Rebooked dahil)
+                // randevuyu "basarili" gostermek sahibi yaniltir (RTA-16).
                 if (appointment.Status != AppointmentStatus.Confirmed)
                 {
                     return AppointmentOperationResult.Failure(AlreadyClosed);
                 }
 
-                if (endUtc <= startUtc)
+                if (requestedStartUtc <= now)
                 {
-                    return AppointmentOperationResult.Failure(InvalidTimeRange);
+                    return AppointmentOperationResult.Failure(RebookInPast);
+                }
+
+                int totalDurationMinutes = appointment.Lines.Sum(line => line.DurationMinutes);
+                DateTimeOffset targetEndUtc;
+
+                if (requestedEndUtc is { } explicitEndUtc)
+                {
+                    if (explicitEndUtc <= requestedStartUtc)
+                    {
+                        return AppointmentOperationResult.Failure(InvalidTimeRange);
+                    }
+
+                    if (totalDurationMinutes > 0
+                        && explicitEndUtc - requestedStartUtc != TimeSpan.FromMinutes(totalDurationMinutes))
+                    {
+                        return AppointmentOperationResult.Failure(RebookDurationMismatch);
+                    }
+
+                    targetEndUtc = explicitEndUtc;
+                }
+                else
+                {
+                    if (totalDurationMinutes <= 0)
+                    {
+                        return AppointmentOperationResult.Failure(InvalidTimeRange);
+                    }
+
+                    targetEndUtc = requestedStartUtc.AddMinutes(totalDurationMinutes);
                 }
 
                 Guid targetStaffMemberId = staffMemberId ?? appointment.StaffMemberId;
@@ -221,8 +294,8 @@ public sealed class BusinessAppointmentOperationService
                     appointment.Id,
                     targetStaffMemberId,
                     targetResourceId,
-                    startUtc,
-                    endUtc,
+                    requestedStartUtc,
+                    targetEndUtc,
                     token);
 
                 if (hasConflict)
@@ -238,8 +311,8 @@ public sealed class BusinessAppointmentOperationService
                     appointment.BranchId,
                     targetStaffMemberId,
                     targetResourceId,
-                    startUtc,
-                    endUtc,
+                    requestedStartUtc,
+                    targetEndUtc,
                     now);
 
                 foreach (AppointmentLine line in appointment.Lines)
@@ -308,11 +381,24 @@ public sealed class BusinessAppointmentOperationService
             return AppointmentOperationResult.Failure(NotFound);
         }
 
-        AppointmentOperationResult result = await action(
-            appointment,
-            tenantId,
-            now,
-            cancellationToken);
+        AppointmentOperationResult result;
+
+        try
+        {
+            result = await action(
+                appointment,
+                tenantId,
+                now,
+                cancellationToken);
+        }
+        catch (ArgumentException)
+        {
+            // Domain invariant ihlali (or. bos zorunlu metin) istemci girdisidir; 500'e
+            // donusmemeli. Transaction dispose ile geri alinir.
+            DetachChangedEntities();
+
+            return AppointmentOperationResult.Failure(InvalidRequest);
+        }
 
         if (!result.Succeeded)
         {
