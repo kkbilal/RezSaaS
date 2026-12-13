@@ -37,15 +37,17 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Enable pnpm
-        run: corepack enable
-
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: src/Apps/RezSaaS.Web/pnpm-lock.yaml
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: src/Apps/RezSaaS.Web/package.json
+          cache: true
+          cache_dependency_path: src/Apps/RezSaaS.Web/pnpm-lock.yaml
 
       - name: Restore .NET tools
         run: dotnet tool restore
@@ -54,7 +56,8 @@ jobs:
         run: dotnet restore RezSaaS.sln
 
       - name: Install web dependencies
-        run: pnpm --dir src/Apps/RezSaaS.Web install --frozen-lockfile
+        working-directory: src/Apps/RezSaaS.Web
+        run: pnpm install --frozen-lockfile
 
       - name: Build
         run: dotnet build RezSaaS.sln --no-restore
@@ -80,7 +83,8 @@ jobs:
           ./scripts/Generate-OpenApiTypes.ps1
 
       - name: Typecheck web API client
-        run: pnpm --dir src/Apps/RezSaaS.Web typecheck
+        working-directory: src/Apps/RezSaaS.Web
+        run: pnpm typecheck
 
       - name: Fail on contract drift
         run: git diff --exit-code artifacts/openapi/rezsaas-api-v1.json src/Apps/RezSaaS.Web/src/shared/api/rezsaas-api.generated.ts
