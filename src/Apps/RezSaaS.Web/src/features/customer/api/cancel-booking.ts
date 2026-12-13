@@ -46,7 +46,7 @@ export async function cancelAppointmentRequest(
   } catch {
     return {
       kind: "error",
-      message: "Bağlantı kurulamadı. Lütfen tekrar deneyin."
+      message: "Bağlantı kurulamadı. Lütfen tekrar dene."
     };
   }
 }
@@ -80,7 +80,7 @@ export async function cancelAppointment(
   } catch {
     return {
       kind: "error",
-      message: "Bağlantı kurulamadı. Lütfen tekrar deneyin."
+      message: "Bağlantı kurulamadı. Lütfen tekrar dene."
     };
   }
 }

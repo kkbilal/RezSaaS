@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   robots: {
     index: false
   },
-  title: "Randevularıma yönlendiriliyorsunuz"
+  title: "Randevularıma yönlendiriliyorsun"
 };
 
 // ESKI LINKLER icin duruyor. Yon TERSINE cevrildi: gercek sayfa artik /hesabim/randevular.

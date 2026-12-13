@@ -78,13 +78,13 @@ export function PlatformAppealsPage({
       <PageHeader
         eyebrow="Platform · Güven ve güvenlik"
         title="İtiraz ve kapatma kuyruğu"
-        description="İtiraz kabul/red, closure proposal, ikinci admin onayı, red ve execute mutasyonları buradan yürütülür. Reason zorunludur; internal reason yalnız platform yüzeyinde görünür."
+        description="İtiraz kabul/red, hesap kapatma önerisi, ikinci yönetici onayı, red ve uygulama işlemleri buradan yürütülür. Gerekçe zorunludur; iç not yalnız platform yüzeyinde görünür."
       />
 
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <MetricCard label="İtiraz" value={overview.appeals.length} />
         <MetricCard label="Bekleyen" value={pendingAppealCount} />
-        <MetricCard label="Closure" value={overview.closureCases.length} />
+        <MetricCard label="Hesap kapatma" value={overview.closureCases.length} />
         <MetricCard label="Aktif vaka" value={activeClosureCount} />
       </section>
 
@@ -238,7 +238,7 @@ function AppealFilters({ filters }: { filters: PlatformAppealsFilters }) {
           filters={filters}
           items={closureStatusFilters}
           kind="closureStatus"
-          label="Closure durumu"
+          label="Hesap kapatma durumu"
         />
       </CardContent>
     </Card>
@@ -298,14 +298,14 @@ function SafetyCard() {
       <CardHeader className="px-5">
         <CardTitle>Karar kapısı</CardTitle>
         <CardDescription>
-          Bu ekran platform-global çalışır ve tenant header göndermez.
+          Bu ekran tüm platform için çalışır; belirli bir işletmeye bağlı değildir.
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-3 px-5">
-        <RuleLine text="Accept/reject, closure approve/reject ve execute mutationları açıldı." />
+        <RuleLine text="İtiraz kabul/red, hesap kapatma onay/red ve uygulama işlemleri bu ekrandan yapılır." />
         <RuleLine text="Hesap kapatma için iki farklı platform yöneticisinin onayı, müşteriye ulaşmış bildirim ve dolmuş itiraz süresi gerekir." />
-        <RuleLine text="Internal reason yalnız platform yüzeyinde görünür; müşteri yüzeyine CustomerNotice gider." />
+        <RuleLine text="İç not yalnız platform yüzeyinde görünür; müşteriye yalnız müşteri bildirimi gider." />
       </CardContent>
     </Card>
   );
@@ -438,7 +438,7 @@ function ClosureCaseList({
                   </Link>
                 </h3>
                 <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
-                  {closureCase.internalReason || "Internal reason yok."}
+                  {closureCase.internalReason || "İç not yok."}
                 </p>
               </Link>
             ))}
@@ -544,7 +544,7 @@ function AppealDetailCard({
         </div>
 
         <TextBlock label="Müşteri beyanı" value={appeal.statement} />
-        <TextBlock label="Review reason" value={appeal.reviewReason} />
+        <TextBlock label="İnceleme gerekçesi" value={appeal.reviewReason} />
 
         {isPending ? (
           <div className="flex flex-wrap gap-3">
@@ -599,34 +599,34 @@ function ClosureDetailCard({
       <CardContent className="space-y-5 px-5">
         <div className="grid gap-3 md:grid-cols-2">
           <InfoBox
-            label="Closure"
+            label="Vaka"
             value={shortGuid(closureCase.closureCaseId)}
           />
           <InfoBox
-            label="Proposed by"
+            label="Öneren"
             value={shortGuid(closureCase.proposedByUserAccountId)}
           />
           <InfoBox
-            label="Notice delivered"
+            label="Bildirim teslim edildi"
             value={formatUtcDateTime(closureCase.customerNoticeDeliveredAtUtc)}
           />
           <InfoBox
-            label="Execution eligible"
+            label="Uygulanabilir olduğu tarih"
             value={formatUtcDateTime(closureCase.eligibleForExecutionAtUtc)}
           />
           <InfoBox
-            label="Decided"
+            label="Karar tarihi"
             value={formatUtcDateTime(closureCase.decidedAtUtc)}
           />
           <InfoBox
-            label="Executed"
+            label="Uygulandığı tarih"
             value={formatUtcDateTime(closureCase.executedAtUtc)}
           />
         </div>
 
-        <TextBlock label="Internal reason" value={closureCase.internalReason} />
-        <TextBlock label="Customer notice" value={closureCase.customerNotice} />
-        <TextBlock label="Decision reason" value={closureCase.decisionReason} />
+        <TextBlock label="İç not" value={closureCase.internalReason} />
+        <TextBlock label="Müşteri bildirimi" value={closureCase.customerNotice} />
+        <TextBlock label="Karar gerekçesi" value={closureCase.decisionReason} />
 
         <div className="flex flex-wrap gap-3">
           {canApprove ? (

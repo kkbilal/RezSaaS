@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   robots: { index: false },
-  title: "Kaynaklara yönlendiriliyorsunuz"
+  title: "Kaynaklara yönlendiriliyorsun"
 };
 
 // EKIPMAN TURLERI ARTIK /panel/kaynaklar SAYFASININ BIR SEKMESI (docs/29 birlestirme).

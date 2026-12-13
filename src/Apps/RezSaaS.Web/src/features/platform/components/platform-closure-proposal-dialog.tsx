@@ -32,7 +32,7 @@ export function PlatformClosureProposalDialog({
     event.preventDefault();
 
     if (!internalReason.trim()) {
-      showToast("Internal reason zorunludur.");
+      showToast("İç not zorunlu.");
       return;
     }
 
@@ -66,7 +66,7 @@ export function PlatformClosureProposalDialog({
       showToast("Hesap kapatma önerisi oluşturuldu.");
       router.refresh();
     } catch {
-      showToast("Closure proposal şu anda oluşturulamadı.");
+      showToast("Hesap kapatma önerisi şu anda oluşturulamadı.");
     } finally {
       setIsSubmitting(false);
     }
@@ -141,7 +141,7 @@ export function PlatformClosureProposalDialog({
 
 function getClosureErrorCopy(status: number) {
   if (status === 400) {
-    return "Closure isteği geçerli değil.";
+    return "Hesap kapatma isteği geçerli değil.";
   }
   if (status === 401) {
     return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
@@ -161,5 +161,5 @@ function getClosureErrorCopy(status: number) {
   if (status === 429) {
     return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
-  return "Closure proposal oluşturulamadı.";
+  return "Hesap kapatma önerisi oluşturulamadı.";
 }

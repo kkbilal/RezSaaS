@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { PlatformTenantMembership } from "@/features/platform/api/get-platform-tenants-overview";
 import { apiClient } from "@/shared/api/client";
+import { foldTr } from "@/shared/lib/tr-text";
 import { Button } from "@/shared/ui/button";
 import { DialogFormPanel, DialogOverlay } from "@/shared/ui/dialog";
 
@@ -127,7 +128,10 @@ export function PlatformMembershipRevokeDialog({
     window.setTimeout(() => setToast(null), 3600);
   }
 
-  const confirmPhrase = `GERI AL ${shortGuid(membership.userAccountId)}`;
+  const confirmPhrase = `GERİ AL ${shortGuid(membership.userAccountId)}`;
+  // Turkce klavyede Shift+i "İ" uretir; "geri al", "GERİ AL" ve "GERI AL" hepsi kabul edilir.
+  const isConfirmed =
+    foldTr(confirmation).replace(/\s+/g, " ") === foldTr(confirmPhrase);
 
   async function handleRevoke(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -137,7 +141,7 @@ export function PlatformMembershipRevokeDialog({
       return;
     }
 
-    if (confirmation !== confirmPhrase) {
+    if (!isConfirmed) {
       showToast("Onay metni eşleşmiyor.");
       return;
     }
@@ -206,7 +210,7 @@ export function PlatformMembershipRevokeDialog({
               value={confirmation}
             />
             <span className="text-xs text-[var(--rs-muted)]">
-              Tam olarak <code className="rounded bg-[var(--rs-surface-muted)] px-1.5 py-0.5 font-mono text-[var(--rs-ink)]">{confirmPhrase}</code> yaz.
+              Onaylamak için <code className="rounded bg-[var(--rs-surface-muted)] px-1.5 py-0.5 font-mono text-[var(--rs-ink)]">{confirmPhrase}</code> yaz (büyük/küçük harf fark etmez).
             </span>
           </label>
         </div>
@@ -215,7 +219,7 @@ export function PlatformMembershipRevokeDialog({
             Vazgeç
           </Button>
           <Button
-            disabled={isSubmitting || !reason.trim() || confirmation !== confirmPhrase}
+            disabled={isSubmitting || !reason.trim() || !isConfirmed}
             type="submit"
             variant="danger"
           >

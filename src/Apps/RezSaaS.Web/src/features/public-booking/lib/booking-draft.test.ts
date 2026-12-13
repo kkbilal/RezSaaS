@@ -129,7 +129,7 @@ test("429 limit gövdesi sayılarla Türkçe metne çevrilir", () => {
 });
 
 test("tarih ufku ve UTC başlangıç dönüşümü", () => {
-  assert.equal(addDaysToDateString("2026-12-13", bookingHorizonDays), "2027-12-14");
+  assert.equal(addDaysToDateString("2026-12-13", bookingHorizonDays), "2027-12-12");
   assert.equal(addDaysToDateString("2028-02-28", 1), "2028-02-29");
   assert.equal(toUtcIsoString("2026-12-14T07:00:00+00:00"), "2026-12-14T07:00:00.000Z");
   assert.equal(toUtcIsoString("2026-12-14T10:00:00+03:00"), "2026-12-14T07:00:00.000Z");

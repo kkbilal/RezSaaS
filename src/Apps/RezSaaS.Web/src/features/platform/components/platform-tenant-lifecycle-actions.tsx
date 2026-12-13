@@ -313,7 +313,7 @@ function postLifecycleAction(
 
 function getLifecycleErrorCopy(status: number) {
   if (status === 400) {
-    return "Reason veya lifecycle isteği geçerli değil.";
+    return "Gerekçe veya durum değişikliği isteği geçerli değil.";
   }
 
   if (status === 401) {

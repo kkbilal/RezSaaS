@@ -12,6 +12,8 @@
  * CustomerAppointmentHistoryItem bunlara atanabilir.
  */
 
+import { formatMoney } from "../../../shared/lib/money.ts";
+
 export type AppointmentViewLine = {
   serviceNameSnapshot?: string | null;
   durationMinutes?: number;
@@ -244,17 +246,8 @@ export function formatTotalPrice(item: AppointmentViewItem): string {
   const currencyCode =
     lines.find((line) => line.currencyCode)?.currencyCode ?? "TRY";
 
-  try {
-    return new Intl.NumberFormat("tr-TR", {
-      currency: currencyCode,
-      maximumFractionDigits: 2,
-      minimumFractionDigits: 0,
-      style: "currency"
-    }).format(amount);
-  } catch {
-    // Gecersiz para birimi kodu Intl'i patlatir; ekran cokmesin.
-    return `${amount} ${currencyCode}`;
-  }
+  // Ortak fiyat bicimi: kesirli tutar 2 hane (₺650,50), tam tutar kompakt (₺750).
+  return formatMoney(amount, currencyCode);
 }
 
 /* ---------------------------------------------------------------------------

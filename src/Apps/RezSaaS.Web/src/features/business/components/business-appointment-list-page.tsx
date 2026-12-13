@@ -15,6 +15,10 @@ import {
   getDurationMinutes,
   getServiceSummary
 } from "@/features/business/lib/appointment-format";
+import {
+  appointmentListTabs,
+  type AppointmentListTab
+} from "@/features/business/lib/appointment-list-tab";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
@@ -48,43 +52,6 @@ import { routes } from "@/shared/config/routes";
  * SAAT DILIMI: her satir kendi SUBESININ saat diliminde yazilir. Tarayici saatine cevirmek
  * sessiz bir yanlistir; sube baska sehirde olabilir.
  */
-
-export type AppointmentListTab = "yaklasan" | "acik" | "gecmis";
-
-type TabDefinition = {
-  description: string;
-  label: string;
-  value: AppointmentListTab;
-};
-
-const appointmentListTabs: ReadonlyArray<TabDefinition> = [
-  {
-    description: "Şu andan itibaren 90 gün içindeki onaylı randevular.",
-    label: "Yaklaşan",
-    value: "yaklasan"
-  },
-  {
-    description:
-      "Saati geçmiş ama henüz Tamamlandı veya Gelmedi olarak işaretlenmemiş randevular.",
-    label: "Açık kalan",
-    value: "acik"
-  },
-  {
-    description:
-      "Son 90 gündeki tüm randevular: tamamlanan, gelinmeyen, iptal edilen ve açık kalanlar.",
-    label: "Geçmiş",
-    value: "gecmis"
-  }
-];
-
-/** Bilinmeyen/eksik ?durum= degeri sessizce "Yaklasan" sekmesine duser. */
-export function parseAppointmentListTab(
-  value: string | null | undefined
-): AppointmentListTab {
-  return appointmentListTabs.some((tab) => tab.value === value)
-    ? (value as AppointmentListTab)
-    : "yaklasan";
-}
 
 type BusinessAppointmentListPageProps = {
   appointments: ReadonlyArray<BusinessAppointment>;

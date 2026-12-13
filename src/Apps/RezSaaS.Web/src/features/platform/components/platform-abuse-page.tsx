@@ -65,7 +65,7 @@ export function PlatformAbusePage({
           </PlatformSection>
 
           <PlatformSection
-            description="Customer appeal kayıtları müşteri-safe response yüzeyinden bağımsız, platform inceleme kuyruğudur."
+            description="Müşteri itirazları, müşteriye gösterilen yüzeyden bağımsız platform inceleme kuyruğudur."
             title="Bekleyen müşteri itirazları"
           >
             <AppealList appeals={overview.appeals} />
@@ -156,7 +156,7 @@ function ReportList({
             </span>
           </div>
           <h3 className="mt-4 text-base font-semibold text-foreground">
-            {report.reasonCode ?? "Reason yok"}
+            {report.reasonCode ?? "Gerekçe yok"}
           </h3>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             {report.note || "Operasyon notu girilmemiş."}
@@ -256,11 +256,11 @@ function ReconciliationCard({
   }
 
   const signals = [
-    ["Failed notification", reconciliation.failedNotificationCount ?? 0],
-    ["Stale processing", reconciliation.staleProcessingNotificationCount ?? 0],
-    ["Callback pending", reconciliation.callbackPendingNotificationCount ?? 0],
-    ["Closure overdue", reconciliation.notificationOverdueClosureCount ?? 0],
-    ["Execution stalled", reconciliation.executionStalledClosureCount ?? 0]
+    ["Başarısız bildirim", reconciliation.failedNotificationCount ?? 0],
+    ["Takılı kalan işleme", reconciliation.staleProcessingNotificationCount ?? 0],
+    ["Geri bildirim bekleyen", reconciliation.callbackPendingNotificationCount ?? 0],
+    ["Bildirimi gecikmiş kapatma", reconciliation.notificationOverdueClosureCount ?? 0],
+    ["Uygulaması takılmış kapatma", reconciliation.executionStalledClosureCount ?? 0]
   ] as const;
 
   return (
@@ -297,7 +297,7 @@ function ClosureCaseCard({
   return (
     <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
       <div className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">Closure cases</h2>
+        <h2 className="text-base font-semibold text-foreground">Hesap kapatma vakaları</h2>
         <p className="text-sm leading-6 text-muted-foreground">
           Execute/review aksiyonları bu ilk dilimde kapalıdır.
         </p>
@@ -316,7 +316,7 @@ function ClosureCaseCard({
                 {shortGuid(closureCase.closureCaseId)}
               </p>
               <p className="mt-2 line-clamp-3 text-muted-foreground">
-                {closureCase.internalReason || "Internal reason yok."}
+                {closureCase.internalReason || "İç not yok."}
               </p>
             </div>
           ))

@@ -310,7 +310,7 @@ export function BusinessCalendarPage({
               Şube
             </label>
             <Select
-              onValueChange={(value) => navigate(null, value)}
+              onValueChange={(value) => navigate(dayKey, value)}
               value={selectedBranch.id}
             >
               <SelectTrigger className="min-h-11 w-64" id="calendar-branch">

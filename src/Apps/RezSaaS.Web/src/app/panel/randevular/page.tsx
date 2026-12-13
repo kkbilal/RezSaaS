@@ -3,11 +3,11 @@ import { redirect } from "next/navigation";
 import { parsePageNumber } from "@/features/business/api/get-appointment-inbox";
 import { getBusinessAppointments } from "@/features/business/api/get-business-appointments";
 import { getBusinessContext } from "@/features/business/api/get-business-context";
+import { BusinessAppointmentListPage } from "@/features/business/components/business-appointment-list-page";
 import {
-  BusinessAppointmentListPage,
   parseAppointmentListTab,
   type AppointmentListTab
-} from "@/features/business/components/business-appointment-list-page";
+} from "@/features/business/lib/appointment-list-tab";
 import { PanelShell } from "@/features/business/components/panel-shell";
 import {
   firstSearchParam,

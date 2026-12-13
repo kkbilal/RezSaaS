@@ -71,8 +71,8 @@ export function PlatformAppealAcceptDialog({
             İtirazı kabul et
           </h2>
           <p className="text-sm leading-7 text-[var(--rs-muted)]">
-            Kabul edilen itiraz hedef strike/sanction&apos;ı revoke eder veya
-            closure case&apos;i iptal eder.
+            Kabul edilen itiraz hedefteki uyarıyı veya yaptırımı geri alır ya da
+            hesap kapatma vakasını iptal eder.
           </p>
         </div>
         <div className="mt-6 grid gap-4">
@@ -167,7 +167,7 @@ export function PlatformAppealRejectDialog({
             İtirazı reddet
           </h2>
           <p className="text-sm leading-7 text-[var(--rs-muted)]">
-            Mevcut strike, sanction veya closure case kararı korunur.
+            Mevcut uyarı, yaptırım veya hesap kapatma kararı korunur.
           </p>
         </div>
         <div className="mt-6 grid gap-4">

@@ -270,8 +270,8 @@ function SafeScopeCard() {
           Açık itiraz limiti ve itiraz penceresi backend tarafından korunur.
         </p>
         <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm leading-6 text-muted-foreground">
-          Kabul edilen itiraz ilgili strike, yaptırım veya closure case kaydını
-          güvenli workflow içinde düzeltir.
+          Kabul edilen itiraz ilgili uyarıyı, yaptırımı veya hesap kapatma
+          vakasını güvenli bir süreçle düzeltir.
         </p>
       </div>
     </section>

@@ -65,7 +65,7 @@ export function PlatformUserAbuseOverviewPage({
         </div>
 
         <StatTile
-          label="Aktif strike"
+          label="Aktif uyarı"
           value={overview.risk?.activeStrikeCount ?? activeStrikes.length}
           hint={`${overview.strikes.length} toplam kayıt`}
         />
@@ -90,7 +90,7 @@ export function PlatformUserAbuseOverviewPage({
             <p className="text-sm text-muted-foreground">
               {activeStrikes.length > 0
                 ? `${activeStrikes.length} aktif strike`
-                : "Aktif strike yok"}
+                : "Aktif uyarı yok"}
             </p>
           </div>
           <div className="mt-5 space-y-3">
@@ -98,7 +98,7 @@ export function PlatformUserAbuseOverviewPage({
               <EmptyState
                 className="py-8"
                 title="Strike kaydı yok"
-                description="Bu kullanıcı için henüz strike verilmemiş."
+                description="Bu kullanıcı için henüz uyarı verilmemiş."
               />
             ) : (
               overview.strikes.map((strike) => (

@@ -41,7 +41,7 @@ export default async function CustomerAppointmentsRoute() {
         actionLabel="Keşfe dön"
         description={history.reason}
         eyebrow="Randevularım"
-        title="Randevularınız yüklenemedi"
+        title="Randevuların yüklenemedi"
       />
     );
   }

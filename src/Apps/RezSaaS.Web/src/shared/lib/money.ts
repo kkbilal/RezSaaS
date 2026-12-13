@@ -1,5 +1,5 @@
-// Price formatting for the Turkish UI. Fractions are kept (450,50 must never become 451)
-// but whole amounts stay compact (₺400, not ₺400,00).
+// Price formatting for the Turkish UI. Fractions are kept and always shown with two digits
+// (650,50 never becomes 650,5 or 651); whole amounts stay compact (₺750, not ₺750,00).
 export function formatMoney(
   amount: number | null | undefined,
   currencyCode?: string | null,
@@ -10,16 +10,21 @@ export function formatMoney(
   }
 
   const currency = currencyCode?.trim() || "TRY";
+  // Kurus hassasiyetinde yuvarlanmis tutar tam sayiysa kesir gosterilmez; degilse 2 hane.
+  const fractionDigits = Number.isInteger(Math.round(amount * 100) / 100) ? 0 : 2;
 
   try {
     return new Intl.NumberFormat("tr-TR", {
       currency,
-      maximumFractionDigits: 2,
-      minimumFractionDigits: 0,
+      maximumFractionDigits: fractionDigits,
+      minimumFractionDigits: fractionDigits,
       style: "currency"
     }).format(amount);
   } catch {
-    return `${amount.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ${currency}`;
+    return `${amount.toLocaleString("tr-TR", {
+      maximumFractionDigits: fractionDigits,
+      minimumFractionDigits: fractionDigits
+    })} ${currency}`;
   }
 }
 

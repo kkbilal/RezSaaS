@@ -144,8 +144,8 @@ export function getCreateErrorCopy(
   return "Talep şu anda gönderilemedi. Lütfen tekrar dene.";
 }
 
-/** Days past "today" (branch timezone) that public slot search accepts. */
-export const bookingHorizonDays = 366;
+/** Days past "today" (branch timezone) that public slot search accepts (kept inside the backend one-year horizon). */
+export const bookingHorizonDays = 364;
 
 /** Adds whole days to a "YYYY-MM-DD" date string (calendar math in UTC, no zone shift). */
 export function addDaysToDateString(value: string, days: number): string {

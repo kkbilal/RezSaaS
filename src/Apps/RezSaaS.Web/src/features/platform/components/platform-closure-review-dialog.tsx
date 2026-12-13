@@ -60,7 +60,7 @@ export function PlatformClosureApproveDialog({
       showToast("Hesap kapatma onaylandı.");
       router.refresh();
     } catch {
-      showToast("Closure onayı şu anda uygulanamadı.");
+      showToast("Hesap kapatma onayı şu anda uygulanamadı.");
     } finally {
       setIsSubmitting(false);
     }
@@ -71,11 +71,11 @@ export function PlatformClosureApproveDialog({
       <DialogFormPanel onSubmit={(event) => void handleApprove(event)}>
         <div className="space-y-4">
           <h2 className="text-3xl font-semibold tracking-[-0.06em] text-[var(--rs-ink)]">
-            Closure case onayla
+            Hesap kapatma vakasını onayla
           </h2>
           <p className="text-sm leading-7 text-[var(--rs-muted)]">
-            İki farklı PlatformAdmin with step-up onayı gerekir. Onayınız
-            ikinci admin olarak kaydedilebilir.
+            Ek doğrulama yapmış iki farklı platform yöneticisinin onayı gerekir. Onayın
+            ikinci yönetici onayı olarak kaydedilebilir.
           </p>
         </div>
         <div className="mt-6 grid gap-4">
@@ -99,7 +99,7 @@ export function PlatformClosureApproveDialog({
             Vazgeç
           </Button>
           <Button disabled={isSubmitting || !reason.trim()} type="submit" variant="danger">
-            {isSubmitting ? "Onaylanıyor" : "Closure onayla"}
+            {isSubmitting ? "Onaylanıyor" : "Hesap kapatmayı onayla"}
           </Button>
         </div>
       </DialogFormPanel>
@@ -163,7 +163,7 @@ export function PlatformClosureRejectDialog({
       showToast("Hesap kapatma reddedildi.");
       router.refresh();
     } catch {
-      showToast("Closure reddi şu anda uygulanamadı.");
+      showToast("Hesap kapatma reddi şu anda uygulanamadı.");
     } finally {
       setIsSubmitting(false);
     }
@@ -174,10 +174,10 @@ export function PlatformClosureRejectDialog({
       <DialogFormPanel onSubmit={(event) => void handleReject(event)}>
         <div className="space-y-4">
           <h2 className="text-3xl font-semibold tracking-[-0.06em] text-[var(--rs-ink)]">
-            Closure case reddet
+            Hesap kapatma vakasını reddet
           </h2>
           <p className="text-sm leading-7 text-[var(--rs-muted)]">
-            Case kapatılır; kullanıcıya yeni closure proposal açılabilir.
+            Vaka kapatılır; kullanıcı için yeni hesap kapatma önerisi açılabilir.
           </p>
         </div>
         <div className="mt-6 grid gap-4">
@@ -201,7 +201,7 @@ export function PlatformClosureRejectDialog({
             Vazgeç
           </Button>
           <Button disabled={isSubmitting || !reason.trim()} type="submit" variant="secondary">
-            {isSubmitting ? "Reddediliyor" : "Closure reddet"}
+            {isSubmitting ? "Reddediliyor" : "Hesap kapatmayı reddet"}
           </Button>
         </div>
       </DialogFormPanel>
@@ -263,10 +263,10 @@ export function PlatformClosureExecuteDialog({
       }
 
       onDismiss();
-      showToast("Closure execution başlatıldı.");
+      showToast("Hesap kapatma uygulaması başlatıldı.");
       router.refresh();
     } catch {
-      showToast("Closure execution şu anda başlatılamadı.");
+      showToast("Hesap kapatma uygulaması şu anda başlatılamadı.");
     } finally {
       setIsSubmitting(false);
     }
@@ -277,11 +277,11 @@ export function PlatformClosureExecuteDialog({
       <DialogFormPanel onSubmit={(event) => void handleExecute(event)}>
         <div className="space-y-4">
           <h2 className="text-3xl font-semibold tracking-[-0.06em] text-[var(--rs-ink)]">
-            Closure execution
+            Hesap kapatmayı uygula
           </h2>
           <p className="text-sm leading-7 text-[var(--rs-muted)]">
-            Bu işlem Identity hesabını kapatır, aktif tenant membership&apos;leri
-            revoke eder ve Admin completion kaydı oluşturur. Geri alınamaz.
+            Bu işlem kullanıcı hesabını kapatır, aktif işletme üyeliklerini
+            geri alır ve tamamlanma kaydı oluşturur. Geri alınamaz.
           </p>
         </div>
         <div className="mt-6 grid gap-4">
@@ -322,7 +322,7 @@ export function PlatformClosureExecuteDialog({
 
 function getClosureReviewErrorCopy(status: number) {
   if (status === 400) {
-    return "Closure inceleme isteği geçerli değil.";
+    return "Hesap kapatma inceleme isteği geçerli değil.";
   }
   if (status === 401) {
     return "Oturumun düşmüş görünüyor. Tekrar giriş yap.";
@@ -334,7 +334,7 @@ function getClosureReviewErrorCopy(status: number) {
     return "Hesap kapatma vakası bulunamadı.";
   }
   if (status === 409) {
-    return "Closure durumu bu aksiyona izin vermiyor.";
+    return "Hesap kapatma durumu bu işleme izin vermiyor.";
   }
   if (status === 422) {
     return "Bu işlem kurallar gereği uygulanamıyor.";
@@ -342,7 +342,7 @@ function getClosureReviewErrorCopy(status: number) {
   if (status === 429) {
     return "Çok sık deneme yaptın, biraz bekleyip tekrar dene.";
   }
-  return "Closure aksiyonu uygulanamadı.";
+  return "Hesap kapatma işlemi uygulanamadı.";
 }
 
 function shortGuid(value?: string | null) {

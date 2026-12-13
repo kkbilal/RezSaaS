@@ -63,7 +63,7 @@ export async function getBusinessSettingsOverview(
     return {
       kind: "not-published",
       reason:
-        "Bu işletme için public profil henüz yayınlanmış görünmüyor. Yönetim CRUD ekranları açılmadan sahte profil formu gösterilmez."
+        "Bu işletmenin herkese açık profili henüz yayında görünmüyor. Profil bilgileri yayınlandığında burada görünür."
     };
   }
 
